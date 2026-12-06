@@ -42,6 +42,10 @@ export interface MatchRow {
   predRed: number; // pre-match prediction (no penalties)
   predBlue: number;
   pRed: number; // pre-match chance red wins
+  npRed: number | null; // scores without penalties
+  npBlue: number | null;
+  sched: number | null; // scheduled start (ms)
+  actual: number | null; // actual start (ms), when FTCScout has it
   raw: RawMatch;
 }
 
@@ -56,6 +60,8 @@ export interface Model {
   meanAlliance: number;
   sigma: number;
 }
+
+const ms = (t?: string | null) => (t ? Date.parse(t) || null : null);
 
 const LV: Record<string, number> = { Quals: 0, DoubleElim: 1, Semis: 1, Finals: 2 };
 
@@ -122,7 +128,8 @@ export function computeModel(ev: RawEvent): Model {
       blue: m.teams.filter((x) => x.alliance === 'Blue').map((x) => x.teamNumber),
       played: p, scoreRed: p ? s!.red.total : null, scoreBlue: p ? s!.blue.total : null,
       rpRed: p ? rp(s!.red) : null, rpBlue: p ? rp(s!.blue) : null,
-      predRed, predBlue, pRed, raw: m,
+      predRed, predBlue, pRed, npRed: p ? s!.red.np : null, npBlue: p ? s!.blue.np : null,
+      sched: ms(m.scheduledStartTime), actual: ms(m.actualStartTime), raw: m,
     });
     if (!p) continue;
     const ar = s!.red.total, ab = s!.blue.total;

@@ -55,13 +55,22 @@ Team IDs are first come, first served. If someone else already took yours, pick 
 
 ## 6. Add scouts
 
-Give scouts the team ID and the **scout passcode**. On each phone: **Scout → Share & sync → Join a team**.
+Give scouts the team ID and the **scout passcode**. On each phone: **Scout → Share & sync → Join a team**, with their name.
 Anything they scouted before joining uploads automatically. Other leads join the same way with the lead passcode.
+
+**Names are accounts.** A lead assigns matches to a name, and whoever uses that name sees them, on any device.
+Use the same name everywhere. Leads see everyone who joined under **People**, and can remove a device.
+
+## 7. Assign matches (lead)
+
+**Scout → Assignments**: tap who's scouting, pick the first match, **Fill**. Scouts take turns evenly and keep the same robot position when they can.
+Change any slot by hand. Each scout's **Match scouting** page then shows their matches, the next one, its time, and how many matches away it is.
 
 The badge at the top right shows the role and state: **Scout · Synced**, **Lead · Syncing 3…**, **Offline · will sync**, **Passcode needed**, or **Sync problem** (hover for details).
 
 ## Good to know
 
+- **Updating KalipScout?** If `firestore.rules` changed, paste it into **Firestore → Rules** again and **Publish**. Assignments and the People list need the latest rules.
 - **Offline is fine.** Saves wait on the phone and upload when it reconnects.
 - **Passcode leaked?** A lead opens **Change passcodes**. Every device using the old ones stops syncing and asks for the new passcode; nothing on the phones is lost.
 - **Deletes sync too.** A deleted entry is kept as a hidden "deleted" marker so every device removes it. Leads can delete anyone's entries; scouts only their own.

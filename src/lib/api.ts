@@ -20,6 +20,8 @@ export interface RawMatch {
   tournamentLevel: 'Quals' | 'Semis' | 'Finals' | 'DoubleElim';
   description: string;
   hasBeenPlayed: boolean;
+  scheduledStartTime?: string | null;
+  actualStartTime?: string | null;
   teams: { teamNumber: number; alliance: Alliance; station: string; noShow: boolean; dq: boolean }[];
   scores: { red: RawAlliance; blue: RawAlliance } | null;
 }
@@ -37,6 +39,9 @@ export interface RawEvent {
   start: string;
   end: string;
   type: string;
+  timezone?: string;
+  liveStreamURL?: string | null;
+  livestreamsByDay?: { day: string; liveStreamURL: string | null }[];
   teams: RawTeam[];
   matches: RawMatch[];
 }
@@ -81,9 +86,9 @@ function allianceFields(y: number) {
 }
 
 const EVENT_QUERY = `query($season:Int!,$code:String!){ eventByCode(season:$season,code:$code){
-  season code name start end type
+  season code name start end type timezone liveStreamURL livestreamsByDay{ day liveStreamURL }
   teams{ teamNumber team{ name } stats{ ${YEARS.map((y) => `...on TeamEventStats${y}{ rank wins losses ties }`).join(' ')} } }
-  matches{ id matchNum series tournamentLevel description hasBeenPlayed
+  matches{ id matchNum series tournamentLevel description hasBeenPlayed scheduledStartTime actualStartTime
     teams{ teamNumber alliance station noShow dq }
     scores{ ${YEARS.map((y) => `...on MatchScores${y}{ red${allianceFields(y)} blue${allianceFields(y)} }`).join(' ')} } } } }`;
 

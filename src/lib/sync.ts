@@ -11,6 +11,7 @@ import { useSyncExternalStore } from 'react';
 import type { Firestore, Unsubscribe } from 'firebase/firestore';
 import type { Auth } from 'firebase/auth';
 import { allEntries, importEntries, setLocalChangeHandler, type Entry } from './store';
+import { applyRemoteBoard, localBoards, setBoardRemoteHandler, type Board } from './board';
 
 const config = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string | undefined,
@@ -30,10 +31,19 @@ export interface SyncState {
   received: number; // entries visible from the cloud (lead: everyone's)
   lastSync: number | null;
   error: string;
+  /** Leads only: everyone who joined the team. */
+  roster: Member[];
+}
+export interface Member {
+  uid: string;
+  name: string;
+  role: Role | 'old'; // old = joined with a passcode that has since changed
+  joinedAt: number;
+  me: boolean;
 }
 
 const TEAM_KEY = 'kalipscout:team';
-let state: SyncState = { status: 'off', team: read(TEAM_KEY), role: null, pending: 0, received: 0, lastSync: null, error: '' };
+let state: SyncState = { status: 'off', team: read(TEAM_KEY), role: null, pending: 0, received: 0, lastSync: null, error: '', roster: [] };
 const subs = new Set<() => void>();
 const set = (p: Partial<SyncState>) => {
   state = { ...state, ...p };
@@ -48,6 +58,7 @@ function read(k: string) {
 
 export const validTeam = (t: string) => /^[A-Za-z0-9-]{4,40}$/.test(t);
 export const validPass = (p: string) => p.length >= 6;
+export const validName = (n: string) => n.trim().length >= 1 && n.trim().length <= 40;
 
 /** Salted SHA-256 (hex) of a passcode. The salt ties it to the team so equal passcodes differ across teams. */
 export async function hashPass(team: string, pass: string) {
@@ -62,6 +73,7 @@ export function planUploads(local: Entry[], remote: Entry[]): Entry[] {
 }
 
 // Firestore refuses `undefined` values; JSON round-trip drops them.
+const plain = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const clean = (e: Entry, uid: string) => ({ ...JSON.parse(JSON.stringify(e)), uid: e.uid ?? uid });
 
 // --- Firebase handles, loaded only when sync is used -------------------------------------------
@@ -89,7 +101,7 @@ async function firebase() {
 }
 
 const MESSAGES: Record<string, string> = {
-  'permission-denied': 'Access denied. The passcode may have been changed; enter the current one.',
+  'permission-denied': 'Access denied. The passcode may have changed, or a lead removed this device; enter the current passcode.',
   'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Firebase rejected the API key. Re-copy the values into .env.local (SYNC-SETUP.md step 4).',
   'auth/admin-restricted-operation': 'Anonymous sign-in is off in Firebase. Turn it on (SYNC-SETUP.md step 2).',
   'auth/operation-not-allowed': 'Anonymous sign-in is off in Firebase. Turn it on (SYNC-SETUP.md step 2).',
@@ -104,7 +116,7 @@ function fail(e: unknown) {
   // Membership no longer valid (passcode changed): ask for the passcode again.
   if (code === 'permission-denied') {
     stopListening();
-    set({ status: 'locked', role: null, error: MESSAGES['permission-denied'] });
+    set({ status: 'locked', role: null, roster: [], error: MESSAGES['permission-denied'] });
     return;
   }
   set({ status: 'error', error: message(e) });
@@ -138,7 +150,7 @@ export async function joinTeam(team: string, pass: string, name: string) {
   try {
     const { fs, db, auth } = await firebase();
     const passHash = await hashPass(team, pass);
-    await fs.setDoc(fs.doc(db, 'teams', team, 'members', auth.currentUser!.uid), { passHash, name: name || '', joinedAt: Date.now() });
+    await fs.setDoc(fs.doc(db, 'teams', team, 'members', auth.currentUser!.uid), { passHash, name: name.trim().slice(0, 40), joinedAt: Date.now() });
   } catch (e) {
     if (codeOf(e) === 'permission-denied') return { ok: false, error: 'Wrong team ID or passcode.' };
     return { ok: false, error: message(e) };
@@ -163,13 +175,28 @@ export async function changePasscodes(scoutPass: string, leadPass: string, name:
   return joinTeam(team, leadPass, name); // keep this device in, as lead
 }
 
-let unsub: Unsubscribe | null = null;
+let unsubs: Unsubscribe[] = [];
 let run = 0;
 function stopListening() {
   run++;
-  unsub?.();
-  unsub = null;
+  unsubs.forEach((u) => u());
+  unsubs = [];
   setLocalChangeHandler(null);
+  setBoardRemoteHandler(null);
+}
+
+/** Update this device's name on the team (what leads see and assign matches to). */
+export async function syncName(name: string) {
+  if (!fb || !state.team || !state.role || !validName(name)) return;
+  const { fs, db, auth } = fb;
+  await fs.updateDoc(fs.doc(db, 'teams', state.team, 'members', auth.currentUser!.uid), { name: name.trim().slice(0, 40) }).catch(() => undefined);
+}
+
+/** Lead: remove a device from the team. It stops syncing until it joins again with a passcode. */
+export async function removeMember(uid: string) {
+  if (!fb || !state.team) return;
+  const { fs, db } = fb;
+  await fs.deleteDoc(fs.doc(db, 'teams', state.team, 'members', uid)).catch(fail);
 }
 
 /** Start syncing for a team this device already joined. Works out the role from what the rules allow. */
@@ -197,7 +224,7 @@ export async function connect(team: string) {
 
     const q = role === 'lead' ? fs.query(col) : fs.query(col, fs.where('uid', '==', uid));
     let first = true;
-    unsub = fs.onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
+    unsubs.push(fs.onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
       const remote = snap.docs.map((d) => d.data() as Entry);
       importEntries(remote);
       if (first && !snap.metadata.fromCache) {
@@ -214,7 +241,35 @@ export async function connect(team: string) {
         lastSync: snap.metadata.fromCache ? state.lastSync : Date.now(),
         error: '',
       });
-    }, fail);
+    }, fail));
+
+    // Team plan (match assignments, video timing): every member reads it, leads write it.
+    const boards = fs.collection(db, 'teams', team, 'boards');
+    let firstBoards = true;
+    unsubs.push(fs.onSnapshot(boards, (snap) => {
+      const remote = new Map(snap.docs.map((d) => [d.id, d.data() as Board]));
+      for (const [k, b] of remote) applyRemoteBoard(k, b);
+      if (firstBoards && !snap.metadata.fromCache && role === 'lead') {
+        firstBoards = false;
+        for (const [k, b] of localBoards()) if (b.at > (remote.get(k)?.at ?? 0)) fs.setDoc(fs.doc(boards, k), plain(b)).catch(fail);
+      }
+    }, fail));
+    if (role === 'lead') setBoardRemoteHandler((k, b) => { fs.setDoc(fs.doc(boards, k), plain(b)).catch(fail); });
+
+    // Leads see who joined.
+    if (role === 'lead') {
+      const t = (await fs.getDoc(fs.doc(db, 'teams', team))).data() as { scoutHash: string; leadHash: string } | undefined;
+      unsubs.push(fs.onSnapshot(fs.collection(db, 'teams', team, 'members'), (snap) => {
+        const roster = snap.docs.map((d): Member => {
+          const m = d.data() as { passHash: string; name?: string; joinedAt?: number };
+          return {
+            uid: d.id, name: m.name || '', joinedAt: m.joinedAt ?? 0, me: d.id === uid,
+            role: m.passHash === t?.leadHash ? 'lead' : m.passHash === t?.scoutHash ? 'scout' : 'old',
+          };
+        }).sort((a, b) => a.name.localeCompare(b.name));
+        set({ roster });
+      }, () => undefined));
+    }
     setLocalChangeHandler((e) => { fs.setDoc(fs.doc(col, e.id), clean(e, uid)).catch(fail); });
     set({ role });
   } catch (e) {
@@ -227,7 +282,7 @@ export async function leaveTeam() {
   const team = state.team;
   stopListening();
   try { localStorage.removeItem(TEAM_KEY); } catch { /* ignore */ }
-  set({ status: 'off', team: '', role: null, pending: 0, received: 0, error: '' });
+  set({ status: 'off', team: '', role: null, pending: 0, received: 0, error: '', roster: [] });
   if (fb && team) {
     const { fs, db, auth } = fb;
     await fs.deleteDoc(fs.doc(db, 'teams', team, 'members', auth.currentUser!.uid)).catch(() => undefined);

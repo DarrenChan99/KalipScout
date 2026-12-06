@@ -8,6 +8,8 @@ rules_version = '2';
 //                                 Changing a passcode in the team doc locks out every device that used the old one.
 // teams/{team}/entries/{id}       scouting entries. Scouts can add entries and see their own;
 //                                 leads see everything (the main aggregation).
+// teams/{team}/boards/{event}     team plan per event: match assignments and video timing.
+//                                 Every member reads it; leads write it.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -31,7 +33,9 @@ service cloud.firestore {
         return d.keys().hasOnly(['scoutHash', 'leadHash', 'createdBy', 'createdAt'])
           && isHash(d.scoutHash) && isHash(d.leadHash) && d.scoutHash != d.leadHash;
       }
-      allow read: if false;
+      // Leads can read the settings (they know both passcodes anyway); the roster uses them to show roles.
+      allow get: if isLead(team);
+      allow list: if false;
       // First come, first served: whoever creates a team ID owns it.
       allow create: if signedIn() && team.matches('^[A-Za-z0-9-]{4,40}$') && goodSettings()
         && request.resource.data.createdBy == request.auth.uid;
@@ -41,10 +45,12 @@ service cloud.firestore {
       allow delete: if false;
 
       match /members/{uid} {
-        allow read, delete: if signedIn() && request.auth.uid == uid;
+        // Your own membership; leads see the whole roster and can remove a device.
+        allow read, delete: if signedIn() && (request.auth.uid == uid || isLead(team));
         // Joining = proving you know a passcode (its hash must match one in the team doc).
         allow create, update: if signedIn() && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['passHash', 'name', 'joinedAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40
           && request.resource.data.passHash in [teamData(team).scoutHash, teamData(team).leadHash];
       }
 
@@ -69,6 +75,14 @@ service cloud.firestore {
           && (isLead(team) || (isMember(team) && resource.data.uid == request.auth.uid));
         // Deleting in the app writes a tombstone (deleted: true) so it reaches every device.
         allow delete: if false;
+      }
+
+      match /boards/{id} {
+        allow read: if isMember(team);
+        allow write: if isLead(team) && id.matches('^[0-9]{4}_[A-Za-z0-9]{1,40}$')
+          && request.resource.data.keys().hasOnly(['assign', 'video', 'at'])
+          && request.resource.data.assign is map && request.resource.data.video is map
+          && request.resource.data.at is int;
       }
     }
   }

@@ -1,9 +1,10 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import type { Model } from '../lib/model';
-import { useScout, type MatchEntry } from '../lib/store';
+import { setScoutName, useScout, type MatchEntry } from '../lib/store';
 import {
-  changePasscodes, connect, joinTeam, leaveTeam, setupTeam, syncConfigured, useSync, validPass, validTeam,
+  changePasscodes, connect, joinTeam, leaveTeam, removeMember, setupTeam, syncConfigured, syncName, useSync, validName, validPass, validTeam,
 } from '../lib/sync';
+import { sameName, useBoard } from '../lib/board';
 import { Card } from '../components/ui';
 
 /** Team access: join with a passcode, set up a team, and (for leads) the main aggregation. */
@@ -25,6 +26,7 @@ export function TeamAccess({ model }: { model: Model }) {
           <h2>Team {sync.team}</h2>
           <SyncBadge />
         </div>
+        <NameField />
         {sync.role === 'lead' ? (
           <p>You're a <b>lead</b>. Every scout's entries arrive here automatically, and Rankings, Picklist and Data check include them.</p>
         ) : sync.role === 'scout' ? (
@@ -37,8 +39,26 @@ export function TeamAccess({ model }: { model: Model }) {
         </div>
       </Card>
       {sync.role === 'lead' && <Aggregation model={model} />}
+      {sync.role === 'lead' && <Roster model={model} />}
       {sync.role === 'lead' && <ChangePasscodes />}
     </>
+  );
+}
+
+/** Your name on the team. Leads assign matches to it. */
+function NameField() {
+  const { scout } = useScout();
+  const [v, setV] = useState(scout);
+  const save = () => {
+    if (!validName(v) || v.trim() === scout) return;
+    setScoutName(v.trim());
+    syncName(v.trim());
+  };
+  return (
+    <form className="namefield" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <label>Signed in as<input value={v} onChange={(e) => setV(e.target.value)} onBlur={save} maxLength={40} /></label>
+      {v.trim() !== scout && <button className="ghost small" disabled={!validName(v)}>Save name</button>}
+    </form>
   );
 }
 
@@ -72,7 +92,7 @@ function JoinOrSetup() {
     setBusy(false);
     if (!r.ok) setErr(r.error);
   };
-  const ready = validTeam(t) && (mode === 'join' ? pass.length > 0 : validPass(scoutPass) && validPass(leadPass) && scoutPass !== leadPass);
+  const ready = validTeam(t) && validName(scout) && (mode === 'join' ? pass.length > 0 : validPass(scoutPass) && validPass(leadPass) && scoutPass !== leadPass);
   return (
     <Card>
       <div className="card-head">
@@ -88,6 +108,8 @@ function JoinOrSetup() {
           : 'For the scouting lead, once per team. Pick a team ID and two different passcodes: one for scouts, one for leads.'}
       </p>
       <form className="stackform" onSubmit={submit}>
+        <label>Your name<input value={scout} onChange={(e) => setScoutName(e.target.value)} placeholder="e.g. Bob" autoComplete="name" maxLength={40} />
+          <span className="muted small">Your account on the team. Leads assign matches to this name, so use the same one on every device.</span></label>
         <label>Team ID<input value={team} onChange={(e) => setTeam(e.target.value)} placeholder="e.g. 12345-kalip" autoCapitalize="none" spellCheck={false} /></label>
         {mode === 'join' ? (
           <PassInput label="Passcode" value={pass} set={setPass} auto="current-password" />
@@ -217,6 +239,43 @@ function Aggregation({ model }: { model: Model }) {
           </table>
         </div>
       ) : <p className="empty">No scouting has arrived for this event yet.</p>}
+    </Card>
+  );
+}
+
+/** Lead view: everyone who joined, their role, and how many matches they're assigned at this event. */
+function Roster({ model }: { model: Model }) {
+  const sync = useSync();
+  const board = useBoard(model.ev.season, model.ev.code);
+  const [ask, setAsk] = useState<string | null>(null);
+  const assigned = (name: string) => Object.values(board.assign).reduce((a, row) => a + row.filter((n) => sameName(n, name)).length, 0);
+  return (
+    <Card>
+      <div className="card-head">
+        <h2>People</h2>
+        <p className="muted">{sync.roster.length} device{sync.roster.length === 1 ? '' : 's'} joined · assign matches under Scout → Assignments</p>
+      </div>
+      {!sync.roster.length ? <p className="empty">Nobody has joined yet.</p> : (
+        <div className="scroll">
+          <table className="rk">
+            <thead><tr><th className="l">Name</th><th className="l">Role</th><th>Assigned here</th><th className="l">Joined</th><th /></tr></thead>
+            <tbody>
+              {sync.roster.map((m) => (
+                <tr key={m.uid}>
+                  <td className="l">{m.name || <span className="muted">No name</span>}{m.me && <span className="muted"> (this device)</span>}</td>
+                  <td className="l">{m.role === 'old' ? <span className="bad">Old passcode</span> : m.role === 'lead' ? 'Lead' : 'Scout'}</td>
+                  <td>{m.name ? assigned(m.name) : '–'}</td>
+                  <td className="l muted">{m.joinedAt ? new Date(m.joinedAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '–'}</td>
+                  <td>{!m.me && (ask === m.uid ? (
+                    <span className="confirm"><button className="danger" onClick={() => { removeMember(m.uid); setAsk(null); }}>Remove</button><button className="ghost small" onClick={() => setAsk(null)}>Keep</button></span>
+                  ) : <button className="ghost small" onClick={() => setAsk(m.uid)}>Remove</button>)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="muted small">Removing a device stops it syncing until it joins again with a passcode. Its entries stay.</p>
     </Card>
   );
 }

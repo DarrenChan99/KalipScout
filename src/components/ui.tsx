@@ -6,14 +6,17 @@ export const go = (hash: string) => {
 };
 
 /** Team number that shows the team's name on hover and opens its page on click. */
-export function TeamNum({ model, num, focus, color, href }: {
+export function TeamNum({ model, num, focus, color, href, mark, note }: {
   model: Model; num: number; focus?: number; color?: 'red' | 'blue'; href?: string;
+  /** Played clearly better (up) or worse (down) than expected. */
+  mark?: 'up' | 'down';
+  note?: string;
 }) {
   const t = model.teams.get(num);
-  const tip = t ? `${t.name || 'Name not listed'} · EPA ${fmt(t.epa.tot)}` : `Team ${num}`;
+  const tip = (t ? `${t.name || 'Name not listed'} · EPA ${fmt(t.epa.tot)}` : `Team ${num}`) + (note ? `\n${note}${mark ? (mark === 'up' ? ' · better than expected' : ' · worse than expected') : ''}` : '');
   return (
     <a
-      className={`tn ${color ?? ''} ${focus === num ? 'focus' : ''}`}
+      className={`tn ${color ?? ''} ${focus === num ? 'focus' : ''} ${mark ?? ''}`}
       data-tip={tip}
       href={href ?? `#/e/${model.ev.season}/${model.ev.code}/team/${num}`}
     >

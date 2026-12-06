@@ -21,6 +21,8 @@ export interface Game {
   name: string;
   fields: Field[];
   capabilities: string[];
+  /** Fields that count shots/launches. Alliance-wide points are credited to robots by their share of these. */
+  shots: string[];
   note?: string;
 }
 
@@ -30,16 +32,15 @@ const BIOBUZZ: Game = {
   fields: [
     { id: 'aLeave', label: 'Leave', phase: 'auto', kind: 'bool', points: 3, hint: 'Off the perimeter wall at end of auto' },
     { id: 'aPark', label: 'Auto park', phase: 'auto', kind: 'bool', points: 5, hint: 'Partly in the loading zone at end of auto' },
-    { id: 'aLaunch', label: 'Launched into cell', phase: 'auto', kind: 'count', points: 0, hint: 'Pollen/nectar this robot launched (no direct points)' },
-    { id: 'aTip', label: 'Hive tips', phase: 'auto', kind: 'count', points: 20, hint: 'Tips this robot caused (its launch tipped the hive)' },
-    { id: 'tLaunch', label: 'Launched into cell', phase: 'tele', kind: 'count', points: 0, hint: 'No direct points; shows cycling speed' },
-    { id: 'tTip', label: 'Hive tips', phase: 'tele', kind: 'count', points: 20 },
+    { id: 'aLaunch', label: 'Launched into cell', phase: 'auto', kind: 'count', points: 0, hint: 'Pollen/nectar this robot launched. Counts toward its share of the hive points' },
+    { id: 'tLaunch', label: 'Launched into cell', phase: 'tele', kind: 'count', points: 0, hint: 'Counts toward its share of the hive points' },
     { id: 'tFlower', label: 'Flower pieces', phase: 'tele', kind: 'count', points: 2, hint: 'Pollen/nectar placed in a flower your alliance owns' },
     { id: 'tGarden', label: 'Garden pieces', phase: 'tele', kind: 'count', points: 1 },
     { id: 'ePark', label: 'Teleop park', phase: 'eg', kind: 'bool', points: 5, hint: 'Partly in the loading zone at the end' },
   ],
-  capabilities: ['Launches into hive', 'Tips hive in auto', 'Places in flowers', 'Scores garden', 'Parks in auto', 'Parks at end', 'Plays defense'],
-  note: 'Flower bottom-nectar bonus (5) and pieces left in the cell (2 each) are alliance-wide, so they are not on the robot form.',
+  capabilities: ['Launches into hive', 'Places in flowers', 'Scores garden', 'Parks in auto', 'Parks at end', 'Plays defense'],
+  shots: ['aLaunch', 'tLaunch'],
+  note: "Hive tips aren't on the form: it's hard to see whose launch tipped the hive. Tips, the bottom-nectar bonus and pieces left in the cell score for the whole alliance; KalipScout credits them to each robot by its share of the alliance's launches.",
 };
 
 const DECODE: Game = {
@@ -58,7 +59,8 @@ const DECODE: Game = {
     },
   ],
   capabilities: ['Scores classified', 'Builds pattern', 'Uses gate', 'Full base return', 'Plays defense'],
-  note: 'Pattern points and the 2-robot base bonus (10) are alliance-wide, so they are not on the robot form.',
+  shots: ['aClass', 'aOver', 'tClass', 'tOver'],
+  note: "Pattern points and the 2-robot base bonus (10) score for the whole alliance; KalipScout credits them to each robot by its share of the alliance's shots.",
 };
 
 // Seasons without a detailed form: scouts estimate points per phase.
@@ -71,6 +73,7 @@ const generic = (season: number, name: string): Game => ({
     { id: 'ePts', label: 'Endgame points (estimate)', phase: 'eg', kind: 'count', points: 1 },
   ],
   capabilities: ['Strong auto', 'Fast cycles', 'Reliable endgame', 'Plays defense'],
+  shots: [],
 });
 
 export function gameFor(season: number): Game {

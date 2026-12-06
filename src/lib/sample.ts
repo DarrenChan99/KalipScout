@@ -2,6 +2,7 @@
 import type { RawEvent, RawMatch } from './api';
 
 export const SAMPLE_CODE = 'SAMPLE';
+const START = Date.parse('2026-12-05T17:00:00Z'); // first match
 
 export function sampleEvent(): RawEvent {
   let seed = 11;
@@ -31,6 +32,8 @@ export function sampleEvent(): RawEvent {
       const played = r < playedRounds;
       matches.push({
         id, matchNum: id, series: 0, tournamentLevel: 'Quals', description: `Qualification ${id}`, hasBeenPlayed: played,
+        scheduledStartTime: new Date(START + (id - 1) * 7 * 60_000).toISOString(),
+        actualStartTime: played ? new Date(START + (id - 1) * 7 * 60_000 + ((id * 37) % 240) * 1000).toISOString() : null,
         teams: [
           ...R.map((n, i) => ({ teamNumber: n, alliance: 'Red' as const, station: i ? 'Two' : 'One', noShow: false, dq: false })),
           ...B.map((n, i) => ({ teamNumber: n, alliance: 'Blue' as const, station: i ? 'Two' : 'One', noShow: false, dq: false })),

@@ -9,8 +9,10 @@ import {
 } from '../lib/store';
 import { Card, Empty } from '../components/ui';
 import { TeamAccess } from './Team';
+import { Assignments, MyMatches, useMyAssignments } from './Assign';
+import { syncName } from '../lib/sync';
 
-type Sub = 'match' | 'pit' | 'sync';
+type Sub = 'match' | 'pit' | 'assign' | 'sync';
 
 export function Scout({ model }: { model: Model }) {
   const [sub, setSub] = useState<Sub>('match');
@@ -20,17 +22,18 @@ export function Scout({ model }: { model: Model }) {
       <Card>
         <div className="card-head">
           <div className="seg" role="tablist">
-            {([['match', 'Match scouting'], ['pit', 'Pit scouting'], ['sync', 'Share & sync']] as const).map(([k, l]) => (
+            {([['match', 'Match scouting'], ['pit', 'Pit scouting'], ['assign', 'Assignments'], ['sync', 'Share & sync']] as const).map(([k, l]) => (
               <button key={k} role="tab" aria-selected={sub === k} onClick={() => setSub(k)}>{l}</button>
             ))}
           </div>
           <label className="inline">Scout name
-            <input value={scout} onChange={(e) => setScoutName(e.target.value)} placeholder="Your name" />
+            <input value={scout} onChange={(e) => setScoutName(e.target.value)} onBlur={() => syncName(scout)} placeholder="Your name" maxLength={40} />
           </label>
         </div>
       </Card>
       {sub === 'match' && <MatchForm model={model} />}
       {sub === 'pit' && <PitForm model={model} />}
+      {sub === 'assign' && <Assignments model={model} />}
       {sub === 'sync' && <Sync model={model} />}
     </>
   );
@@ -63,13 +66,22 @@ function MatchForm({ model }: { model: Model }) {
     setE((x) => (x.team === team && x.alliance === a ? x : { ...x, team, alliance: a }));
   }, [match, slot]);
 
-  // Start at the first match this slot hasn't scouted
+  // Start at this scout's next assigned match; without assignments, the first match not scouted yet.
+  const mine = useMyAssignments(model);
+  const pick = useCallback((match: string, s: number) => {
+    setSlot(s);
+    localStorage.setItem('ftcscout:slot', String(s));
+    setE((x) => ({ ...x, match }));
+  }, []);
   useEffect(() => {
     if (e.match) return;
-    const done = new Set(entries.filter((x) => x.kind === 'match' && x.event === model.ev.code).map((x) => (x as MatchEntry).match));
-    const next = quals.find((m) => !m.played && !done.has(m.short)) ?? quals.find((m) => !done.has(m.short)) ?? quals[0];
+    const done = new Set(entries.filter((x) => x.kind === 'match' && x.event === model.ev.code).map((x) => `${(x as MatchEntry).match}:${x.team}`));
+    const a = mine.find(({ m, slot: s }) => !m.played && !done.has(`${m.short}:${(s < 2 ? m.red[s] : m.blue[s - 2])}`)) ?? mine.find(({ m }) => !m.played);
+    if (a) return pick(a.m.short, a.slot);
+    const doneM = new Set(entries.filter((x) => x.kind === 'match' && x.event === model.ev.code).map((x) => (x as MatchEntry).match));
+    const next = quals.find((m) => !m.played && !doneM.has(m.short)) ?? quals.find((m) => !doneM.has(m.short)) ?? quals[0];
     if (next) setE((x) => ({ ...x, match: next.short }));
-  }, [quals, entries, e.match, model.ev.code]);
+  }, [quals, entries, e.match, model.ev.code, mine, pick]);
 
   const set = (id: string, v: number) => setE((x) => ({ ...x, v: { ...x.v, [id]: Math.max(0, v) } }));
   // Counters add a step to the latest value, so fast taps all count.
@@ -81,9 +93,13 @@ function MatchForm({ model }: { model: Model }) {
     const done = { ...e, scout, at: Date.now() };
     upsert(done);
     setSaved(done);
+    // Next: this scout's next assignment after this one, else the next match.
     const i = quals.findIndex((m) => m.short === e.match);
-    const next = quals[i + 1];
-    setE({ ...blankMatch(model, scout), match: next?.short ?? '' });
+    const nextMine = mine.find(({ m }) => quals.indexOf(m) > i);
+    if (nextMine) {
+      setE({ ...blankMatch(model, scout), match: nextMine.m.short });
+      setSlot(nextMine.slot);
+    } else setE({ ...blankMatch(model, scout), match: quals[i + 1]?.short ?? '' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -92,6 +108,7 @@ function MatchForm({ model }: { model: Model }) {
   return (
     <>
       {saved && <SavedBanner entry={saved} onClose={() => setSaved(null)} />}
+      <MyMatches model={model} onPick={pick} current={e.match} />
       <Card className="form">
         <div className="row3">
           <label>Match

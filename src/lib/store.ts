@@ -2,6 +2,7 @@
 // (Firebase, see sync.ts), QR code, or file. Deletes are kept as tombstones so they sync too.
 import { useSyncExternalStore } from 'react';
 import { fieldPoints, gameFor, type Phase } from './games';
+import type { MatchRow } from './model';
 
 export interface MatchEntry {
   id: string;
@@ -179,34 +180,66 @@ export function entryPoints(e: MatchEntry): Record<Phase | 'tot', number> {
   return r;
 }
 
+/** One scouted robot-match, with its contribution to the alliance. */
+export interface ScoutGame {
+  match: string;
+  alliance: 'Red' | 'Blue';
+  direct: number; // points the form gives this robot
+  shots: number;
+  /** Alliance-wide points credited to this robot by its share of the alliance's shots. Null before the official score is in. */
+  credited: number | null;
+  shotShare: number | null; // this robot's share of its alliance's shots
+  contrib: number; // direct + credited
+  allianceNp: number | null; // official alliance score without penalties
+  share: number | null; // contrib / allianceNp
+  expected: number | null; // this robot's scouting EPA before the match
+  diff: number | null; // contrib − expected
+  flag: 'up' | 'down' | null; // played clearly better or worse than expected
+  noShow: boolean;
+  broke: boolean;
+}
+
 export interface ScoutSummary {
   n: number;
   auto: number;
   tele: number;
   eg: number;
   tot: number;
+  /** Average contribution: own points plus credited alliance-wide points. */
+  contrib: number | null;
+  /** Average share of the alliance's score (matches with an official score). */
+  share: number | null;
   driving: number | null;
   defense: number | null;
   reliability: number; // share of scouted matches without a no-show or breakdown
   notes: { match: string; text: string; scout: string }[];
   pit: PitEntry | null;
-  /** Scouting EPA: the same update rule as match EPA, run on this robot's own scouted points. */
+  /**
+   * Scouting EPA: the same update rule as match EPA, run on this robot's scouted matches.
+   * Auto/teleop/endgame use the robot's own points; the total uses its contribution, which includes
+   * alliance-wide points credited by shot share.
+   */
   sepa: Record<Phase | 'tot', number> | null;
+  games: ScoutGame[];
 }
 
 /** Sort key for a match label: quals first, then playoffs, by number. */
 const matchOrder = (m: string) => (m.startsWith('Q') ? 0 : 10000) + (parseInt(m.replace(/\D/g, ''), 10) || 0);
+const shotsOf = (e: MatchEntry) => gameFor(e.season).shots.reduce((a, id) => a + (e.v[id] ?? 0), 0);
+const mean = (x: number[]) => (x.length ? x.reduce((a, b) => a + b, 0) / x.length : null);
 
-export function summarize(entries: Entry[], season: number, event: string): Map<number, ScoutSummary> {
+export function summarize(entries: Entry[], season: number, event: string, matches: MatchRow[] = []): Map<number, ScoutSummary> {
   const out = new Map<number, ScoutSummary>();
   const get = (t: number) => {
     let s = out.get(t);
     if (!s) {
-      s = { n: 0, auto: 0, tele: 0, eg: 0, tot: 0, driving: null, defense: null, reliability: 1, notes: [], pit: null, sepa: null };
+      s = { n: 0, auto: 0, tele: 0, eg: 0, tot: 0, contrib: null, share: null, driving: null, defense: null, reliability: 1, notes: [], pit: null, sepa: null, games: [] };
       out.set(t, s);
     }
     return s;
   };
+  // Newest entry per robot per match (two scouts on one robot: the newest wins).
+  const latest = new Map<string, MatchEntry>();
   const acc = new Map<number, { d: number[]; f: number[]; bad: number }>();
   for (const e of entries) {
     if (e.season !== season || e.event !== event) continue;
@@ -227,29 +260,95 @@ export function summarize(entries: Entry[], season: number, event: string): Map<
     if (e.noShow || e.broke) a.bad++;
     acc.set(e.team, a);
     if (e.notes.trim()) s.notes.push({ match: e.match, text: e.notes.trim(), scout: e.scout });
+    const k = `${e.team}:${e.match}`;
+    if (!latest.has(k) || latest.get(k)!.at < e.at) latest.set(k, e);
   }
+
+  // Averages used when a partner robot wasn't scouted.
+  const played = [...latest.values()].filter((e) => !e.noShow);
+  const evDirect = mean(played.map((e) => entryPoints(e).tot)) ?? 0;
+  const evShots = mean(played.map(shotsOf)) ?? 0;
+  const teamAvg = new Map<number, { d: number; s: number }>();
+  for (const t of new Set(played.map((e) => e.team))) {
+    const es = played.filter((e) => e.team === t);
+    teamAvg.set(t, { d: mean(es.map((e) => entryPoints(e).tot))!, s: mean(es.map(shotsOf))! });
+  }
+  const byShort = new Map(matches.map((m) => [m.short, m]));
+
+  // Contribution per scouted robot-match.
+  // Alliance-wide points = official alliance score (no penalties) − both robots' own points.
+  // Each robot gets a share of those by its share of the alliance's shots.
+  const games = new Map<number, ScoutGame[]>();
+  for (const e of latest.values()) {
+    const m = byShort.get(e.match);
+    const side = m ? (m.red.includes(e.team) ? 'Red' : m.blue.includes(e.team) ? 'Blue' : e.alliance) : e.alliance;
+    const np = m && m.played ? (side === 'Red' ? m.npRed : m.npBlue) : null;
+    const d = e.noShow ? 0 : entryPoints(e).tot;
+    const sh = e.noShow ? 0 : shotsOf(e);
+    const partner = m ? (side === 'Red' ? m.red : m.blue).find((t) => t !== e.team) : undefined;
+    let pd = 0, ps = 0;
+    if (partner != null) {
+      const pe = latest.get(`${partner}:${e.match}`);
+      const officialNoShow = m?.raw.teams.find((x) => x.teamNumber === partner)?.noShow;
+      if (pe) { pd = pe.noShow ? 0 : entryPoints(pe).tot; ps = pe.noShow ? 0 : shotsOf(pe); }
+      else if (!officialNoShow) { const a = teamAvg.get(partner); pd = a?.d ?? evDirect; ps = a?.s ?? evShots; }
+    }
+    let credited: number | null = null, shotShare: number | null = null;
+    if (np != null) {
+      shotShare = e.noShow ? 0 : sh + ps > 0 ? sh / (sh + ps) : partner != null ? 0.5 : 1;
+      credited = Math.max(0, np - d - pd) * shotShare;
+    }
+    const contrib = d + (credited ?? 0);
+    const g: ScoutGame = {
+      match: e.match, alliance: side, direct: d, shots: sh, credited, shotShare, contrib, allianceNp: np,
+      share: np ? contrib / np : null, expected: null, diff: null, flag: null, noShow: e.noShow, broke: e.broke,
+    };
+    games.set(e.team, [...(games.get(e.team) ?? []), g]);
+  }
+
   // Scouting EPA. Everyone starts at the average scouted robot; each scouted match moves the rating
-  // by K × (scouted − rating), K easing from 0.5 to 0.33 by the 6th match, like match EPA.
-  // No-shows are skipped. If two scouts covered the same robot in the same match, the newest entry wins.
-  const perTeam = new Map<number, Map<string, MatchEntry>>();
-  for (const e of entries) {
-    if (e.kind !== 'match' || e.season !== season || e.event !== event || e.noShow) continue;
-    const m = perTeam.get(e.team) ?? new Map<string, MatchEntry>();
-    if (!m.has(e.match) || m.get(e.match)!.at < e.at) m.set(e.match, e);
-    perTeam.set(e.team, m);
-  }
-  const allPts = [...perTeam.values()].flatMap((m) => [...m.values()].map(entryPoints));
-  const prior = { auto: 0, tele: 0, eg: 0, tot: 0 };
-  for (const k of ['auto', 'tele', 'eg', 'tot'] as const) prior[k] = allPts.length ? allPts.reduce((a, p) => a + p[k], 0) / allPts.length : 0;
-  for (const [t, m] of perTeam) {
+  // by K × (scouted − rating), K easing from 0.5 to 0.33 by the 6th match, like match EPA. No-shows are skipped.
+  const live = [...games.values()].flat().filter((g) => !g.noShow);
+  const liveEntries = played;
+  const prior = {
+    auto: mean(liveEntries.map((e) => entryPoints(e).auto)) ?? 0,
+    tele: mean(liveEntries.map((e) => entryPoints(e).tele)) ?? 0,
+    eg: mean(liveEntries.map((e) => entryPoints(e).eg)) ?? 0,
+    tot: mean(live.map((g) => g.contrib)) ?? 0,
+  };
+  for (const [t, list] of games) {
+    list.sort((a, b) => matchOrder(a.match) - matchOrder(b.match));
     const r = { ...prior };
-    [...m.values()].sort((a, b) => matchOrder(a.match) - matchOrder(b.match)).forEach((e, n) => {
+    let n = 0;
+    for (const g of list) {
+      if (g.noShow) continue;
+      const e = latest.get(`${t}:${g.match}`)!;
       const p = entryPoints(e);
+      if (n > 0) { g.expected = r.tot; g.diff = g.contrib - r.tot; }
       const K = n < 6 ? 0.5 - (0.17 * n) / 6 : 0.33;
-      for (const k of ['auto', 'tele', 'eg', 'tot'] as const) r[k] += K * (p[k] - r[k]);
-    });
-    get(t).sepa = r;
+      r.auto += K * (p.auto - r.auto);
+      r.tele += K * (p.tele - r.tele);
+      r.eg += K * (p.eg - r.eg);
+      r.tot += K * (g.contrib - r.tot);
+      n++;
+    }
+    const s = get(t);
+    if (n) s.sepa = r;
+    s.games = list;
+    s.contrib = mean(list.filter((g) => !g.noShow).map((g) => g.contrib));
+    s.share = mean(list.filter((g) => g.share != null).map((g) => g.share!));
   }
+
+  // Surprises: clearly above or below what the robot's own history predicted.
+  // "Clearly" = 1.5× the typical miss at this event, and at least 10 points.
+  const diffs = live.filter((g) => g.diff != null).map((g) => g.diff!);
+  const typical = diffs.length >= 5 ? Math.sqrt(diffs.reduce((a, d) => a + d * d, 0) / diffs.length) : 15;
+  const limit = Math.max(10, 1.5 * typical);
+  for (const list of games.values())
+    for (const g of list) {
+      if (g.noShow || g.broke) g.flag = 'down';
+      else if (g.diff != null && Math.abs(g.diff) > limit) g.flag = g.diff > 0 ? 'up' : 'down';
+    }
 
   for (const [t, s] of out) {
     if (s.n) {

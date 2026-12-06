@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { cachedEvent, fetchEvent, searchEvents, SEASONS, type EventHit, type RawEvent } from './lib/api';
-import { computeModel, fmt } from './lib/model';
+import { computeModel, fmt, type MatchRow, type Model } from './lib/model';
 import { SAMPLE_CODE, sampleEvent } from './lib/sample';
-import { summarize, useScout } from './lib/store';
+import { summarize, useScout, type ScoutSummary } from './lib/store';
 import { Card, Empty, Tooltip, go } from './components/ui';
 import { Logo } from './components/Logo';
 import { SyncBadge } from './views/Team';
-import { MatchTable } from './views/MatchTable';
+import { MatchTable, hasSurprise } from './views/MatchTable';
+import { PlayContext, VideoPlayer, VideoSetup } from './views/Video';
 import { Rankings } from './views/Rankings';
 import { TeamPage } from './views/TeamPage';
 import { Scout } from './views/Scout';
@@ -130,7 +131,8 @@ function EventView({ route }: { route: NonNullable<Route> }) {
 
   const model = useMemo(() => (ev ? computeModel(ev) : null), [ev]);
   const { entries } = useScout();
-  const scout = useMemo(() => summarize(entries, season, code), [entries, season, code]);
+  const scout = useMemo(() => summarize(entries, season, code, model?.matches), [entries, season, code, model]);
+  const [playing, setPlaying] = useState<MatchRow | null>(null);
 
   if (missing && !ev) return <Card><Empty>No {season} event with code {code} on FTCScout. <a href="#/">Go back</a> and check the season and code.</Empty></Card>;
   if (!model) return <Card><p className={status?.err ? 'bad' : 'muted'}>{status?.text ?? 'Loading…'}</p>{status?.err && <button className="ghost" onClick={refresh}>Try again</button>}</Card>;
@@ -140,7 +142,7 @@ function EventView({ route }: { route: NonNullable<Route> }) {
   const tab = route.team ? 'team' : route.tab;
 
   return (
-    <>
+    <PlayContext.Provider value={setPlaying}>
       <Card className="evhead">
         <div className="evtop">
           <div>
@@ -163,14 +165,42 @@ function EventView({ route }: { route: NonNullable<Route> }) {
         </p>
       </Card>
 
-      {route.team ? <TeamPage model={model} num={route.team} scout={scout.get(route.team)} />
-        : tab === 'matches' ? <Card>{model.matches.length ? <MatchTable model={model} matches={model.matches} /> : <Empty>No match schedule yet.</Empty>}</Card>
+      {route.team ? <TeamPage model={model} num={route.team} scout={scout.get(route.team)} all={scout} />
+        : tab === 'matches' ? <MatchesTab model={model} scout={scout} />
         : tab === 'scout' ? <Scout model={model} />
         : tab === 'picklist' ? <Picklist model={model} scout={scout} />
         : tab === 'data' ? <DataCheck model={model} entries={entries} />
         : <Rankings model={model} scout={scout} />}
 
       {tab === 'rankings' && <HowItWorks />}
+      {playing && <VideoPlayer key={playing.key} model={model} m={playing} onClose={() => setPlaying(null)} />}
+    </PlayContext.Provider>
+  );
+}
+
+function MatchesTab({ model, scout }: { model: Model; scout: Map<number, ScoutSummary> }) {
+  const [only, setOnly] = useState(false);
+  const surprising = useMemo(() => model.matches.filter((m) => hasSurprise(model, m, scout)), [model, scout]);
+  if (!model.matches.length) return <Card><Empty>No match schedule yet.</Empty></Card>;
+  return (
+    <>
+      <VideoSetup model={model} />
+      <Card>
+        <div className="card-head">
+          <p className="legend muted small">
+            <span><i className="surprise up" /> scored more than predicted</span>
+            <span><i className="surprise down" /> less</span>
+            <span><b className="tn up">1234</b> robot beat its scouted expectation</span>
+            <span><b className="tn down">1234</b> fell short, broke down or no-show</span>
+          </p>
+          <div className="seg small" role="tablist">
+            <button role="tab" aria-selected={!only} onClick={() => setOnly(false)}>All matches</button>
+            <button role="tab" aria-selected={only} onClick={() => setOnly(true)}>Surprises ({surprising.length})</button>
+          </div>
+        </div>
+        {only && !surprising.length ? <Empty>No surprises yet: every played match landed near its prediction.</Empty>
+          : <MatchTable model={model} matches={only ? surprising : model.matches} scout={scout} />}
+      </Card>
     </>
   );
 }

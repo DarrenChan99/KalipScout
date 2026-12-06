@@ -3,7 +3,7 @@ import type { ScoutSummary } from '../lib/store';
 import { Card, Empty, Spark } from '../components/ui';
 import { MatchTable } from './MatchTable';
 
-export function TeamPage({ model, num, scout }: { model: Model; num: number; scout?: ScoutSummary }) {
+export function TeamPage({ model, num, scout, all }: { model: Model; num: number; scout?: ScoutSummary; all?: Map<number, ScoutSummary> }) {
   const t = model.teams.get(num);
   if (!t) return <Card><Empty>Team {num} isn't at this event.</Empty></Card>;
   const matches = model.matches.filter((m) => m.red.includes(num) || m.blue.includes(num));
@@ -31,7 +31,7 @@ export function TeamPage({ model, num, scout }: { model: Model; num: number; sco
             </div>
           </div>
         </div>
-        {matches.length ? <MatchTable model={model} matches={matches} focus={num} /> : <Empty>No matches scheduled yet.</Empty>}
+        {matches.length ? <MatchTable model={model} matches={matches} focus={num} scout={all} /> : <Empty>No matches scheduled yet.</Empty>}
       </Card>
 
       <Card>
@@ -50,13 +50,17 @@ export function TeamPage({ model, num, scout }: { model: Model; num: number; sco
                     ))}
                   </tbody>
                 </table>
+                <p className="muted small">Scout EPA's total includes alliance-wide points credited by shot share; auto, teleop and endgame are the robot's own points.</p>
                 <dl className="kv">
+                  <dt data-tip="Own points plus alliance-wide points credited by its share of the alliance's shots">Contribution</dt><dd>{fmt(scout.contrib)} pts</dd>
+                  <dt data-tip="Average share of its alliance's score (no penalties)">Alliance share</dt><dd>{scout.share == null ? '–' : `${Math.round(scout.share * 100)}%`}</dd>
                   <dt>Driving</dt><dd>{scout.driving ? `${fmt(scout.driving)} / 5` : '–'}</dd>
                   <dt>Defense</dt><dd>{scout.defense ? `${fmt(scout.defense)} / 5` : '–'}</dd>
                   <dt>Reliability</dt><dd>{Math.round(scout.reliability * 100)}%</dd>
                 </dl>
               </div>
             )}
+            {scout.games.length > 0 && <Contribution scout={scout} />}
             {scout.pit && (
               <div>
                 <h3>Pit report</h3>
@@ -79,5 +83,39 @@ export function TeamPage({ model, num, scout }: { model: Model; num: number; sco
         )}
       </Card>
     </>
+  );
+}
+
+/** Per-match contribution: own points, credited alliance points by shot share, and how it compared to expectations. */
+function Contribution({ scout }: { scout: ScoutSummary }) {
+  return (
+    <div className="wide">
+      <h3>Contribution by match</h3>
+      <p className="muted small">Points that score for the whole alliance (hive tips, bonuses) are split between the two robots by their share of the alliance's shots. Unscouted partners count at their scouting average.</p>
+      <div className="scroll">
+        <table className="rk">
+          <thead><tr>
+            <th className="l">Match</th><th>Own pts</th><th>Shots</th><th>Shot share</th><th>Credited</th><th>Contribution</th><th>Of alliance</th><th>Expected</th><th className="l">vs expected</th>
+          </tr></thead>
+          <tbody>
+            {scout.games.map((g) => (
+              <tr key={g.match} className={g.flag ? `flag-${g.flag}` : ''}>
+                <td className="l"><b>{g.match}</b> <span className={g.alliance === 'Red' ? 'red' : 'blue'}>{g.alliance}</span></td>
+                <td>{g.noShow ? '–' : g.direct}</td>
+                <td>{g.noShow ? '–' : g.shots}</td>
+                <td>{g.shotShare == null ? '–' : `${Math.round(g.shotShare * 100)}%`}</td>
+                <td>{g.credited == null ? <span className="muted" data-tip="Waiting for the official score">…</span> : fmt(g.credited)}</td>
+                <td><b>{fmt(g.contrib)}</b></td>
+                <td>{g.share == null ? '–' : `${Math.round(g.share * 100)}%`}</td>
+                <td className="muted">{fmt(g.expected)}</td>
+                <td className="l">{g.noShow ? <span className="bad">No-show</span>
+                  : g.diff == null ? <span className="muted">first match</span>
+                  : <span className={g.flag === 'up' ? 'ok' : g.flag === 'down' ? 'bad' : 'muted'}>{g.diff > 0 ? '+' : ''}{fmt(g.diff)}{g.broke ? ' · broke down' : ''}</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }

@@ -23,7 +23,7 @@ kscout prelabel                                              # YOLO-World guesse
 ```
 
 Label Studio (`uv sync --group label`, run with
-`uv run LABEL_STUDIO_LOCAL_FILES_SERVING_ENABLED=true LABEL_STUDIO_LOCAL_FILES_DOCUMENT_ROOT=$PWD/data label-studio`):
+`LABEL_STUDIO_LOCAL_FILES_SERVING_ENABLED=true LABEL_STUDIO_LOCAL_FILES_DOCUMENT_ROOT=$PWD/data uv run label-studio`):
 new project → rectangle labels `robot pollen red_nectar blue_nectar` → add local-files storage at `$PWD/data/frames` →
 import `data/prelabel.json` → fix boxes → export **YOLO**, unzip to `data/export1/`.
 

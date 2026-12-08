@@ -7,7 +7,8 @@ from pathlib import Path
 from . import game
 
 # YOLO-World prompt per class (index = class id).
-PROMPTS = ["robot", "yellow ball", "red ball", "blue ball"]
+# "robot" finds ~0 FTC robots in YOLO-World; "toy car" boxes most of them (tested on Berkeley QT footage).
+PROMPTS = ["toy car", "yellow ball", "red ball", "blue ball"]
 
 
 def prelabel(frames: Path = Path("data/frames"), out: Path = Path("data/prelabel.json"),

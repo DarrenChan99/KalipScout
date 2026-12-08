@@ -45,11 +45,20 @@ kscout sync                                                   # out/**.json -> D
 kscout score out/<event>/Q12.json gt/Q12.json                 # optional: accuracy vs hand count
 ```
 
-## 3. Web on Vercel
+## 3. Web on Vercel + Neon (one-time, ~5 min, all in the browser)
 
-Project root `web/`. Env vars: `DATABASE_URL` (Neon pooled string), `SITE_PASSWORD` (basic auth, any username).
-Do **not** set `KSCOUT_ROOT` there: Vercel has no video files, so Match Review shows data without video.
+1. vercel.com → **Add New → Project** → import `DarrenChan99/KalipScout`.
+   Set **Root Directory = `web`** (framework auto-detects Next.js). Don't deploy yet.
+2. Project → **Storage → Create Database → Neon** (free) → connect to all environments.
+   This injects `DATABASE_URL` (pooled) automatically.
+3. Project → **Settings → Environment Variables** → add `SITE_PASSWORD` (basic auth, any username).
+   Do **not** set `KSCOUT_ROOT`: Vercel has no video files, so Match Review shows data without video.
+4. **Deploy.** The build runs `scripts/migrate.mjs`, which creates the tables (idempotent, every deploy).
+   Pushes to `main` redeploy production; other branches get preview URLs.
+
+Point the laptop CLI at the same DB so `kscout sync` / the Calibration frame upload land there:
 
 ```bash
-cd web && npx vercel link && npx vercel env add DATABASE_URL && npx vercel env add SITE_PASSWORD && npx vercel --prod
+cd web && npx vercel link && npx vercel env pull .env.local   # copies DATABASE_URL down
+grep DATABASE_URL .env.local >> ../.env                        # kscout CLI reads repo-root .env
 ```

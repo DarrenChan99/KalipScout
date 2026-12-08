@@ -138,3 +138,17 @@ def test_merge_prefers_yolo():
     y = [shots.Ball(0, 102, 101, 6, "blue_nectar", 0.9, "yolo")]
     m = balls.merge(c, y)
     assert sorted((b.kind, b.src) for b in m) == [("blue_nectar", "yolo"), ("pollen", "color")]
+
+
+def test_robot_rows_skip_unseen_robots():
+    from kscout import db
+
+    def rob(slot, team, seen):
+        return {"slot": slot, "team": team, "alliance": game.slot_alliance(slot), "leave": None, "auto_park": None,
+                "teleop_park": None, "launched": {"pollen": 0, "nectar": 0}, "scored": {"pollen": 0, "nectar": 0},
+                "auto_launched": 0, "auto_scored": 0, "tracked_pct": 0.9 if seen else 0.0,
+                "samples": [[0, 1, 1]] if seen else [], "auto_path": []}
+    m = {"event": "e", "match": "Q1", "tips": {"red": [{"t": 5, "period": "auto"}], "blue": []},
+         "robots": [rob("R1", "1", True), rob("R2", "2", False)]}
+    rows = db.robot_rows(m)
+    assert [r[2] for r in rows] == [1] and rows[0][14:16] == (1, 0)

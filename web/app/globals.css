@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+/* static: emit every token, inline styles use var(--color-red) etc. */
+@theme static {
+  /* Surfaces */
+  --color-sidebar: #08070D;
+  --color-canvas: #0B0A12;
+  --color-card: #13111C;
+  --color-raised: #1C1929;         /* active nav, segmented control selected (#262335) */
+  --color-inset: #0B0A12;          /* inputs, bar tracks, segmented control track */
+  --color-hairline: #221F31;       /* card ring */
+  --color-divider: #1F1C2C;        /* table rows, list rows */
+  --color-control-border: #2E2B3D;
+  --color-row-hover: #171522;
+  --color-row-us: #1A1630;         /* our team's row */
+
+  /* Text */
+  --color-text: #F4F3F8;
+  --color-text-body: #CFCCDB;      /* paragraphs on cards */
+  --color-text-secondary: #A9A5BD;
+  --color-text-label: #8D89A3;     /* 12px labels, table headers */
+
+  /* Violet: action, selection and data only */
+  --color-action: #6E50FF;
+  --color-action-hover: #7D62FF;
+  --color-data: #8E75FF;           /* paths, bars, nav icon when active (#9D86FF) */
+  --color-lavender: #C9BFFF;       /* secondary data series */
+  --color-link: #A391FF;
+  --color-selected: #241D47;
+  --color-selected-text: #C2B6FF;
+  --color-selection: #4B33C9;      /* ::selection background */
+
+  /* Alliance */
+  --color-red: #F2555A;
+  --color-blue: #3B9EFF;           /* deliberately azure so it never reads as violet */
+  --color-on-blue: #04192E;        /* text on blue markers */
+
+  /* Status */
+  --color-done: #3DD68C;
+  --color-done-bg: #0F2A1E;
+  --color-done-text: #5BE3A1;
+  --color-review: #F5B83D;         /* needs review, low confidence, suspect windows */
+  --color-review-bg: #33270B;
+  --color-review-text: #FFD27A;
+  --color-on-review: #241A03;      /* text on amber markers */
+  --color-processing-bg: #241D47;
+  --color-processing-text: #C2B6FF;
+  --color-queued-text: #A9A5BD;    /* outline pill, ring = control-border */
+
+  /* Field panel */
+  --color-field: #0E0D16;
+  --color-field-line: #221F33;
+  --color-field-ring: #34304A;
+  --color-flower: #E8C547;
+
+  /* Type */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  /* Radii */
+  --radius-card: 14px;
+  --radius-panel: 10px;            /* sidebar event switcher, worker card, pick list rows */
+  --radius-control: 8px;
+  --radius-marker: 7px;            /* robot markers */
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Shared behaviors (DESIGN.md) */
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.pressable { transition: transform 160ms var(--ease-out), background-color 150ms ease; }
+.pressable:active { transform: scale(0.97); }
+::selection { background: var(--color-selection); color: #fff; }
+
+html, body { background: var(--color-canvas); color: var(--color-text); }
+body { font-family: var(--font-sans); font-size: 14px; }
+.card { background: var(--color-card); border-radius: var(--radius-card); box-shadow: 0 0 0 1px var(--color-hairline); }
+.btn { height: 40px; padding: 0 16px; border-radius: var(--radius-control); font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
+.btn-primary { background: var(--color-action); color: #fff; }
+.btn-primary:hover { background: var(--color-action-hover); }
+.btn-secondary { background: #1A1826; color: var(--color-text); box-shadow: inset 0 0 0 1px var(--color-control-border); }
+.btn-secondary:hover { background: #211E30; }
+.btn:disabled { opacity: .5; }
+.pill { height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; white-space: nowrap; }
+.pill-done { background: var(--color-done-bg); color: var(--color-done-text); }
+.pill-review { background: var(--color-review-bg); color: var(--color-review-text); }
+.pill-queued { color: var(--color-queued-text); box-shadow: inset 0 0 0 1px var(--color-control-border); }
+table.data { width: 100%; border-collapse: collapse; }
+table.data th { font-size: 12px; font-weight: 400; color: var(--color-text-label); text-align: left; padding: 12px 12px; white-space: nowrap; }
+table.data td { height: 54px; padding: 0 12px; border-top: 1px solid var(--color-divider); white-space: nowrap; }
+table.data tbody tr:hover { background: var(--color-row-hover); }
+.sq { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 8px; vertical-align: middle; }

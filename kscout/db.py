@@ -61,7 +61,7 @@ def robot_rows(m: dict) -> list[tuple]:
     tips = {s: {p: sum(1 for x in m["tips"][s] if x["period"] == p) for p in ("auto", "teleop")} for s in m["tips"]}
     rows = []
     for r in m["robots"]:
-        if not r.get("team"):
+        if not r.get("team") or not r.get("samples"):  # never seen: no data, not zeros
             continue
         tp = tips[r["alliance"]]
         rows.append((m["event"], m["match"], int(r["team"]), r["alliance"], r["slot"], r["leave"], r["auto_park"],

@@ -1,0 +1,26 @@
+# data & weights (large, local)
+data/
+models/
+out/
+calib/*.jpg
+*.pt
+*.onnx
+runs/
+# env / secrets
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+# python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+# web
+web/node_modules/
+web/.next/
+web/next-env.d.ts
+# misc
+.DS_Store
+.superpowers/
+.rtk/

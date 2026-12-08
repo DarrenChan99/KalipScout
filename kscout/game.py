@@ -1,0 +1,42 @@
+"""BIOBUZZ 2026-27 constants and tunable thresholds. All field units are inches.
+
+Field frame: origin at the audience-left corner (red side), x toward blue (right as seen
+from the audience), y away from the audience. Matches the manual's Figure 9-2 with the
+audience at the bottom.
+"""
+
+FIELD = 144.0
+ROBOT = 18.0
+
+# Match timing (s, t=0 = AUTO start). Tips completed before TELEOP count as AUTO (10.5 B).
+AUTO_END = 30.0
+TELEOP_START = 38.0
+MATCH_END = 158.0
+CUT_PAD = 3.0  # seconds kept before t=0 and after the end when cutting
+
+
+def period(t: float) -> str:
+    return "auto" if t < TELEOP_START else "teleop"
+
+
+# Loading zones (x0, y0, x1, y1), read off manual Fig 9-2 (p65): 11 in deep x 23 in wide.
+LOADING_ZONE = {
+    "red": (0.0, 97.0, 11.0, 120.0),
+    "blue": (133.0, 24.0, 144.0, 47.0),
+}
+
+# Leave: no longer touching the wall -> center > half a robot (9 in) off every wall + margin.
+LEAVE_MIN_WALL_DIST = 12.0
+# Park: "at least partially in" the zone -> center within zone grown by this much (< 9 in half-robot).
+PARK_MARGIN = 6.0
+
+SLOTS = ("R1", "R2", "B1", "B2")
+
+
+def slot_alliance(slot: str) -> str:
+    return "red" if slot.startswith("R") else "blue"
+
+
+# Detector classes (one YOLO model, index = class id).
+CLASSES = ("robot", "pollen", "red_nectar", "blue_nectar")
+BALL_COLOR = {"pollen": "yellow", "red_nectar": "red", "blue_nectar": "blue"}

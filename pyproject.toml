@@ -1,0 +1,27 @@
+[project]
+name = "kscout"
+version = "0.1.0"
+description = "Kalipso Scout vision pipeline: robot tracks, ball launches/scores, hive tips for FTC BIOBUZZ"
+requires-python = ">=3.12,<3.13"
+license = "AGPL-3.0-or-later"
+dependencies = [
+  "ultralytics>=8.3",
+  "opencv-python>=4.10",
+  "numpy>=1.26",
+  "yt-dlp>=2025.1",
+  "psycopg[binary]>=3.2",
+]
+
+[project.scripts]
+kscout = "kscout.__main__:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+label = ["label-studio>=1.13"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

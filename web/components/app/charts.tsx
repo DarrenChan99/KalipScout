@@ -83,11 +83,18 @@ const TIER_VAR: Record<Tier, string> = {
   Elite: "var(--color-tier-elite)", Strong: "var(--color-tier-strong)",
   Average: "var(--color-tier-average)", Developing: "var(--color-tier-developing)",
 };
+// Elite crown, Strong bolt, Average dot, Developing sprout (24px grid, tinted by tier ramp)
+const TIER_ICON: Record<Tier, React.ReactNode> = {
+  Elite: <path d="M3 8l4.5 4L12 4.5 16.5 12 21 8l-2 11H5Z" />,
+  Strong: <path d="M13.5 2 4 14h7l-1.5 8L19 10h-7Z" />,
+  Average: <circle cx="12" cy="12" r="5" />,
+  Developing: <path d="M12 21v-9M12 12C12 8 9 6 4 6c0 4 3 6 8 6M12 10c0-3 2.5-5 7-5 0 3.5-2.5 5-7 5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />,
+};
 export function TierPill({ tier }: { tier: Tier }) {
   return (
-    <span className="inline-flex items-center gap-1.5 h-5 px-2 rounded-full text-[11px] font-medium text-text-secondary"
+    <span className="inline-flex items-center gap-1 h-5 pl-1.5 pr-2 rounded-full text-[11px] font-medium text-text-secondary"
       style={{ boxShadow: "inset 0 0 0 1px var(--color-control-border)" }}>
-      <span className="w-1.5 h-1.5 rounded-full" style={{ background: TIER_VAR[tier] }} />{tier}
+      <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden fill="currentColor" style={{ color: TIER_VAR[tier] }}>{TIER_ICON[tier]}</svg>{tier}
     </span>
   );
 }

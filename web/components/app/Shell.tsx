@@ -54,10 +54,9 @@ export function Sidebar() {
 function Brand() {
   return (
     <div className="flex items-center gap-2.5 px-2 pt-1">
-      <span className="w-7 h-7 rounded-[8px] bg-action grid place-items-center">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round"><path d="M4 18 10 6l4 8 2-4 4 8" /></svg>
-      </span>
-      <div className="leading-tight">
+      {/* eslint-disable-next-line @next/next/no-img-element -- static SVG, no optimisation needed */}
+      <img src="/logo.svg" alt="" width={56} height={26} className="shrink-0" />
+      <div className="leading-tight whitespace-nowrap">
         <div className="text-[15px] font-semibold display">KalipScout</div>
         <div className="label">Vision scouting for FTC</div>
       </div>

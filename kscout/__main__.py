@@ -32,6 +32,16 @@ def main(argv=None):
     a.add_argument("--epochs", type=int, default=80)
     a.add_argument("--base", default="yolo11s.pt")
     a.add_argument("--imgsz", type=int, default=1280)
+    a.add_argument("--batch", type=int, default=8, help="4 on a 16GB Mac")
+    a.add_argument("--workers", type=int, default=8, help="2 keeps the machine usable")
+    a.add_argument("--out", type=Path, default=Path("models/kscout.pt"))
+
+    a = sub.add_parser("ls-pull", help="submitted Label Studio annotations -> data/ls (YOLO layout)")
+    a.add_argument("--project", type=int, default=1)
+
+    a = sub.add_parser("ls-push", help="fine-tuned model predictions -> unlabeled Label Studio tasks")
+    a.add_argument("--model", type=Path, default=Path("models/kscout.pt"))
+    a.add_argument("--project", type=int, default=1)
 
     a = sub.add_parser("frame", help="grab a still for the web Calibration screen (uploads if DATABASE_URL)")
     a.add_argument("video", type=Path)
@@ -74,7 +84,13 @@ def main(argv=None):
         add_dataset(x.src, dict(kv.split("=", 1) for kv in x.map.split(",")))
     elif x.cmd == "train":
         from .label import train
-        train(base=x.base, epochs=x.epochs, imgsz=x.imgsz)
+        train(base=x.base, epochs=x.epochs, imgsz=x.imgsz, out=x.out, batch=x.batch, workers=x.workers)
+    elif x.cmd == "ls-pull":
+        from .label import ls_pull
+        ls_pull(x.project)
+    elif x.cmd == "ls-push":
+        from .label import ls_push
+        ls_push(x.model, x.project)
     elif x.cmd == "frame":
         from .calib import frame
         frame(x.video, x.camera, x.t)

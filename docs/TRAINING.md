@@ -1,0 +1,59 @@
+# KalipScout: train the detector on another machine
+
+`kscout_dataset.zip` holds 45 labeled frames (42 train / 3 val) with 4 classes: robot, pollen, red_nectar, blue_nectar.
+The output is `best.pt`. Bring it back to the dev Mac and run `ls-push` there.
+
+## Option A: the M3 Mac (Terminal only, no VS Code)
+
+1. AirDrop `kscout_dataset.zip` (and this file) to the M3. It lands in `~/Downloads`.
+2. Open Terminal and paste:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh && source $HOME/.local/bin/env
+mkdir -p ~/kscout && cd ~/kscout && unzip -oq ~/Downloads/kscout_dataset.zip
+sed -i '' "s#^path:.*#path: $PWD/dataset#" dataset/data.yaml
+uvx --from ultralytics yolo detect train data=dataset/data.yaml model=yolo11s.pt \
+  epochs=40 imgsz=1280 batch=8 device=mps amp=False workers=4 project=$PWD/runs name=r1
+```
+
+- The first run downloads PyTorch, which takes a few minutes. Training then takes very roughly 30–60 minutes.
+- To keep the Mac from sleeping, put `caffeinate -i ` in front of the `uvx` line.
+- If it runs out of memory, change `batch=8` to `batch=4`.
+
+3. AirDrop `~/kscout/runs/r1/weights/best.pt` back to the dev Mac.
+
+## Option B: Google Colab
+
+1. colab.new → Runtime → Change runtime type → **T4 GPU**.
+2. Files panel (folder icon) → upload `kscout_dataset.zip`.
+3. Run:
+
+```
+!pip -q install ultralytics
+!unzip -oq kscout_dataset.zip && sed -i "s#^path:.*#path: /content/dataset#" dataset/data.yaml
+!yolo detect train data=dataset/data.yaml model=yolo11s.pt epochs=40 imgsz=1280 batch=8 device=0 project=/content/runs name=r1
+```
+
+4. Download `/content/runs/r1/weights/best.pt` from the Files panel before the session disconnects.
+
+## Back on the dev Mac
+
+```bash
+cd ~/KalipScout
+mkdir -p models && cp ~/Downloads/best.pt models/round1.pt
+uv run python -m kscout ls-push --model models/round1.pt   # pre-labels the frames you haven't labeled yet (needs Label Studio running)
+```
+
+Submitted annotations are never changed. In Label Studio, unlabeled frames now open with the `round1` boxes.
+
+## Next round (after ~150 labeled frames)
+
+On the dev Mac, rebuild the zip:
+
+```bash
+cd ~/KalipScout && rm -rf data/dataset && uv run python -m kscout ls-pull
+uv run python -m kscout dataset data/ls --map robot=robot,pollen=pollen,red_nectar=red_nectar,blue_nectar=blue_nectar
+cd data && rm -f ~/Desktop/kscout_dataset.zip && zip -qr ~/Desktop/kscout_dataset.zip dataset
+```
+
+Repeat Option A or B with `name=r2`. For the final model, use `epochs=80`.

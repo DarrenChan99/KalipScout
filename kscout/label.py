@@ -83,15 +83,95 @@ def _source_names(src: Path) -> list[str]:
 
 
 def train(data: Path = Path("data/dataset/data.yaml"), base: str = "yolo11s.pt", epochs: int = 80,
-          imgsz: int = 1280, out: Path = Path("models/kscout.pt")) -> None:
+          imgsz: int = 1280, out: Path = Path("models/kscout.pt"), batch: int = 8, workers: int = 8) -> None:
     import os
 
     os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
     from ultralytics import YOLO
 
     # amp=False: MPS AMP is flaky. imgsz 1280: balls are ~5-15 px in a full-field view.
-    r = YOLO(base).train(data=str(data), epochs=epochs, imgsz=imgsz, batch=8, device="mps", amp=False,
-                         project="runs", name="kscout", exist_ok=True, patience=20)
+    r = YOLO(base).train(data=str(data), epochs=epochs, imgsz=imgsz, batch=batch, workers=workers, device="mps",
+                         amp=False, project="runs", name="kscout", exist_ok=True, patience=20)
     out.parent.mkdir(exist_ok=True)
     shutil.copy(Path(r.save_dir) / "weights" / "best.pt", out)
     print(out)
+
+
+# --- Label Studio round-trip (model-assisted labeling) ---
+LS_URL = "http://localhost:8080"
+
+
+def _ls():
+    """Session-auth client (LS 1.23 disables legacy tokens). Creds: LS_EMAIL / LS_PASSWORD env."""
+    import os
+    import re
+
+    import requests
+
+    s = requests.Session()
+    page = s.get(f"{LS_URL}/user/login/").text
+    tok = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', page).group(1)
+    s.post(f"{LS_URL}/user/login/", data={"csrfmiddlewaretoken": tok,
+           "email": os.environ.get("LS_EMAIL", "scout@kalipscout.local"),
+           "password": os.environ.get("LS_PASSWORD", "kscout-label")}, headers={"Referer": f"{LS_URL}/user/login/"})
+    s.headers.update({"X-CSRFToken": s.cookies["csrftoken"], "Referer": LS_URL})
+    return s
+
+
+def _ls_tasks(s, project: int) -> list[dict]:
+    r = s.get(f"{LS_URL}/api/tasks", params={"project": project, "page_size": 100000, "fields": "all"})
+    r.raise_for_status()
+    return r.json()["tasks"]
+
+
+def _ls_img(task: dict, root: Path = Path("data")) -> Path:
+    return root / task["data"]["image"].split("?d=", 1)[1]
+
+
+def ls_pull(project: int = 1, out: Path = Path("data/ls")) -> None:
+    """Submitted annotations only -> YOLO layout at `out` (feed to `kscout dataset`). Unlabeled frames are skipped
+    so they can't teach the model that robots/balls are background."""
+    shutil.rmtree(out, ignore_errors=True)
+    (out / "images").mkdir(parents=True)
+    (out / "labels").mkdir()
+    (out / "classes.txt").write_text("\n".join(game.CLASSES))
+    n = 0
+    for t in _ls_tasks(_ls(), project):
+        anns = [a for a in t.get("annotations", []) if not a.get("was_cancelled")]
+        if not anns:
+            continue
+        img = _ls_img(t)
+        lines = []
+        for r in anns[-1]["result"]:
+            v = r.get("value", {})
+            if r.get("type") != "rectanglelabels" or v["rectanglelabels"][0] not in game.CLASSES:
+                continue
+            x, y, w, h = (max(0.0, min(100.0, v[k])) / 100 for k in ("x", "y", "width", "height"))
+            w, h = min(w, 1 - x), min(h, 1 - y)  # clip boxes dragged past the frame edge
+            lines.append(f"{game.CLASSES.index(v['rectanglelabels'][0])} {x + w / 2:.6f} {y + h / 2:.6f} {w:.6f} {h:.6f}")
+        shutil.copy(img, out / "images" / img.name)
+        (out / "labels" / (img.stem + ".txt")).write_text("\n".join(lines))
+        n += 1
+    print(f"{n} labeled frames -> {out}")
+
+
+def ls_push(model: Path = Path("models/kscout.pt"), project: int = 1, conf: float = 0.25) -> None:
+    """Predict with our fine-tuned model on still-unlabeled tasks and attach as predictions (version = model stem).
+    Submitted annotations are never touched."""
+    from ultralytics import YOLO
+
+    s, m, ver = _ls(), YOLO(str(model)), model.stem
+    todo = [t for t in _ls_tasks(s, project) if not t.get("annotations")
+            and ver not in {p.get("model_version") for p in t.get("predictions", [])}]  # re-runnable
+    for t in todo:
+        r = m.predict(str(_ls_img(t)), conf=conf, imgsz=1280, device="mps", verbose=False)[0]
+        h, w = r.orig_shape
+        res = [{"from_name": "label", "to_name": "image", "type": "rectanglelabels", "score": sc,
+                "original_width": w, "original_height": h,
+                "value": {"x": 100 * x1 / w, "y": 100 * y1 / h, "width": 100 * (x2 - x1) / w,
+                          "height": 100 * (y2 - y1) / h, "rectanglelabels": [m.names[int(c)]]}}
+               for (x1, y1, x2, y2), c, sc in zip(r.boxes.xyxy.tolist(), r.boxes.cls.tolist(), r.boxes.conf.tolist())]
+        s.post(f"{LS_URL}/api/predictions/", json={"task": t["id"], "result": res, "model_version": ver}).raise_for_status()
+    # Make the labeling UI pre-load this version instead of the YOLO-World one.
+    s.patch(f"{LS_URL}/api/projects/{project}/", json={"model_version": ver}).raise_for_status()
+    print(f"{len(todo)} unlabeled tasks got '{ver}' predictions")

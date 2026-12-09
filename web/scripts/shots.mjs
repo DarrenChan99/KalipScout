@@ -65,10 +65,22 @@ try {
       });
       if (typeof result.value !== "number") throw new Error(`overflow check failed on ${path}: ${JSON.stringify(result)}`);
       if (result.value > 0) { bad++; console.error(`OVERFLOW ${dir} ${path}: +${result.value}px`); }
-      const { data } = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
-      const file = `${out}/${dir}/${name}.png`;
-      writeFileSync(file, Buffer.from(data, "base64"));
-      console.log(file);
+      const h1 = await send("Runtime.evaluate", { expression: "document.querySelector('h1')?.textContent ?? null", returnByValue: true });
+      if (!h1.result.value) throw new Error(`no <h1> on ${dir} ${path}: error overlay or stale page?`);
+      const shoot = async (file) => {
+        const { data } = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+        writeFileSync(file, Buffer.from(data, "base64"));
+        console.log(file);
+      };
+      await shoot(`${out}/${dir}/${name}.png`);
+      // Full-length variant for review: re-emulate at the page's full height, then restore.
+      const { result: full } = await send("Runtime.evaluate", { expression: "document.documentElement.scrollHeight", returnByValue: true });
+      if (full.value > metrics.height) {
+        await send("Emulation.setDeviceMetricsOverride", { ...metrics, height: full.value });
+        await sleep(300);
+        await shoot(`${out}/${dir}/${name}-full.png`);
+        await send("Emulation.setDeviceMetricsOverride", metrics);
+      }
     }
   }
 } finally {

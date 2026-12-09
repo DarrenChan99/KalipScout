@@ -16,11 +16,11 @@ Tokens live in `web/app/globals.css` (`@theme static`). This file is the why; th
 | Status | Queued gray · Processing violet · Done green · Needs-review amber `#F5B83D` | Pills only (`pill-*`). Amber is reserved for status and is **not** in the diverging scale. |
 | Action | violet `#6E50FF` | Buttons, links, selection. Interactive only. |
 | Data ink | `data #8E75FF`, `lavender #C9BFFF` | Non-semantic series (auto/teleop, magnitude bars, sparklines). Same violet family as action but lighter; never on a control. |
-| Tiers | `tier-elite #A7F3CB` · `strong #5BE3A1` · `average #2FA36B` · `developing #1F6B47` | One green ordinal ramp by EPA percentile (Elite top 5%, Strong ≥75, Average ≥40, Developing). Always shown with the tier name. |
+| Tiers | `tier-elite #A7F3CB` · `strong #5BE3A1` · `average #2FA36B` · `developing #1F6B47` | One green ordinal ramp by **season-wide** EPA percentile (Elite top 5%, Strong ≥75, Average ≥40, Developing). Always shown with the tier name. (Mockups use event-relative percentiles until EPA is ported.) |
 
-Validated with the dataviz validator against card `#13111C` in dark mode:
+Validated with the dataviz validator against card `#131319` in dark mode:
 - alliance pair: all checks pass (CVD ΔE 24.3, normal-vision ΔE 33.0)
-- diverging poles green/orange: CVD ΔE 8.5, normal-vision ΔE 26.8
+- diverging poles green/orange: CVD ΔE 8.5, normal-vision ΔE 26.8. The validator's categorical lightness-band check fails, which doesn't apply to two signed poles.
 - tier ramp: ordinal checks pass (monotone L, single hue)
 
 Amber and orange together failed the normal-vision floor (ΔE 10.9). That is why amber is out of the diverging scale.

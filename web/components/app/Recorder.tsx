@@ -1,12 +1,9 @@
 "use client";
 import { useState } from "react";
+import type { Run } from "@/lib/fixtures/album";
 
 type Mode = "match" | "solo";
-const UPLOADS = [
-  { title: "Q10 · NorCal Berkeley QT", sub: "Match · 31131, 37338 vs 23292, 13356", state: "uploading" as const, p: 0.62 },
-  { title: "Solo · intake tune #3", sub: "23346 · shop · 2:41", state: "processing" as const },
-  { title: "Q9 · NorCal Berkeley QT", sub: "Match · 20163, 23543 vs 27497, 30594", state: "done" as const },
-];
+export type MatchTag = { eventName: string; match: number; red: number[]; blue: number[] };
 
 /** Low side-angle tripod view (Saturday setup): field reads as a trapezoid, near edge wide. */
 function FramingGuide() {
@@ -24,7 +21,7 @@ function FramingGuide() {
   );
 }
 
-export function Recorder() {
+export function Recorder({ tag, runs, team }: { tag: MatchTag; runs: Run[]; team: { name: string; ftcNumber: number } }) {
   const [mode, setMode] = useState<Mode>("match");
   const [file, setFile] = useState<File | null>(null);
 
@@ -73,12 +70,12 @@ export function Recorder() {
           <h2 className="text-[15px] font-semibold mb-3">{mode === "match" ? "Tag this match" : "Tag this run"}</h2>
           {mode === "match" ? (
             <dl className="space-y-3 text-[14px]">
-              <Field label="Event" value="NorCal Berkeley QT" />
-              <Field label="Match" value={<span className="num">Q11</span>} />
+              <Field label="Event" value={tag.eventName} />
+              <Field label="Match" value={<span className="num">Q{tag.match}</span>} />
               <div>
                 <dt className="label mb-1.5">Alliances (from schedule)</dt>
                 <dd className="grid grid-cols-2 gap-2 num">
-                  {[["red", 23279], ["blue", 28118], ["red", 6165], ["blue", 32130]].map(([a, n]) => (
+                  {tag.red.flatMap((r, i) => [["red", r], ["blue", tag.blue[i]]] as const).map(([a, n]) => (
                     <span key={n} className="h-9 rounded-[var(--radius-control)] bg-inset ring-1 ring-hairline inline-flex items-center gap-2 px-2.5">
                       <span className="w-[3px] h-4 rounded-full" style={{ background: `var(--color-${a})` }} />{n}
                     </span>
@@ -88,7 +85,7 @@ export function Recorder() {
             </dl>
           ) : (
             <dl className="space-y-3 text-[14px]">
-              <Field label="Robot" value={<><span className="num">23346</span> BIOBUZZ</>} />
+              <Field label="Robot" value={<><span className="num">{team.ftcNumber}</span> {team.name}</>} />
               <Field label="Drill" value="Shooting from launch zone" />
               <Field label="Where" value="Shop field" />
             </dl>
@@ -99,19 +96,19 @@ export function Recorder() {
         <section className="card p-5">
           <h2 className="text-[15px] font-semibold mb-3">Recent uploads</h2>
           <ul className="space-y-3.5">
-            {UPLOADS.map((u) => (
-              <li key={u.title}>
+            {runs.map((u) => (
+              <li key={u.id}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-[14px] truncate">{u.title}</div>
                     <div className="label truncate">{u.sub}</div>
                   </div>
-                  {u.state === "uploading" && <span className="num text-[12px] text-text-secondary pt-0.5">{Math.round(u.p! * 100)}%</span>}
-                  {u.state === "processing" && <span className="pill" style={{ background: "var(--color-processing-bg)", color: "var(--color-processing-text)" }}>Processing</span>}
-                  {u.state === "done" && <span className="pill pill-done">Done</span>}
+                  {u.status === "uploading" && <span className="num text-[12px] text-text-secondary pt-0.5">{Math.round(u.progress! * 100)}%</span>}
+                  {u.status === "processing" && <span className="pill" style={{ background: "var(--color-processing-bg)", color: "var(--color-processing-text)" }}>Processing</span>}
+                  {u.status === "done" && <span className="pill pill-done">Done</span>}
                 </div>
-                {u.state === "uploading" && (
-                  <div className="mt-2 h-1 rounded-full bg-inset overflow-hidden"><div className="h-full bg-action rounded-full" style={{ width: `${u.p! * 100}%` }} /></div>
+                {u.status === "uploading" && (
+                  <div className="mt-2 h-1 rounded-full bg-inset overflow-hidden"><div className="h-full bg-action rounded-full" style={{ width: `${u.progress! * 100}%` }} /></div>
                 )}
               </li>
             ))}

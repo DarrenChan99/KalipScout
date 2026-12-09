@@ -85,6 +85,11 @@ const TIER_ICON: Record<Tier, ReactNode> = {
   Average: <circle cx="12" cy="12" r="5" />,
   Developing: <path d="M12 21v-9M12 12C12 8 9 6 4 6c0 4 3 6 8 6M12 10c0-3 2.5-5 7-5 0 3.5-2.5 5-7 5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />,
 };
+/** Just the tier icon, tinted by the tier ramp. */
+export function TierIcon({ tier, size = 12 }: { tier: Tier; size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden fill="currentColor" style={{ color: TIER_VAR[tier], flex: 'none' }}>{TIER_ICON[tier]}</svg>;
+}
+
 export function TierPill({ tier }: { tier: Tier }) {
   return (
     <span className="tier" data-tip={`${tier}: by EPA at this event (Elite top 5%, Strong top 25%, Average top 60%)`}>

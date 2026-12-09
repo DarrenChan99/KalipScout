@@ -12,6 +12,8 @@ import { MatchTable, hasSurprise } from './views/MatchTable';
 import { MatchPage } from './views/MatchPage';
 import { PlayContext, VideoPlayer, VideoSetup } from './views/Video';
 import { Rankings } from './views/Rankings';
+import { EventList } from './views/EventList';
+import { Preview, PreviewStats, useSeasonStrength, type Strength } from './views/Preview';
 import { TeamPage } from './views/TeamPage';
 import { Scout, Sync } from './views/Scout';
 import { Picklist } from './views/Picklist';
@@ -70,19 +72,29 @@ function Home() {
 
   return (
     <div className="home">
-      <header className="pagehead">
-        <div className="label">FTC ratings and scouting · data from FTCScout</div>
-        <h1 className="display">Pick an event</h1>
+      <header className="pagehead row-end">
+        <div>
+          <div className="label">FTC ratings and scouting · data from FTCScout</div>
+          <h1 className="display">Events</h1>
+        </div>
+        <label className="chipsel">
+          <select value={season} onChange={(e) => { setSeason(+e.target.value); localStorage.setItem('ftcscout:season', e.target.value); }} aria-label="Season">
+            {SEASONS.map((s) => <option key={s.year} value={s.year}>{s.label}</option>)}
+          </select>
+        </label>
       </header>
+      {recent.length > 0 && (
+        <nav className="recent" aria-label="Recent events">
+          <span className="label">Recent</span>
+          {recent.map((r) => (
+            <button key={r.season + r.code} className="chipbtn pressable" onClick={() => open(r.season, r.code)} data-tip={`${r.code} · ${r.season}`}>{r.name}</button>
+          ))}
+        </nav>
+      )}
+      <EventList season={season} open={open} />
       <Card className="hero">
-        <h2>Rank any FTC event by EPA, then scout it.</h2>
-        <p className="muted">Pull matches from FTCScout, rate every team by expected points added, see who had an easy schedule, and collect your own match and pit scouting.</p>
+        <h2>Know the event code?</h2>
         <form className="row" onSubmit={(e) => { e.preventDefault(); if (code.trim()) open(season, code); }}>
-          <label>Season
-            <select value={season} onChange={(e) => setSeason(+e.target.value)}>
-              {SEASONS.map((s) => <option key={s.year} value={s.year}>{s.label}</option>)}
-            </select>
-          </label>
           <label>Event code<input value={code} onChange={(e) => setCode(e.target.value)} placeholder="e.g. USCAFFFAQ" autoCapitalize="characters" spellCheck={false} /></label>
           <button className="primary" type="submit">Open event</button>
         </form>
@@ -104,14 +116,6 @@ function Home() {
         )}
         <p className="small">FTCScout down or no event handy? <a href={`#/e/2026/${SAMPLE_CODE}`}>Open a sample event with made-up data</a>.</p>
       </Card>
-      {recent.length > 0 && (
-        <Card>
-          <h2>Recent events</h2>
-          <ul className="hits">{recent.map((r) => (
-            <li key={r.season + r.code}><button onClick={() => open(r.season, r.code)}><b>{r.name}</b><span>{r.code} · {r.season}</span></button></li>
-          ))}</ul>
-        </Card>
-      )}
     </div>
   );
 }
@@ -149,6 +153,7 @@ function EventView({ route, onName }: { route: NonNullable<Route>; onName: (n: s
   const { entries } = useScout();
   const scout = useMemo(() => summarize(entries, season, code, model?.matches), [entries, season, code, model]);
   const [playing, setPlaying] = useState<MatchRow | null>(null);
+  const strength = useSeasonStrength(model);
 
   if (missing && !ev) return <Card><Empty>No {season} event with code {code} on FTCScout. <a href="#/">Go back</a> and check the season and code.</Empty></Card>;
   if (!model) return <Skeleton text={status?.text} err={status?.err} retry={refresh} />;
@@ -165,7 +170,7 @@ function EventView({ route, onName }: { route: NonNullable<Route>; onName: (n: s
 
   return (
     <PlayContext.Provider value={setPlaying}>
-      {tab === 'rankings' ? <EventHeader model={model} look={look} status={statusLine} />
+      {tab === 'rankings' ? <EventHeader model={model} look={look} status={statusLine} strength={strength} />
         : tab === 'team' || tab === 'match' ? null
         : (
           <header className="pagehead">
@@ -181,6 +186,7 @@ function EventView({ route, onName }: { route: NonNullable<Route>; onName: (n: s
         : tab === 'sync' ? <Sync model={model} />
         : tab === 'picklist' ? <Picklist model={model} scout={scout} />
         : tab === 'data' ? <DataCheck model={model} entries={entries} />
+        : model.played === 0 ? <Preview model={model} s={strength} />
         : <Rankings model={model} scout={scout} look={look} />}
 
       {tab === 'rankings' && <HowItWorks />}
@@ -201,7 +207,7 @@ function Skeleton({ text, err, retry }: { text?: string; err?: boolean; retry: (
   );
 }
 
-function EventHeader({ model, look, status }: { model: Model; look: Map<number, Outlook>; status: React.ReactNode }) {
+function EventHeader({ model, look, status, strength }: { model: Model; look: Map<number, Outlook>; status: React.ReactNode; strength: Strength }) {
   const ev = model.ev;
   const quals = model.matches.filter((m) => m.quals);
   const qPlayed = quals.filter((m) => m.played).length;
@@ -228,6 +234,7 @@ function EventHeader({ model, look, status }: { model: Model; look: Map<number, 
       <div className="evsub">
         <span className="num">{qPlayed}</span> of <span className="num">{quals.length}</span> quals played · <span className="num">{model.rows.length}</span> teams · {status}
       </div>
+      {model.played === 0 ? <PreviewStats model={model} s={strength} /> : (
       <div className="stats">
         {left.length && byTop4 ? (
           <Stat label="Favorite" value={<a href={`${base}/team/${byTop4[0]}`}>{byTop4[0]}</a>} sub={`${pct(byTop4[1].pTop4)}% to finish top 4`} />
@@ -251,6 +258,7 @@ function EventHeader({ model, look, status }: { model: Model; look: Map<number, 
           <Stat label="Upsets" value={upsets.length} sub="underdog wins" />
         )}
       </div>
+      )}
     </header>
   );
 }

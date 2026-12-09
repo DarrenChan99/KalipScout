@@ -93,7 +93,7 @@ const EVENT_QUERY = `query($season:Int!,$code:String!){ eventByCode(season:$seas
     teams{ teamNumber alliance station noShow dq }
     scores{ ${YEARS.map((y) => `...on MatchScores${y}{ red${allianceFields(y)} blue${allianceFields(y)} }`).join(' ')} } } } }`;
 
-async function gql<T>(query: string, variables: object, onTick?: (sec: number) => void): Promise<T> {
+export async function gql<T>(query: string, variables: object, onTick?: (sec: number) => void): Promise<T> {
   const ctl = new AbortController();
   const t0 = Date.now();
   const tick = onTick ? setInterval(() => onTick(Math.round((Date.now() - t0) / 1000)), 1000) : undefined;
@@ -107,7 +107,10 @@ async function gql<T>(query: string, variables: object, onTick?: (sec: number) =
     });
     if (!r.ok) throw new Error(`FTCScout answered ${r.status}. It may be overloaded; try again in a minute.`);
     const j = await r.json();
-    if (j.errors?.length) throw new Error(j.errors[0].message);
+    if (j.errors?.length) {
+      const m = String(j.errors[0].message);
+      throw new Error(/too many clients|timeout|connection/i.test(m) ? 'FTCScout is busy right now. Try again in a minute.' : m);
+    }
     return j.data as T;
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw new Error('FTCScout took over 2.5 minutes to answer. Try again shortly.');

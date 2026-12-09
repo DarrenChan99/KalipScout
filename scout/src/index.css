@@ -532,3 +532,56 @@ ol.pick .score { font-family: var(--mono); font-weight: 600; font-size: 16px; ba
 }
 p a:not(.btn):not(.tn), .empty a { color: var(--link); }
 p a:not(.btn):not(.tn):hover, .empty a:hover { text-decoration: underline; }
+
+/* ---------- Events by week ---------- */
+.home { max-width: 1100px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.chipsel { display: inline-flex; }
+.chipsel select { width: auto; min-height: 36px; height: 36px; padding: 0 32px 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; background-color: #1a1826; appearance: none; -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a9a5bd' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; max-width: 260px; }
+.chipbtn { height: 36px; padding: 0 14px; border-radius: 999px; border: 0; font-size: 14px; font-weight: 500; background: #1a1826; color: var(--text-secondary); box-shadow: inset 0 0 0 1px var(--control-border); white-space: nowrap; }
+.chipbtn:hover { color: var(--text); }
+.chipbtn.on { background: var(--selected); color: var(--selected-text); box-shadow: inset 0 0 0 1px var(--action); }
+.recent { display: flex; gap: 8px; align-items: center; overflow-x: auto; padding-bottom: 2px; }
+.recent .chipbtn { height: 32px; font-size: 13px; }
+.evlist { display: grid; gap: 12px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.evfilter { width: auto; flex: 1 1 200px; max-width: 320px; min-height: 36px; height: 36px; border-radius: 999px; padding: 0 14px; font-size: 14px; }
+.weekbar { position: sticky; top: 12px; z-index: 20; border-radius: var(--r-card); box-shadow: 0 0 0 1px var(--hairline), 0 8px 24px rgb(0 0 0 / 0.35); overflow: hidden; }
+.weekbar-row { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
+.weekbar-row b { font-size: 16px; font-weight: 600; }
+.iconbtn { width: 30px; height: 30px; border-radius: 8px; border: 0; background: var(--raised); color: var(--text); font-size: 18px; line-height: 1; }
+.weekprog { height: 2px; background: var(--divider); }
+.weekprog i { display: block; height: 100%; background: var(--data); transition: width 200ms var(--ease-out); }
+.week { scroll-margin-top: 120px; }
+.weekhead { padding: 14px 20px 6px; letter-spacing: 0.06em; }
+.evrows { list-style: none; margin: 0; padding: 0; }
+.evrows li { position: relative; border-top: 1px solid var(--divider); }
+.evrows li:first-child { border-top: 0; }
+.evrow { display: flex; align-items: center; gap: 16px; padding: 12px 52px 12px 20px; min-height: 60px; }
+.evrow:hover { background: var(--row-hover); }
+.evrow:hover b { color: var(--link); }
+.evname { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.evname b { font-weight: 500; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.evwhere { width: 170px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.evdate { width: 120px; text-align: right; white-space: nowrap; font-size: 13px; color: var(--text-body); }
+.evstream { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; background: var(--raised); }
+.evstream:hover { text-decoration: none; background: var(--selected); }
+.strong { display: inline-flex; flex-wrap: nowrap; gap: 4px; align-items: center; justify-content: flex-end; flex: none; }
+.tchip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border-radius: 6px; font-size: 12px; background: var(--inset); box-shadow: inset 0 0 0 1px var(--control-border); color: var(--text-body); }
+@media (max-width: 767px) {
+  .weekbar { top: 52px; }
+  .weekhead { padding: 12px 16px 4px; }
+  .evrow { flex-wrap: wrap; gap: 6px 10px; padding: 12px 48px 12px 16px; }
+  .evname { flex-basis: 100%; }
+  .evname b { white-space: normal; }
+  .strong { order: 3; flex-basis: 100%; flex-wrap: wrap; justify-content: flex-start; }
+  .evwhere { width: auto; text-align: left; }
+  .evdate { width: auto; text-align: left; }
+  .evdate::before { content: '· '; color: var(--text-label); }
+  .evfilter { max-width: none; flex-basis: 100%; }
+  .chipsel select { max-width: 200px; }
+}
+.weekbar-row b, .weekbar-row .pill { white-space: nowrap; flex: none; }
+.weekbar-row .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

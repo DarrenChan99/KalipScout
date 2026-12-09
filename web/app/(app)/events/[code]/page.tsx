@@ -1,26 +1,38 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { loadEvent } from "@/lib/fixtures/event";
+import { ftcscoutEvent, ftcscoutTeam, getEvent, parsePlayed } from "@/lib/ftcscout";
 import { EventHeader, PageSkeleton, Stat } from "@/components/app/EventHeader";
 import { Delta, MiniCols, ProbBar, StackBar, StackLegend, TierPill } from "@/components/app/charts";
 
 export const generateStaticParams = async () => [{ code: "USCANOBEQ" }];
 
-export default function Page({ params }: PageProps<"/events/[code]">) {
-  return <Suspense fallback={<PageSkeleton />}><Favorites params={params} /></Suspense>;
+export default function Page({ params, searchParams }: PageProps<"/events/[code]">) {
+  return <Suspense fallback={<PageSkeleton />}><Favorites params={params} searchParams={searchParams} /></Suspense>;
 }
 
-async function Favorites({ params }: { params: PageProps<"/events/[code]">["params"] }) {
-  const { code } = await params;
-  if (code !== "USCANOBEQ") notFound();
-  const e = loadEvent(10);
-  const maxEpa = Math.max(...e.teams.map((t) => Math.max(t.auto, 0) + Math.max(t.teleop, 0)));
-  const maxScore = Math.max(...e.teams.flatMap((t) => t.scores));
+async function Favorites({ params, searchParams }: Pick<PageProps<"/events/[code]">, "params" | "searchParams">) {
+  const [{ code }, sp] = await Promise.all([params, searchParams]);
+  const e = await getEvent(code.toUpperCase(), parsePlayed(sp.played));
+  if (!e) notFound();
+  if (!e.teams.length) {
+    return (
+      <>
+        <EventHeader e={e} tab="favorites" />
+        <section className="card p-5 text-[14px] text-text-secondary">
+          FTCScout has no team list for this event yet. Check back once it&apos;s published on{" "}
+          <a href={ftcscoutEvent(e.code)} className="text-link" target="_blank" rel="noreferrer">FTCScout</a>.
+        </section>
+      </>
+    );
+  }
+  const maxEpa = Math.max(1, ...e.teams.map((t) => Math.max(t.auto, 0) + Math.max(t.teleop, 0)));
+  const maxScore = Math.max(1, ...e.teams.flatMap((t) => t.scores));
   const fav = e.teams[0];
   const done = e.matches.filter((m) => m.played);
-  const next = e.matches.find((m) => !m.played)!;
-  const closest = e.matches.filter((m) => !m.played).sort((a, b) => Math.abs(a.pRed - 0.5) - Math.abs(b.pRed - 0.5))[0];
+  const upcoming = e.matches.filter((m) => !m.played);
+  const next = upcoming[0];
+  const closest = [...upcoming].sort((a, b) => Math.abs(a.pRed - 0.5) - Math.abs(b.pRed - 0.5))[0];
 
   return (
     <>
@@ -28,9 +40,9 @@ async function Favorites({ params }: { params: PageProps<"/events/[code]">["para
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6 md:mb-8">
         <Stat label="Favorite" value={fav.n} sub={`${Math.round(fav.pTop4 * 100)}% to finish top 4`} />
-        <Stat label="Prediction accuracy" value={`${Math.round(e.accuracy! * 100)}%`} sub={`${done.filter((m) => m.correct).length} of ${done.length} played matches`} />
-        <Stat label="Up next" value={`Q${next.n}`} sub={`Red ${Math.round(next.pRed * 100)}% to win`} />
-        <Stat label="Closest upcoming" value={`Q${closest.n}`} sub={`${Math.round(Math.max(closest.pRed, 1 - closest.pRed) * 100)}–${Math.round(Math.min(closest.pRed, 1 - closest.pRed) * 100)} toss-up`} />
+        <Stat label="Prediction accuracy" value={e.accuracy == null ? "—" : `${Math.round(e.accuracy * 100)}%`} sub={`${done.filter((m) => m.correct).length} of ${done.length} played matches`} />
+        <Stat label="Up next" value={next ? <Link href={`/events/${e.code}/q/${next.n}`}>Q{next.n}</Link> : "—"} sub={next ? `Red ${Math.round(next.pRed * 100)}% to win` : e.matches.length ? "Quals finished" : "No schedule yet"} />
+        <Stat label="Closest upcoming" value={closest ? <Link href={`/events/${e.code}/q/${closest.n}`}>Q{closest.n}</Link> : "—"} sub={closest ? `${Math.round(Math.max(closest.pRed, 1 - closest.pRed) * 100)}–${Math.round(Math.min(closest.pRed, 1 - closest.pRed) * 100)} toss-up` : "Nothing left to predict"} />
       </div>
 
       <section className="card overflow-hidden">
@@ -53,7 +65,7 @@ async function Favorites({ params }: { params: PageProps<"/events/[code]">["para
                 <td className="num text-text-label">{i + 1}</td>
                 <td>
                   <div className="flex items-center gap-3">
-                    <span className="num font-medium w-12">{t.n}</span>
+                    <a href={ftcscoutTeam(t.n)} target="_blank" rel="noreferrer" className="num font-medium w-12 hover:text-link">{t.n}</a>
                     <span className="text-text-body truncate max-w-[180px]">{t.name}</span>
                     <TierPill tier={t.tier} />
                   </div>
@@ -77,7 +89,7 @@ async function Favorites({ params }: { params: PageProps<"/events/[code]">["para
                 <span className="num text-[12px] text-text-label w-4">{i + 1}</span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="num font-semibold">{t.n}</span><TierPill tier={t.tier} />
+                    <a href={ftcscoutTeam(t.n)} target="_blank" rel="noreferrer" className="num font-semibold">{t.n}</a><TierPill tier={t.tier} />
                   </div>
                   <div className="text-[13px] text-text-secondary truncate">{t.name}</div>
                 </div>
@@ -98,7 +110,8 @@ async function Favorites({ params }: { params: PageProps<"/events/[code]">["para
 
       <p className="label mt-4 leading-relaxed">
         Predicted rank and P(top 4) from 4,000 simulations of the remaining {e.matches.length - e.played} quals. EPA model after{" "}
-        <Link href="/methodology" className="text-link">statcube</Link>. Mockup data: NorCal Berkeley QT, cut after Q{e.played}.
+        <Link href="/methodology" className="text-link">statcube</Link>. Schedule, scores and OPR live from{" "}
+        <a href={ftcscoutEvent(e.code)} className="text-link" target="_blank" rel="noreferrer">FTCScout</a>.
       </p>
     </>
   );

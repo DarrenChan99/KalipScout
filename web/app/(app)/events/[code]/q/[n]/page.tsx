@@ -1,25 +1,25 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { loadEvent, teamName } from "@/lib/fixtures/event";
+import { getEvent, parsePlayed } from "@/lib/ftcscout";
 import { PageSkeleton } from "@/components/app/EventHeader";
 import { Gaussians, SplitBar, StackBar, StackLegend, TeamChip, TierPill } from "@/components/app/charts";
 
-export const generateStaticParams = async () =>
-  loadEvent(10).matches.map((m) => ({ code: "USCANOBEQ", n: String(m.n) }));
+// Cache Components needs one param to validate the route; any event code renders on demand.
+export const generateStaticParams = async () => [{ code: "USCANOBEQ", n: "1" }];
 
-export default function Page({ params }: PageProps<"/events/[code]/q/[n]">) {
-  return <Suspense fallback={<PageSkeleton />}><MatchOdds params={params} /></Suspense>;
+export default function Page({ params, searchParams }: PageProps<"/events/[code]/q/[n]">) {
+  return <Suspense fallback={<PageSkeleton />}><MatchOdds params={params} searchParams={searchParams} /></Suspense>;
 }
 
-async function MatchOdds({ params }: { params: PageProps<"/events/[code]/q/[n]">["params"] }) {
-  const { code, n } = await params;
-  const e = loadEvent(10);
-  const m = e.matches.find((x) => String(x.n) === n);
-  if (code !== e.code || !m) notFound();
-  const team = (k: number) => e.teams.find((t) => t.n === k)!;
-  const all = [...m.red, ...m.blue].map(team);
-  const max = Math.max(...all.map((t) => Math.max(t.auto, 0) + Math.max(t.teleop, 0)));
+async function MatchOdds({ params, searchParams }: Pick<PageProps<"/events/[code]/q/[n]">, "params" | "searchParams">) {
+  const [{ code, n }, sp] = await Promise.all([params, searchParams]);
+  const e = await getEvent(code.toUpperCase(), parsePlayed(sp.played));
+  const m = e?.matches.find((x) => String(x.n) === n);
+  if (!e || !m) notFound();
+  const teamName = (k: number) => e.teams.find((t) => t.n === k)?.name ?? String(k);
+  const all = [...m.red, ...m.blue].flatMap((k) => e.teams.filter((t) => t.n === k));
+  const max = Math.max(1, ...all.map((t) => Math.max(t.auto, 0) + Math.max(t.teleop, 0)));
   const fav = m.pRed >= 0.5 ? "red" : "blue";
   const favP = Math.max(m.pRed, 1 - m.pRed);
 

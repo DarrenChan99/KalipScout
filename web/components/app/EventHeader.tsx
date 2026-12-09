@@ -1,18 +1,23 @@
 import Link from "next/link";
 import type { EventData } from "@/lib/fixtures/event";
+import { ftcscoutEvent } from "@/lib/ftcscout";
 
 export function EventHeader({ e, tab }: { e: EventData; tab: "favorites" | "matches" | "alliances" }) {
   const quals = e.matches.length;
+  const status = e.played === 0 ? "Upcoming" : e.played < quals ? "Live" : "Final";
   const tabs = [["favorites", "Favorites", ""], ["matches", "Matches", "/matches"], ["alliances", "Alliances", "/alliances"]] as const;
   return (
     <header className="mb-6 md:mb-8">
       <div className="label flex items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 text-good"><span className="w-1.5 h-1.5 rounded-full bg-good" />Live</span>
+        {status === "Live"
+          ? <span className="inline-flex items-center gap-1.5 text-good"><span className="w-1.5 h-1.5 rounded-full bg-good" />Live</span>
+          : <span>{status}</span>}
         <span>·</span><span className="num">{e.date}</span><span className="hidden sm:inline">· {e.venue}</span>
       </div>
       <h1 className="mt-1.5 text-[30px] md:text-[34px] font-bold display leading-[1.1]">{e.name}</h1>
       <div className="mt-1 text-text-secondary text-[14px]">
-        <span className="num">{e.played}</span> of <span className="num">{quals}</span> quals played · <span className="num">{e.teams.length}</span> teams
+        <span className="num">{e.played}</span> of <span className="num">{quals}</span> quals played · <span className="num">{e.teams.length}</span> teams ·{" "}
+        <a href={ftcscoutEvent(e.code)} target="_blank" rel="noreferrer" className="text-link">FTCScout ↗</a>
       </div>
       <nav className="seg mt-5" aria-label="Event sections">
         {tabs.map(([k, label, href]) => (

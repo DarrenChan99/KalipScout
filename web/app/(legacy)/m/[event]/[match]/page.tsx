@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { getMatch, hasDb } from "@/lib/db";
 import { videoUrl } from "@/lib/video";
@@ -5,6 +6,7 @@ import { NoDb } from "@/components/ui";
 import { MatchReview } from "@/components/MatchReview";
 
 export default async function Page({ params }: PageProps<"/m/[event]/[match]">) {
+  await connection(); // DB rows change at runtime: never prerender a build-time snapshot
   if (!hasDb()) return <NoDb />;
   const { event, match } = await params;
   const ev = decodeURIComponent(event), m = decodeURIComponent(match);

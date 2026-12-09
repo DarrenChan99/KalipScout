@@ -56,3 +56,15 @@ create table if not exists vision_shot_flag (
   created_at  timestamptz not null default now(),
   primary key (event, match, shot_id)
 );
+
+-- Scouting sync (web /api/scout/sync): match/pit entries, per-event boards (assignments, video) and picklists.
+-- Newest `at` (client ms) wins per (kind, id); `seq` is the server-side cursor devices poll from.
+create table if not exists scout_doc (
+  kind  text   not null check (kind in ('entry', 'board', 'pick')),
+  id    text   not null,
+  at    bigint not null,
+  data  jsonb  not null,
+  seq   bigserial,
+  primary key (kind, id)
+);
+create index if not exists scout_doc_seq on scout_doc (seq);

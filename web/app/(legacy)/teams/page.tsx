@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { hasDb, listTeams } from "@/lib/db";
 import { NoDb, PageTitle } from "@/components/ui";
@@ -6,6 +7,7 @@ const f1 = (n: number) => n.toFixed(1);
 const rate = (r: number | null) => (r == null ? "[—]" : `${Math.round(r * 100)}%`);
 
 export default async function Teams() {
+  await connection(); // DB rows change at runtime: never prerender a build-time snapshot
   if (!hasDb()) return <NoDb />;
   const rows = await listTeams();
   return (

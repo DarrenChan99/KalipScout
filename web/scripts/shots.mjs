@@ -13,8 +13,8 @@ const out = resolve(import.meta.dirname, "../../docs/ui");
 const PORT = 9333;
 
 const ROUTES = [
-  ["03-event-favorites", "/events/USCANOBEQ"],
-  ["06-match-odds", "/events/USCANOBEQ/q/11"],
+  ["03-event-favorites", "/events/2026/USCANOBEQ"],
+  ["06-match-odds", "/events/2026/USCANOBEQ/match/Q11"],
   ["10-record", "/record"],
 ];
 const SIZES = [

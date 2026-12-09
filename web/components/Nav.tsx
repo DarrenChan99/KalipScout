@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const items = [
-  { href: "/", label: "Matches", match: (p: string) => p === "/" || p.startsWith("/m/") },
+  { href: "/vision", label: "Matches", match: (p: string) => p.startsWith("/vision") || p.startsWith("/m/") },
   { href: "/teams", label: "Teams", match: (p: string) => p.startsWith("/teams") || p.startsWith("/t/") },
   { href: "/calibrate", label: "Calibration", match: (p: string) => p.startsWith("/calibrate") },
 ];

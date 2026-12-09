@@ -1,0 +1,236 @@
+'use client';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { cachedEvent, fetchEvent, searchEvents, SEASONS, type EventHit, type RawEvent } from './lib/api';
+import { computeModel, type MatchRow, type Model } from './lib/model';
+import { outlook, type Outlook } from './lib/sim';
+import { SAMPLE_CODE, sampleEvent } from './lib/sample';
+import { summarize, useScout, type ScoutSummary } from './lib/store';
+import { Card, Empty, go } from './components/ui';
+import { Stat } from './components/charts';
+import { MatchTable, hasSurprise } from './views/MatchTable';
+import { MatchPage } from './views/MatchPage';
+import { PlayContext, VideoPlayer, VideoSetup } from './views/Video';
+import { Rankings } from './views/Rankings';
+import { EventList } from './views/EventList';
+import { Preview, PreviewStats, useSeasonStrength, type Strength } from './views/Preview';
+import { TeamPage } from './views/TeamPage';
+import { Scout, Sync } from './views/Scout';
+import { Picklist } from './views/Picklist';
+import { DataCheck } from './views/DataCheck';
+import { resumeSync } from './lib/sync';
+
+
+const TITLES: Record<string, string> = { matches: 'Matches', scout: 'Scout', picklist: 'Picklist', data: 'Data check', sync: 'Team' };
+
+export type Route = { season: number; code: string; tab: string; team?: number; match?: string };
+
+/** /events/{season}/{code}/{tab}/{arg} → route (was Kyvan's #/e/… hash router). */
+export function parseRoute(path: string): Route | null {
+  const p = path.split('/').filter(Boolean).slice(1);
+  if (!p[0] || !p[1] || !/^\d{4}$/.test(p[0])) return null;
+  return {
+    season: +p[0], code: decodeURIComponent(p[1]).toUpperCase(), tab: p[2] || 'rankings',
+    team: p[2] === 'team' ? +p[3] : undefined, match: p[2] === 'match' ? decodeURIComponent(p[3] ?? '').toUpperCase() : undefined,
+  };
+}
+
+const TABS = [['rankings', 'Rankings'], ['matches', 'Matches'], ['scout', 'Scout'], ['picklist', 'Picklist'], ['data', 'Data check'], ['sync', 'Team']] as const;
+function EventTabs({ base, tab }: { base: string; tab: string }) {
+  const on = tab === 'team' ? 'rankings' : tab === 'match' ? 'matches' : tab;
+  return (
+    <nav className="seg evtabs" aria-label="Event sections">
+      {TABS.map(([k, l]) => <a key={k} href={k === 'rankings' ? base : `${base}/${k}`} role="tab" aria-selected={on === k} className="pressable">{l}</a>)}
+    </nav>
+  );
+}
+
+export function EventView({ route }: { route: Route }) {
+  const onName = useCallback((_n: string) => {}, []);
+  useEffect(() => resumeSync(), []);
+  const { season, code } = route;
+  const isSample = code === SAMPLE_CODE;
+  const [ev, setEv] = useState<RawEvent | null>(() => (isSample ? sampleEvent() : cachedEvent(season, code)?.ev ?? null));
+  const [cachedAt, setCachedAt] = useState<number | null>(() => (isSample ? null : cachedEvent(season, code)?.at ?? null));
+  const [status, setStatus] = useState<{ text: string; err?: boolean } | null>(null);
+  const [missing, setMissing] = useState(false);
+
+  const refresh = useCallback(async () => {
+    if (isSample) return;
+    setStatus({ text: 'Loading from FTCScout…' });
+    try {
+      const fresh = await fetchEvent(season, code, (s) => setStatus({ text: `Loading from FTCScout… ${s}s (it can be slow at busy times)` }));
+      if (!fresh) { setMissing(true); setStatus(null); return; }
+      setEv(fresh);
+      setCachedAt(Date.now());
+      setStatus(null);
+      try {
+        const r = JSON.parse(localStorage.getItem('ftcscout:recent') || '[]').filter((x: { code: string; season: number }) => !(x.code === code && x.season === season));
+        localStorage.setItem('ftcscout:recent', JSON.stringify([{ season, code, name: fresh.name }, ...r].slice(0, 8)));
+      } catch { /* ignore */ }
+    } catch (e) {
+      setStatus({ text: (e as Error).message, err: true });
+    }
+  }, [season, code, isSample]);
+  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => { if (ev) onName(ev.name); }, [ev, onName]);
+
+  const model = useMemo(() => (ev ? computeModel(ev) : null), [ev]);
+  const look = useMemo(() => (model ? outlook(model) : new Map<number, Outlook>()), [model]);
+  const { entries } = useScout();
+  const scout = useMemo(() => summarize(entries, season, code, model?.matches), [entries, season, code, model]);
+  const [playing, setPlaying] = useState<MatchRow | null>(null);
+  const strength = useSeasonStrength(model);
+
+  if (missing && !ev) return <Card><Empty>No {season} event with code {code} on FTCScout. <a href="/events">Go back</a> and check the season and code.</Empty></Card>;
+  if (!model) return <Skeleton text={status?.text} err={status?.err} retry={refresh} />;
+
+  const base = `/events/${season}/${encodeURIComponent(code)}`;
+  const tab = route.team ? 'team' : route.tab;
+  const match = route.match ? model.matches.find((m) => m.short === route.match) : undefined;
+  const statusLine = (
+    <span className={`status ${status?.err ? 'bad' : ''}`}>
+      {isSample ? 'Sample event: teams and scores are made up.' : status?.text ?? (cachedAt ? `Updated ${new Date(cachedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '')}
+      {!isSample && !status?.text?.startsWith('Loading') && <button className="link" onClick={refresh}>Refresh</button>}
+    </span>
+  );
+
+  return (
+    <PlayContext.Provider value={setPlaying}>
+      <EventTabs base={base} tab={tab} />
+      {tab === 'rankings' ? <EventHeader model={model} look={look} status={statusLine} strength={strength} />
+        : tab === 'team' || tab === 'match' ? null
+        : (
+          <header className="pagehead">
+            <div className="label"><a className="link" href={`${base}/rankings`}>{model.ev.name}</a> · {statusLine}</div>
+            <h1 className="display">{TITLES[tab] ?? 'Rankings'}</h1>
+          </header>
+        )}
+
+      {route.team ? <TeamPage model={model} num={route.team} scout={scout.get(route.team)} all={scout} />
+        : tab === 'match' ? (match ? <MatchPage model={model} m={match} look={look} scout={scout} /> : <Card><Empty>No match {route.match} at this event. <a href={`${base}/matches`}>All matches</a></Empty></Card>)
+        : tab === 'matches' ? <MatchesTab model={model} scout={scout} />
+        : tab === 'scout' ? <Scout model={model} />
+        : tab === 'sync' ? <Sync model={model} />
+        : tab === 'picklist' ? <Picklist model={model} scout={scout} />
+        : tab === 'data' ? <DataCheck model={model} entries={entries} />
+        : model.played === 0 ? <Preview model={model} s={strength} />
+        : <Rankings model={model} scout={scout} look={look} />}
+
+      {tab === 'rankings' && <HowItWorks />}
+      {playing && <VideoPlayer key={playing.key} model={model} m={playing} onClose={() => setPlaying(null)} />}
+    </PlayContext.Provider>
+  );
+}
+
+function Skeleton({ text, err, retry }: { text?: string; err?: boolean; retry: () => void }) {
+  return (
+    <div aria-busy={!err} className="skeleton">
+      <div className="sk sk-line" />
+      <div className="sk sk-title" />
+      <p className={err ? 'bad' : 'muted small'}>{text ?? 'Loading…'} {err && <button className="link" onClick={retry}>Try again</button>}</p>
+      <div className="stats">{[0, 1, 2, 3].map((i) => <div key={i} className="card sk-card" />)}</div>
+      <div className="card sk-table" />
+    </div>
+  );
+}
+
+function EventHeader({ model, look, status, strength }: { model: Model; look: Map<number, Outlook>; status: React.ReactNode; strength: Strength }) {
+  const ev = model.ev;
+  const quals = model.matches.filter((m) => m.quals);
+  const qPlayed = quals.filter((m) => m.played).length;
+  const left = model.matches.filter((m) => !m.played && m.red.length);
+  const live = model.played > 0 && left.length > 0;
+  const loc = [ev.location?.venue, [ev.location?.city, ev.location?.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
+  const byTop4 = [...look.entries()].sort((a, b) => b[1].pTop4 - a[1].pTop4)[0];
+  const topEpa = [...model.rows].sort((a, b) => b.epa.tot - a.epa.tot)[0];
+  const next = left[0];
+  const closest = [...left].sort((a, b) => Math.abs(a.pRed - 0.5) - Math.abs(b.pRed - 0.5))[0];
+  const base = `/events/${ev.season}/${encodeURIComponent(ev.code)}`;
+  const pct = (p: number) => Math.round(p * 100);
+  const upsets = model.matches.filter((m) => m.played && m.scoreRed !== m.scoreBlue && ((m.scoreRed! > m.scoreBlue!) ? m.pRed : 1 - m.pRed) < 0.4);
+  const biggest = [...upsets].sort((a, b) => Math.min(a.pRed, 1 - a.pRed) - Math.min(b.pRed, 1 - b.pRed))[0];
+  return (
+    <header className="evhead">
+      <div className="label evmeta">
+        {live ? <span className="live"><i />Live</span> : <span>{model.played ? 'Final' : 'Upcoming'}</span>}
+        <span>·</span><span className="num">{ev.start}{ev.end && ev.end !== ev.start ? ` – ${ev.end}` : ''}</span>
+        {loc && <span className="hide-sm">· {loc}</span>}
+        <span>·</span><span className="num">{ev.code}</span>
+      </div>
+      <h1 className="display">{ev.name}</h1>
+      <div className="evsub">
+        <span className="num">{qPlayed}</span> of <span className="num">{quals.length}</span> quals played · <span className="num">{model.rows.length}</span> teams · {status}
+      </div>
+      {model.played === 0 ? <PreviewStats model={model} s={strength} /> : (
+      <div className="stats">
+        {left.length && byTop4 ? (
+          <Stat label="Favorite" value={<a href={`${base}/team/${byTop4[0]}`}>{byTop4[0]}</a>} sub={`${pct(byTop4[1].pTop4)}% to finish top 4`} />
+        ) : (
+          <Stat label="Top EPA" value={topEpa ? <a href={`${base}/team/${topEpa.num}`}>{topEpa.num}</a> : '–'} sub={topEpa ? `${topEpa.epa.tot.toFixed(1)} points a match` : ''} />
+        )}
+        <Stat label="Prediction accuracy" value={model.acc == null ? '–' : `${pct(model.acc)}%`} sub={`${model.graded} played matches`}
+          tip="How often the higher pre-match EPA total won" />
+        {next ? (
+          <Stat label="Up next" value={<a href={`${base}/match/${next.short}`}>{next.short}</a>} sub={`${next.pRed >= 0.5 ? 'Red' : 'Blue'} ${pct(Math.max(next.pRed, 1 - next.pRed))}% to win`} />
+        ) : (
+          <Stat label="Matches" value={model.played} sub="all played" />
+        )}
+        {closest ? (
+          <Stat label="Closest upcoming" value={<a href={`${base}/match/${closest.short}`}>{closest.short}</a>}
+            sub={`${pct(Math.max(closest.pRed, 1 - closest.pRed))}–${pct(Math.min(closest.pRed, 1 - closest.pRed))} toss-up`} />
+        ) : biggest ? (
+          <Stat label="Biggest upset" value={<a href={`${base}/match/${biggest.short}`}>{biggest.short}</a>}
+            sub={`Winner had a ${pct(Math.min(biggest.pRed, 1 - biggest.pRed))}% chance`} />
+        ) : (
+          <Stat label="Upsets" value={upsets.length} sub="underdog wins" />
+        )}
+      </div>
+      )}
+    </header>
+  );
+}
+
+function MatchesTab({ model, scout }: { model: Model; scout: Map<number, ScoutSummary> }) {
+  const [only, setOnly] = useState(false);
+  const surprising = useMemo(() => model.matches.filter((m) => hasSurprise(model, m, scout)), [model, scout]);
+  if (!model.matches.length) return <Card><Empty>No match schedule yet.</Empty></Card>;
+  return (
+    <>
+      <VideoSetup model={model} />
+      <Card className="flush">
+        <div className="card-head pad">
+          <p className="legend label">
+            <span><i className="surprise up" /> scored more than predicted</span>
+            <span><i className="surprise down" /> less</span>
+            <span><b className="tn up">1234</b> robot beat its scouted expectation</span>
+            <span><b className="tn down">1234</b> fell short, broke down or no-show</span>
+          </p>
+          <div className="seg" role="tablist">
+            <button role="tab" aria-selected={!only} onClick={() => setOnly(false)}>All matches</button>
+            <button role="tab" aria-selected={only} onClick={() => setOnly(true)}>Surprises ({surprising.length})</button>
+          </div>
+        </div>
+        {only && !surprising.length ? <Empty>No surprises yet: every played match landed near its prediction.</Empty>
+          : <MatchTable model={model} matches={only ? surprising : model.matches} scout={scout} />}
+      </Card>
+    </>
+  );
+}
+
+function HowItWorks() {
+  return (
+    <Card>
+      <details>
+        <summary>How EPA and schedule strength work</summary>
+        <ul className="how">
+          <li><b>Start.</b> Every team starts at half the event's average alliance score (FTC alliances have 2 robots), split into auto, teleop and endgame. Penalty points are left out.</li>
+          <li><b>Predict.</b> An alliance's predicted score is the sum of its two EPAs. The match table's Pred column shows that pre-match prediction.</li>
+          <li><b>Update.</b> After each match, each team moves by K × (actual − predicted) ÷ 2. K starts at 0.5 and eases to 0.33 by a team's 6th match; playoffs use half.</li>
+          <li><b>Odds.</b> A normal curve on the predicted margin, with spread from how far off predictions have been at this event.</li>
+          <li><b>Schedule.</b> Puts an average team in each of a team's qualification slots, same partner and opponents, and asks how often it would lose. 50 is average; higher is harder.</li>
+          <li><b>Limits.</b> Uses only this event's matches, so ratings are noisy for the first few rounds. Close to Statbotics' EPA in spirit, but not the same model.</li>
+        </ul>
+      </details>
+    </Card>
+  );
+}

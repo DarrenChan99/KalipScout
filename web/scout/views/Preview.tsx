@@ -1,0 +1,79 @@
+// Before an event plays any matches: who's going and how strong they've been this season.
+import { useEffect, useState } from 'react';
+import type { Model } from '../lib/model';
+import { activeTeams, cachedStats, loadStats, type TeamStat } from '../lib/events';
+import { Empty, TeamNum } from '../components/ui';
+import { Stat, TierPill } from '../components/charts';
+
+export function useSeasonStrength(model: Model | null) {
+  const season = model?.ev.season ?? 0;
+  const [st, setSt] = useState<{ stats: Map<number, TeamStat | null>; active: number } | null>(null);
+  const [err, setErr] = useState(false);
+  useEffect(() => {
+    if (!model || model.played) return;
+    let live = true;
+    const nums = model.rows.map((t) => t.num);
+    activeTeams(season)
+      .then((active) => {
+        if (!live) return;
+        setSt({ stats: cachedStats(season, active), active });
+        return loadStats(season, nums, active, (m) => live && setSt({ stats: m, active }));
+      })
+      .catch(() => live && setErr(true));
+    return () => { live = false; };
+  }, [model, season]);
+  return { ...st, err };
+}
+
+export type Strength = ReturnType<typeof useSeasonStrength>;
+
+const days = (d: string) => Math.round((new Date(`${d}T12:00:00`).getTime() - Date.now()) / 864e5);
+
+export function PreviewStats({ model, s }: { model: Model; s: Strength }) {
+  const rated = model.rows.flatMap((t) => { const x = s.stats?.get(t.num); return x ? [{ t, x }] : []; }).sort((a, b) => b.x.opr - a.x.opr);
+  const top = rated[0];
+  const elite = rated.filter((r) => r.x.tier === 'Elite').length, strong = rated.filter((r) => r.x.tier === 'Strong').length;
+  const avg3 = rated.slice(0, 3).reduce((a, r) => a + r.x.opr, 0) / Math.max(1, Math.min(3, rated.length));
+  const base = `/events/${model.ev.season}/${encodeURIComponent(model.ev.code)}`;
+  const d = days(model.ev.start);
+  return (
+    <div className="stats">
+      <Stat label="Strongest team" value={top ? <a href={`${base}/team/${top.t.num}`}>{top.t.num}</a> : '–'}
+        sub={top ? `Season OPR ${top.x.opr.toFixed(1)} · #${top.x.rank} worldwide` : s.stats ? 'No results yet this season' : 'Loading…'} />
+      <Stat label="Elite · Strong" value={s.stats ? `${elite} · ${strong}` : '–'} sub="teams by season results" tip="Elite: top 5% of active teams by season OPR. Strong: top 25%." />
+      <Stat label="Top 3 average" value={rated.length ? avg3.toFixed(1) : '–'} sub="season OPR, how deep the top is" />
+      <Stat label={d > 0 ? 'Starts in' : 'Starts'} value={d > 1 ? `${d} days` : d === 1 ? 'Tomorrow' : d === 0 ? 'Today' : model.ev.start} sub={`${model.rows.length} teams registered`} />
+    </div>
+  );
+}
+
+export function Preview({ model, s }: { model: Model; s: Strength }) {
+  const rows = [...model.rows].sort((a, b) => (s.stats?.get(b.num)?.opr ?? -1) - (s.stats?.get(a.num)?.opr ?? -1) || a.num - b.num);
+  if (!rows.length) return <section className="card"><Empty>No teams registered yet.</Empty></section>;
+  return (
+    <section className="card flush">
+      <div className="card-head pad"><h2>Teams going</h2><span className="label">Sorted by season results. EPA starts once matches are played.</span></div>
+      {s.err && <p className="small bad pad">Couldn't load every team's season results from FTCScout.</p>}
+      <div className="scroll">
+        <table className="data rk">
+          <thead><tr><th className="w-num">#</th><th className="l">Team</th><th className="r">Season OPR</th><th className="r">World rank</th><th className="l">Tier</th></tr></thead>
+          <tbody>
+            {rows.map((t, i) => {
+              const x = s.stats?.get(t.num);
+              return (
+                <tr key={t.num}>
+                  <td className="num label">{x ? i + 1 : '–'}</td>
+                  <td className="l"><span className="teamcell"><TeamNum model={model} num={t.num} /><span className="tname">{t.name}</span></span></td>
+                  <td className="r num epa">{x ? x.opr.toFixed(1) : s.stats?.has(t.num) ? <span className="label">no results yet</span> : <span className="label">…</span>}</td>
+                  <td className="r num muted">{x ? `#${x.rank}` : '–'}</td>
+                  <td className="l">{x ? <TierPill tier={x.tier} /> : null}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="label pad foot">Season OPR is each team's best estimate across this season's events on FTCScout. Tiers compare with all {s.active?.toLocaleString() ?? '…'} active teams: Elite top 5%, Strong top 25%, Average top 60%.</p>
+    </section>
+  );
+}

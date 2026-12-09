@@ -1,6 +1,6 @@
 // Season events for a region, grouped by week, with the strongest teams registered for each.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { cachedList, cachedStats, fetchList, loadStats, REGIONS, regionFromCode, weekOf, type EventList as List, type ListEvent, type ListTeam, type TeamStat } from '../lib/events';
+import { cachedList, cachedStats, fetchList, loadStats, REGIONS, regionFromCode, weekOf, type EventList as List, type ListEvent, type ListTeam, type TeamStat, strengthLine } from '../lib/events';
 import { TierIcon } from '../components/charts';
 import { cachedNorcal, isNorcal, loadNorcal, matchNorcal } from '../lib/norcal';
 
@@ -177,7 +177,7 @@ export function EventList({ season, open }: { season: number; open: (season: num
               </ul>
             </section>
           ))}
-          <p className="label">Strength is each team's season-wide OPR from FTCScout, compared with all {list.active.toLocaleString()} active teams: Elite top 5%, Strong top 25%. Up to 4 of the strongest teams going are shown. Click an event to open it.{hasNorcal ? <> For NorCal events FTCScout has no team list for yet, teams come from the registrations on <a href="https://www.norcalftc.org/qualifying-tournament-status/" target="_blank" rel="noreferrer">norcalftc.org</a>.</> : null}</p>
+          <p className="label">Strength is each team's season-wide OPR from FTCScout: Elite top 5%, Strong top 25%. Teams with no results yet this season (dashed) are projected from their rank in the last two seasons, pulled toward average and placed on this season's scoring scale. Up to 4 of the strongest teams going are shown. Click an event to open it.{hasNorcal ? <> For NorCal events FTCScout has no team list for yet, teams come from the registrations on <a href="https://www.norcalftc.org/qualifying-tournament-status/" target="_blank" rel="noreferrer">norcalftc.org</a>.</> : null}</p>
         </>
       )}
     </section>
@@ -188,14 +188,14 @@ function Strong({ teams, stats }: { teams: ListTeam[]; stats: Map<number, TeamSt
   if (!teams.length) return <span className="strong label">No teams registered yet</span>;
   const rated = teams.flatMap((t) => { const st = stats.get(t.num); return st ? [{ ...t, ...st }] : []; }).sort((a, b) => b.opr - a.opr);
   if (!rated.length && !teams.every((t) => stats.has(t.num))) return <span className="strong label">Loading strength…</span>;
-  if (!rated.length) return <span className="strong label">No results yet this season</span>;
+  if (!rated.length) return <span className="strong label">Not enough results yet this season</span>;
   const strong = rated.filter((t) => t.tier === 'Elite' || t.tier === 'Strong');
   const show = (strong.length ? strong : rated).slice(0, 4);
   const more = (strong.length || rated.length) - show.length;
   return (
     <span className="strong">
       {show.map((t) => (
-        <span key={t.num} className="tchip num" data-tip={`${t.name || `Team ${t.num}`}\nSeason OPR ${t.opr.toFixed(1)} · #${t.rank} worldwide · ${t.tier}`}>
+        <span key={t.num} className={`tchip num${t.proj ? ' proj' : ''}`} data-tip={`${t.name || `Team ${t.num}`}\n${strengthLine(t)} · ${t.tier}`}>
           <TierIcon tier={t.tier} />{t.num}
         </span>
       ))}

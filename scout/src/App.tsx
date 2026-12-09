@@ -162,12 +162,27 @@ function EventView({ route, onName }: { route: NonNullable<Route>; onName: (n: s
   const evUse = useMemo(() => (ev && ncHit?.teams.length
     ? { ...ev, teams: ncHit.teams.map((t) => ({ teamNumber: t.num, team: { name: t.name }, stats: null })) }
     : ev), [ev, ncHit]);
-  const model = useMemo(() => (evUse ? computeModel(evUse) : null), [evUse]);
+  // Season strength (real, or projected from past seasons) seeds each team's starting EPA.
+  // Only for current and upcoming events: for old ones, season-wide numbers would include later results.
+  const nums = useMemo(() => {
+    if (!evUse || isSample || evUse.end < new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10)) return null;
+    return [...new Set([...evUse.teams.map((t) => t.teamNumber), ...evUse.matches.flatMap((m) => m.teams.map((x) => x.teamNumber))])].sort((a, b) => a - b);
+  }, [evUse, isSample]);
+  const strength = useSeasonStrength(season, nums);
+  const prior = useMemo(() => {
+    if (!strength.stats || !nums) return undefined;
+    const m = new Map<number, { tot: number; auto: number; tele: number; eg: number }>();
+    for (const n of nums) {
+      const x = strength.stats.get(n);
+      if (x) m.set(n, { tot: x.opr, ...(x.parts ?? { auto: 0.2 * x.opr, tele: 0.6 * x.opr, eg: 0.2 * x.opr }) });
+    }
+    return m.size ? m : undefined;
+  }, [strength.stats, nums]);
+  const model = useMemo(() => (evUse ? computeModel(evUse, prior) : null), [evUse, prior]);
   const look = useMemo(() => (model ? outlook(model) : new Map<number, Outlook>()), [model]);
   const { entries } = useScout();
   const scout = useMemo(() => summarize(entries, season, code, model?.matches), [entries, season, code, model]);
   const [playing, setPlaying] = useState<MatchRow | null>(null);
-  const strength = useSeasonStrength(model);
 
   if (missing && !ev) return <Card><Empty>No {season} event with code {code} on FTCScout. <a href="#/">Go back</a> and check the season and code.</Empty></Card>;
   if (!model) return <Skeleton text={status?.text} err={status?.err} retry={refresh} />;

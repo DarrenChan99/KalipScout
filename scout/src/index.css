@@ -597,3 +597,6 @@ p a:not(.btn):not(.tn):hover, .empty a:hover { text-decoration: underline; }
 .btn.show-sm { display: none; }
 @media (max-width: 767px) { .btn.show-sm { display: inline-flex; } }
 .ncsrc { color: var(--violet-lavender, #c9bfff); }
+.tchip.proj { border-style: dashed; opacity: .85; }
+.projtag { font-size: 10px; letter-spacing: .02em; }
+td.basis { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

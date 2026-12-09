@@ -195,7 +195,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
       )}
       <p className="label pad foot">
         {left ? `Predicted rank and P(top 4) come from 2,000 simulations of the ${left} remaining quals (wins, then points). ` : ''}
-        Tiers are by EPA at this event. Hover a team number for its name; click a column to sort.
+        For current events, each team starts from its season OPR, or a projection from past seasons if it has no results yet, so early matches move it less. Tiers are by EPA at this event. Hover a team number for its name; click a column to sort.
       </p>
     </section>
   );

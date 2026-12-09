@@ -42,6 +42,7 @@ export interface RawEvent {
   timezone?: string;
   liveStreamURL?: string | null;
   livestreamsByDay?: { day: string; liveStreamURL: string | null }[];
+  location?: { venue?: string | null; city?: string | null; state?: string | null } | null;
   teams: RawTeam[];
   matches: RawMatch[];
 }
@@ -86,7 +87,7 @@ function allianceFields(y: number) {
 }
 
 const EVENT_QUERY = `query($season:Int!,$code:String!){ eventByCode(season:$season,code:$code){
-  season code name start end type timezone liveStreamURL livestreamsByDay{ day liveStreamURL }
+  season code name start end type timezone liveStreamURL livestreamsByDay{ day liveStreamURL } location{ venue city state }
   teams{ teamNumber team{ name } stats{ ${YEARS.map((y) => `...on TeamEventStats${y}{ rank wins losses ties }`).join(' ')} } }
   matches{ id matchNum series tournamentLevel description hasBeenPlayed scheduledStartTime actualStartTime
     teams{ teamNumber alliance station noShow dq }

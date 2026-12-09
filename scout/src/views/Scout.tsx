@@ -12,7 +12,7 @@ import { TeamAccess } from './Team';
 import { Assignments, MyMatches, useMyAssignments } from './Assign';
 import { syncName } from '../lib/sync';
 
-type Sub = 'match' | 'pit' | 'assign' | 'sync';
+type Sub = 'match' | 'pit' | 'assign';
 
 export function Scout({ model }: { model: Model }) {
   const [sub, setSub] = useState<Sub>('match');
@@ -22,7 +22,7 @@ export function Scout({ model }: { model: Model }) {
       <Card>
         <div className="card-head">
           <div className="seg" role="tablist">
-            {([['match', 'Match scouting'], ['pit', 'Pit scouting'], ['assign', 'Assignments'], ['sync', 'Share & sync']] as const).map(([k, l]) => (
+            {([['match', 'Match'], ['pit', 'Pit'], ['assign', 'Assignments']] as const).map(([k, l]) => (
               <button key={k} role="tab" aria-selected={sub === k} onClick={() => setSub(k)}>{l}</button>
             ))}
           </div>
@@ -34,7 +34,6 @@ export function Scout({ model }: { model: Model }) {
       {sub === 'match' && <MatchForm model={model} />}
       {sub === 'pit' && <PitForm model={model} />}
       {sub === 'assign' && <Assignments model={model} />}
-      {sub === 'sync' && <Sync model={model} />}
     </>
   );
 }
@@ -217,7 +216,7 @@ function SavedBanner({ entry, onClose }: { entry: Entry; onClose: () => void }) 
     <Card className="saved">
       <div className="card-head">
         <div><h3>Saved {entry.kind === 'match' ? (entry as MatchEntry).match : 'pit report'} · {entry.team}</h3>
-          <p className="muted">Show this code to your lead scout, or sync later from Share &amp; sync.</p></div>
+          <p className="muted">Show this code to your lead scout, or sync later from the Team tab.</p></div>
         <button className="ghost" onClick={onClose}>Done</button>
       </div>
       <QR text={toPayload([entry])} />
@@ -282,7 +281,8 @@ function PitForm({ model }: { model: Model }) {
   );
 }
 
-function Sync({ model }: { model: Model }) {
+/** Team page: sync access, QR sharing, backups and this device's entries. */
+export function Sync({ model }: { model: Model }) {
   const { entries } = useScout();
   const mine = useMemo(() => entries.filter((e) => e.event === model.ev.code && e.season === model.ev.season).sort((a, b) => b.at - a.at), [entries, model]);
   const [page, setPage] = useState<number | null>(null);

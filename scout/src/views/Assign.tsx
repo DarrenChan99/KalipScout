@@ -123,7 +123,7 @@ export function Assignments({ model }: { model: Model }) {
             <h2>Assign matches</h2>
             <p className="muted">{filled} of {ms.length * 4} robot slots assigned</p>
           </div>
-          {syncConfigured && sync.status === 'off' && <p className="bad small">Team sync is off, so these stay on this device. Join your team under Share &amp; sync so scouts get them automatically.</p>}
+          {syncConfigured && sync.status === 'off' && <p className="bad small">Team sync is off, so these stay on this device. Join your team in the Team tab so scouts get them automatically.</p>}
           <div className="field">
             <span>Who's scouting? <span className="muted small">Tap to include. Names come from people who joined the team.</span></span>
             <div className="chips pick">

@@ -35,7 +35,7 @@ export function MatchTable({ model, matches, focus, scout }: { model: Model; mat
   const rpNames = RP_NAMES[model.ev.season];
   return (
     <div className="scroll">
-      <table className="mt">
+      <table className="data mt">
         {[['Qualifications', quals], ['Playoffs', elims]].map(([title, list]) =>
           (list as MatchRow[]).length ? (
             <tbody key={title as string}>
@@ -91,7 +91,7 @@ function Row({ m, model, focus, rpNames, scout }: { m: MatchRow; model: Model; f
   };
   return (
     <tr className={focus != null && !side ? 'dim' : ''}>
-      <td className="l name">{m.label}</td>
+      <td className="l name"><a href={`#/e/${model.ev.season}/${encodeURIComponent(model.ev.code)}/match/${m.short}`} data-tip="Odds, score curves and scouting for this match">{m.label}</a></td>
       {pad(m.red).map((n, i) => team(n, i, 'red'))}
       {pad(m.blue).map((n, i) => team(n, i, 'blue'))}
       <td className="rp"><RpDots rp={m.rpRed} color="red" names={rpNames} /></td>

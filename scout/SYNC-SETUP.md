@@ -46,7 +46,7 @@ Scouts don't make accounts. Each device signs in anonymously; the passcode it en
 
 ## 5. Set up your team (lead, once)
 
-1. Open KalipScout → any event → **Scout → Share & sync → Set up a new team**.
+1. Open KalipScout → any event → **Team → Set up a new team**.
 2. Pick a **team ID** (e.g. `12345-kalip`) and two different passcodes: one for scouts, one for leads (6+ characters each).
    Write the lead passcode down; nobody can recover it.
 3. Click **Create team**. This device is now a lead and shows the **Main aggregation**: entries per scout, match coverage, pit reports.
@@ -55,7 +55,7 @@ Team IDs are first come, first served. If someone else already took yours, pick 
 
 ## 6. Add scouts
 
-Give scouts the team ID and the **scout passcode**. On each phone: **Scout → Share & sync → Join a team**, with their name.
+Give scouts the team ID and the **scout passcode**. On each phone: **Team → Join a team**, with their name.
 Anything they scouted before joining uploads automatically. Other leads join the same way with the lead passcode.
 
 **Names are accounts.** A lead assigns matches to a name, and whoever uses that name sees them, on any device.

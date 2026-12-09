@@ -295,3 +295,17 @@ export function SyncBadge() {
   const tip = s.error || (s.lastSync ? `Team ${s.team} · last synced ${new Date(s.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : `Team ${s.team}`);
   return <span className={`syncbadge ${s.status}`} data-tip={tip}><i />{role && <b>{role}</b>}{text}</span>;
 }
+
+/** Sidebar status: team and sync state, or a nudge to connect. */
+export function TeamStatus({ teamHref }: { teamHref: string }) {
+  const s = useSync();
+  const { scout } = useScout();
+  if (!syncConfigured || s.status === 'off')
+    return <a className="small link" href={teamHref}>{scout ? `${scout} · ` : ''}Not connected. Set up sync</a>;
+  return (
+    <>
+      <div className="teamline"><b>Team <span className="num">{s.team}</span></b>{scout && <span className="muted"> · {scout}</span>}</div>
+      <SyncBadge />
+    </>
+  );
+}

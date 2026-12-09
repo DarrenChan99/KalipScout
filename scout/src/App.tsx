@@ -7,6 +7,7 @@ import { summarize, useScout, type ScoutSummary } from './lib/store';
 import { Card, Empty, Tooltip, go } from './components/ui';
 import { Logo } from './components/Logo';
 import { Sidebar, TabBar, lastEventBase, type Place } from './components/Shell';
+import { SyncBadge } from './views/Team';
 import { Stat } from './components/charts';
 import { MatchTable, hasSurprise } from './views/MatchTable';
 import { MatchPage } from './views/MatchPage';
@@ -51,6 +52,8 @@ export default function App() {
       <div className="content">
         <header className="phonebar glass">
           <a className="brand" href="#/"><Logo size={20} /><b>KalipScout</b></a>
+          <span className="grow-space" />
+          <SyncBadge />
         </header>
         <main>{route ? <EventView key={`${route.season}/${route.code}`} route={route} onName={setEventName} /> : <Home />}</main>
       </div>
@@ -176,6 +179,7 @@ function EventView({ route, onName }: { route: NonNullable<Route>; onName: (n: s
           <header className="pagehead">
             <div className="label"><a className="link" href={`${base}/rankings`}>{model.ev.name}</a> · {statusLine}</div>
             <h1 className="display">{TITLES[tab] ?? 'Rankings'}</h1>
+            {tab === 'sync' && <a className="btn secondary sm show-sm fitw" href={`${base}/data`}>Data check: compare scouting with official scores ›</a>}
           </header>
         )}
 
@@ -226,6 +230,7 @@ function EventHeader({ model, look, status, strength }: { model: Model; look: Ma
     <header className="evhead">
       <div className="label evmeta">
         {live ? <span className="live"><i />Live</span> : <span>{model.played ? 'Final' : 'Upcoming'}</span>}
+        <span>·</span><span>{ev.type}</span>
         <span>·</span><span className="num">{ev.start}{ev.end && ev.end !== ev.start ? ` – ${ev.end}` : ''}</span>
         {loc && <span className="hide-sm">· {loc}</span>}
         <span>·</span><span className="num">{ev.code}</span>

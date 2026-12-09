@@ -11,7 +11,9 @@ import numpy as np
 from . import balls, calib, events, game, robots, shots, tips
 
 ASSIGN_T = 2.0       # robots are spread out and still at t≈2 s
+ASSIGN_WINDOW = (0.0, 8.0)  # ...but take the frame in this window that shows the most robots (weak detectors miss some)
 HINT_EVERY_S = 0.5
+MAX_PLAUSIBLE_SHOTS = 400  # 4 robots x ~100 launches is already generous
 OUT = Path("out")
 DEFAULT_MODEL = Path("models/kscout.pt")
 
@@ -53,7 +55,7 @@ class _BoxIndex:
 
 def run(video: Path, camera: str, teams: list[str], event: str, match: str, model_path: Path = DEFAULT_MODEL,
         imgsz: int = 1280, conf: float = 0.15, reassign: bool = False, debug: bool = False,
-        offset: float | None = None) -> Path:
+        offset: float | None = None, auto: bool = False) -> Path:
     sidecar = video.with_suffix(".json")
     meta = json.loads(sidecar.read_text()) if sidecar.exists() else {}
     offset = offset if offset is not None else meta.get("video_offset_s", 0.0)
@@ -89,6 +91,8 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
 
     i = -1
     dev = _device()
+    import time
+    t_wall = last_print = time.monotonic()
     while True:
         ok, frame = cap.read()
         i += 1
@@ -99,6 +103,11 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
             continue
         if t > game.MATCH_END + 1:
             break
+        if time.monotonic() - last_print >= 10:
+            last_print = time.monotonic()
+            el = last_print - t_wall
+            done = max(t, 0.01) / (game.MATCH_END + 1)
+            print(f"  match t={t:5.1f}s ({done:.0%}), {el:.0f}s elapsed, ~{el / done - el:.0f}s left", flush=True)
         r = model.track(frame, persist=True, tracker="bytetrack.yaml", imgsz=imgsz, conf=conf, device=dev,
                         verbose=False)[0]
         boxes = {}
@@ -113,7 +122,8 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
                         h = robots.alliance_hint(frame[y1:y2, x1:x2])
                         if h:
                             hint_votes.setdefault(tid, []).append(h)
-        if assign_frame is None and t >= ASSIGN_T:
+        if ASSIGN_WINDOW[0] <= t <= ASSIGN_WINDOW[1] and len(assign_boxes or {}) < min(4, len(boxes)) or (
+                assign_frame is None and t >= ASSIGN_T):
             assign_frame, assign_boxes = frame.copy(), dict(boxes)
 
         found = balls.merge(color(t, frame), balls.from_yolo(t, r.boxes, names) if has_balls else [])
@@ -140,12 +150,21 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
     hints = {tid: max(set(v), key=v.count) for tid, v in hint_votes.items()}
     assign_path = OUT / event / f"{match}.assign.json"
     if assign_path.exists() and not reassign:
-        initial = {int(k): v for k, v in json.loads(assign_path.read_text()).items()}
+        saved = json.loads(assign_path.read_text())
+        was_auto = saved.pop("_auto", False)
+        initial = {int(k): v for k, v in saved.items()}
     else:
-        initial = robots.assign_ui(assign_frame, assign_boxes or {}, hints, team_of)
+        was_auto = auto
+        if auto:
+            initial = robots.auto_assign(assign_boxes or {}, hints)
+        else:
+            initial = robots.assign_ui(assign_frame, assign_boxes or {}, hints, team_of)
         assign_path.parent.mkdir(parents=True, exist_ok=True)
-        assign_path.write_text(json.dumps(initial))
+        assign_path.write_text(json.dumps({**initial, **({"_auto": True} if auto else {})}))
     slot_tracks, flags = robots.bind_tracks(tracks, initial, hints)
+    if was_auto:
+        flags.append({"t": 0, "kind": "auto_assigned", "msg": "Robots were assigned by bumper colour and "
+                      "left-to-right order. Check R1/R2 and B1/B2 in review; fix with `kscout swap`."})
 
     tip_list = {s: tips.detect(hive_t, hive_crops[s]) for s in hive_crops}
     idx = _BoxIndex(slot_tracks)
@@ -180,9 +199,13 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
             "launched": _counts(mine), "scored": _counts([s for s in mine if s.scored]),
             "auto_launched": sum(1 for s in mine if s.t < game.TELEOP_START),
             "auto_scored": sum(1 for s in mine if s.t < game.TELEOP_START and s.scored),
+            "est_points": game.est_points(_counts([s for s in mine if s.scored])),
             "samples": samples, "auto_path": events.auto_path(samples, alliance),
             "boxes": [[round(t, 2), *(round(v) for v in b)] for t, b in _every(seq, 0.2)],
         })
+    if len(shot_list) > MAX_PLAUSIBLE_SHOTS:
+        flags.append({"t": 0, "kind": "shot_flood", "msg": f"{len(shot_list)} shots is not a real match "
+                      f"(> {MAX_PLAUSIBLE_SHOTS}). Usually a moving camera or bad HSV ranges; don't trust ball counts."})
     unattributed = sum(1 for s in shot_list if s.slot is None)
     if unattributed:
         flags.append({"t": 0, "kind": "unattributed_shots", "msg":
@@ -205,6 +228,38 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
     path.write_text(json.dumps(out))
     print(f"{path}: {len(shot_list)} shots ({sum(s.scored for s in shot_list)} scored), "
           f"tips red {len(tip_list['red'])} blue {len(tip_list['blue'])}, {len(flags)} flags")
+    return path
+
+
+def swap(event: str, match: str, a: str, b: str) -> Path:
+    """Swap which team sits in slots a and b (same alliance) in out/<event>/<match>.json and assign.json.
+
+    Robot data stays with the slot (it's the same physical robot track); only the team label moves.
+    Cross-alliance mistakes change park zones, so they need `process --reassign` instead.
+    """
+    if a not in game.SLOTS or b not in game.SLOTS or a == b:
+        raise SystemExit(f"slots must be two of {', '.join(game.SLOTS)}")
+    if game.slot_alliance(a) != game.slot_alliance(b):
+        raise SystemExit("cross-alliance swap changes park zones: re-run `kscout process --reassign`")
+    path = OUT / event / f"{match}.json"
+    m = json.loads(path.read_text())
+    ta, tb = m["teams"].get(a), m["teams"].get(b)
+    m["teams"][a], m["teams"][b] = tb, ta
+    new = {a: tb, b: ta}
+    for r in m["robots"]:
+        if r["slot"] in new:
+            r["team"] = new[r["slot"]]
+    for s in m["shots"]:
+        if s["slot"] in new:
+            s["team"] = new[s["slot"]]
+    m["flags"] = [f for f in m["flags"] if f["kind"] != "auto_assigned"]
+    path.write_text(json.dumps(m))
+    ap = OUT / event / f"{match}.assign.json"
+    if ap.exists():  # keep a re-run consistent with the fix
+        saved = json.loads(ap.read_text())
+        saved.pop("_auto", None)
+        ap.write_text(json.dumps({k: {a: b, b: a}.get(v, v) for k, v in saved.items()}))
+    print(f"{path}: {a}={tb} {b}={ta}")
     return path
 
 

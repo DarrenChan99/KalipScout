@@ -5,6 +5,7 @@ import numpy as np
 from .game import SLOTS, slot_alliance
 
 MIN_TRACK_S = 0.4  # shorter tracks are detector noise, never rebound
+MIN_FILL_S = 2.0   # a slot nobody was assigned at the start takes the first track at least this long
 
 
 def _center(box):
@@ -33,10 +34,19 @@ def bind_tracks(tracks: dict, initial: dict, hints: dict):
         t0, b0 = seq[0]
         if seq[-1][0] - t0 < MIN_TRACK_S:
             continue
+        h = hints.get(tid)
         lost = [s for s, (te, _) in last.items() if te < t0]
-        if hints.get(tid):
-            lost = [s for s in lost if slot_alliance(s) == hints[tid]] or lost
-        if not lost:
+        same = [s for s in lost if slot_alliance(s) == h] if h else lost
+        empty = [s for s in SLOTS if s not in last and (not h or slot_alliance(s) == h)]
+        lost = same or ([] if empty else lost)  # wrong-alliance rebind only if no same-alliance slot is free
+        if not lost:  # nobody to re-attach to: maybe a robot that was never assigned at the start
+            if empty and seq[-1][0] - t0 >= MIN_FILL_S:
+                s = empty[0]
+                flags.append({"t": round(t0, 2), "kind": "late_fill", "slot": s, "track": tid,
+                              "msg": f"{s} wasn't assigned at the start; took a robot first seen at {t0:.1f} s. "
+                                     "Check in review."})
+                bound[tid] = s
+                last[s] = seq[-1]
             continue
         cx, cy = _center(b0)
         s = min(lost, key=lambda k: np.hypot(*np.subtract(_center(last[k][1]), (cx, cy))))
@@ -49,6 +59,28 @@ def bind_tracks(tracks: dict, initial: dict, hints: dict):
     for tid, s in bound.items():
         out[s] += tracks[tid]
     return {s: sorted(v, key=lambda p: p[0]) for s, v in out.items()}, flags
+
+
+def auto_assign(boxes: dict, hints: dict) -> dict:
+    """Headless stand-in for assign_ui: {track_id: slot} from the t≈2 s boxes.
+
+    Bumper-colour hint picks the alliance (max 2 each); within an alliance, left-to-right image order
+    gives slot 1 then 2. Unhinted boxes fill the remaining slots, leftmost -> red first (audience view).
+    """
+    # ponytail: R1/R2 order within an alliance is a guess; `kscout swap` fixes it in seconds
+    order = sorted(boxes, key=lambda k: _center(boxes[k])[0])
+    free = {"red": ["R1", "R2"], "blue": ["B1", "B2"]}
+    out, rest = {}, []
+    for tid in order:
+        h = hints.get(tid)
+        if h in free and free[h]:
+            out[tid] = free[h].pop(0)
+        else:
+            rest.append(tid)
+    left = free["red"] + free["blue"]
+    for tid, slot in zip(rest, left):
+        out[tid] = slot
+    return out
 
 
 def alliance_hint(crop: np.ndarray) -> str | None:

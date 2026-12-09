@@ -1,0 +1,9 @@
+{
+  "camera": "berk-Q17", "width": 1920, "height": 1080,
+  "_note": "Drafted by eye from berk-Q17.jpg for a plumbing smoke test (handheld clip). Refine in /calibrate.",
+  "corners": [[150, 900], [1840, 830], [1410, 545], [330, 565]],
+  "hives": {
+    "red":  {"crop": [730, 160, 945, 450], "cells": [[735, 270, 940, 340], [725, 340, 830, 450]]},
+    "blue": {"crop": [950, 150, 1200, 500], "cells": [[960, 270, 1150, 330], [985, 380, 1195, 490]]}
+  }
+}

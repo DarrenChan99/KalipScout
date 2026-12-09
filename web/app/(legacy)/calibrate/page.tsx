@@ -1,8 +1,10 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { hasDb, listCameras } from "@/lib/db";
 import { NoDb, PageTitle } from "@/components/ui";
 
 export default async function Cameras() {
+  await connection(); // DB rows change at runtime: never prerender a build-time snapshot
   if (!hasDb()) return <NoDb />;
   const cams = await listCameras();
   return (

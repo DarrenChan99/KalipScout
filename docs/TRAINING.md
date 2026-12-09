@@ -57,3 +57,18 @@ cd data && rm -f ~/Desktop/kscout_dataset.zip && zip -qr ~/Desktop/kscout_datase
 ```
 
 Repeat Option A or B with `name=r2`. For the final model, use `epochs=80`.
+
+## After the final round: model to app
+
+Copy the final `best.pt` to `models/kscout.pt` (the default `process` uses). Then check it end to end on a held-out match:
+
+```bash
+uv run kscout process data/matches/USCANOBEQ/Q17.mp4 --camera berk-Q17 \
+  --teams 32130,19639,30594,23292 --auto --reassign --debug   # no click window; flags `auto_assigned`
+uv run kscout swap USCANOBEQ Q17 R1 R2   # only if the debug video shows R1/R2 the wrong way round
+uv run kscout sync                       # out/**.json -> Neon; Teams page ranks by estimated points
+```
+
+`--auto` assigns robots by bumper colour and left-to-right order. At the event, with someone at the laptop,
+leave it off and use the click window. `--reassign` throws away the cached assignment from the previous model's run.
+Q17/Q18/P1 are handheld clips, so positions drift. Judge the model on shots and debug video, not leave/park.

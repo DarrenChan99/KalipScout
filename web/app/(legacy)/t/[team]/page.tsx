@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTeam, hasDb } from "@/lib/db";
@@ -16,6 +17,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
 }
 
 export default async function TeamPage({ params }: PageProps<"/t/[team]">) {
+  await connection(); // DB rows change at runtime: never prerender a build-time snapshot
   if (!hasDb()) return <NoDb />;
   const n = Number((await params).team);
   if (!Number.isInteger(n)) notFound();

@@ -12,7 +12,7 @@ const I = {
 type Key = keyof typeof I;
 
 const TABS: { key: Key; label: string; href: string; on: (p: string) => boolean }[] = [
-  { key: "events", label: "Events", href: "/events/USCANOBEQ", on: (p) => p.startsWith("/events") },
+  { key: "events", label: "Events", href: "/events", on: (p) => p.startsWith("/events") },
   { key: "teams", label: "Teams", href: "/explore", on: (p) => p.startsWith("/explore") || p.startsWith("/compare") },
   { key: "record", label: "Record", href: "/record", on: (p) => p.startsWith("/record") },
   { key: "album", label: "Album", href: "/album", on: (p) => p.startsWith("/album") },

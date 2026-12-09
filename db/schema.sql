@@ -43,6 +43,8 @@ create table if not exists vision_robot_match (
   updated_at       timestamptz not null default now(),
   primary key (event, match, team)
 );
+-- Estimated points from scored balls (kscout/game.py POINTS). Added after launch: alter keeps re-runs idempotent.
+alter table vision_robot_match add column if not exists est_points real;
 create index if not exists vision_robot_match_team on vision_robot_match (team);
 
 -- "This shot is wrong" from Match Review: review queue + training data for the next model.
@@ -54,3 +56,15 @@ create table if not exists vision_shot_flag (
   created_at  timestamptz not null default now(),
   primary key (event, match, shot_id)
 );
+
+-- Scouting sync (web /api/scout/sync): match/pit entries, per-event boards (assignments, video) and picklists.
+-- Newest `at` (client ms) wins per (kind, id); `seq` is the server-side cursor devices poll from.
+create table if not exists scout_doc (
+  kind  text   not null check (kind in ('entry', 'board', 'pick')),
+  id    text   not null,
+  at    bigint not null,
+  data  jsonb  not null,
+  seq   bigserial,
+  primary key (kind, id)
+);
+create index if not exists scout_doc_seq on scout_doc (seq);

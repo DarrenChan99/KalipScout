@@ -11,8 +11,8 @@ Win probability = ported statcube model with 2025 σ params. Rank odds = 4,000-r
 
 | # | Screen | Route | Desktop | Phone |
 |---|---|---|---|---|
-| 03 | Event: Favorites | `/events/USCANOBEQ` | ![](desktop/03-event-favorites.png) | ![](phone/03-event-favorites.png) |
-| 06 | Match odds | `/events/USCANOBEQ/q/11` | ![](desktop/06-match-odds.png) | ![](phone/06-match-odds.png) |
+| 03 | Event: Favorites | `/events/2026/USCANOBEQ` | ![](desktop/03-event-favorites.png) | ![](phone/03-event-favorites.png) |
+| 06 | Match odds | `/events/2026/USCANOBEQ/match/Q11` | ![](desktop/06-match-odds.png) | ![](phone/06-match-odds.png) |
 | 10 | Record | `/record` | ![](desktop/10-record.png) | ![](phone/10-record.png) |
 
 Full-length (whole page, for review): [desktop 03](desktop/03-event-favorites-full.png) · [phone 03](phone/03-event-favorites-full.png) · [phone 06](phone/06-match-odds-full.png) · [phone 10](phone/10-record-full.png)

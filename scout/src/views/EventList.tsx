@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cachedList, cachedStats, fetchList, loadStats, REGIONS, regionFromCode, weekOf, type EventList as List, type ListEvent, type ListTeam, type TeamStat } from '../lib/events';
 import { TierIcon } from '../components/charts';
+import { cachedNorcal, isNorcal, loadNorcal, matchNorcal } from '../lib/norcal';
 
 const TYPES: Record<string, string> = {
   LeagueMeet: 'League meet', LeagueTournament: 'League tournament', Qualifier: 'Qualifier', Championship: 'Championship',
@@ -39,6 +40,28 @@ export function EventList({ season, open }: { season: number; open: (season: num
     return () => { live = false; };
   }, [season, region, tick]);
 
+  // NorCal: norcalftc.org has registrations long before FTCScout gets team lists
+  const [nc, setNc] = useState(cachedNorcal);
+  const hasNorcal = !!list?.events.some((e) => isNorcal(e.code));
+  useEffect(() => { if (hasNorcal) loadNorcal().then((d) => d && setNc(d)); }, [hasNorcal, tick]);
+  const events = useMemo<ListEvent[]>(() => {
+    if (!list) return [];
+    if (!hasNorcal || !nc || nc.season !== season) return list.events;
+    const { byCode, unmatched } = matchNorcal(list.events, nc.events);
+    const merged = list.events.map((e) => {
+      const n = byCode.get(e.code);
+      if (!n || e.teams.length) return e;
+      return { ...e, teams: n.teams.map((t) => ({ num: t.num, name: t.name })), norcal: { url: n.url, registered: n.registered } };
+    });
+    const extra = unmatched.filter((n) => n.teams.length).map((n): ListEvent => ({
+      code: `NORCAL-${n.qt}`, name: n.name, start: n.date, end: n.date,
+      type: /league tournament/i.test(n.name) ? 'LeagueTournament' : 'Qualifier',
+      city: n.location.split(' - ').pop() ?? '', stream: null, teams: n.teams,
+      norcal: { url: n.url, registered: n.registered, external: true },
+    }));
+    return [...merged, ...extra];
+  }, [list, nc, hasNorcal, season]);
+
   const [stats, setStats] = useState<Map<number, TeamStat | null>>(() => new Map());
   const [statErr, setStatErr] = useState(false);
   const seasonNow = useRef(season);
@@ -48,9 +71,9 @@ export function EventList({ season, open }: { season: number; open: (season: num
     setStats(cachedStats(season, list.active));
     setStatErr(false);
     // Stats are per season, so any finished batch for this season is good, even from an earlier load
-    loadStats(season, list.events.flatMap((e) => e.teams.map((t) => t.num)), list.active, (m) => seasonNow.current === season && setStats(m))
+    loadStats(season, events.flatMap((e) => e.teams.map((t) => t.num)), list.active, (m) => seasonNow.current === season && setStats(m))
       .catch(() => seasonNow.current === season && setStatErr(true));
-  }, [list, season]);
+  }, [list, events, season]);
 
   const pick = (r: string) => { setRegion(r); try { localStorage.setItem('ftcscout:region', r); } catch { /* ignore */ } };
 
@@ -58,7 +81,7 @@ export function EventList({ season, open }: { season: number; open: (season: num
     if (!list) return [];
     const now = today();
     const byWeek = new Map<string, ListEvent[]>();
-    for (const e of [...list.events].sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name)))
+    for (const e of [...events].sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name)))
       byWeek.set(weekOf(e.start), [...(byWeek.get(weekOf(e.start)) ?? []), e]);
     const thisWeek = weekOf(now);
     const text = q.trim().toLowerCase();
@@ -66,7 +89,7 @@ export function EventList({ season, open }: { season: number; open: (season: num
       wk, n: i + 1, now: wk === thisWeek, past: (evs.every((e) => (e.end || e.start) < now)),
       events: evs.filter((e) => !text || `${e.name} ${e.city} ${e.code}`.toLowerCase().includes(text) || e.teams.some((t) => String(t.num) === text)),
     })).filter((w) => w.events.length && (all || !w.past));
-  }, [list, q, all]);
+  }, [list, events, q, all]);
   const shown = weeks.reduce((a, w) => a + w.events.length, 0);
   const [strength, setStrength] = useState(() => localStorage.getItem('ftcscout:strength') !== 'off');
   const toggleStrength = () => setStrength((v) => { try { localStorage.setItem('ftcscout:strength', v ? 'off' : 'on'); } catch { /* ignore */ } return !v; });
@@ -136,10 +159,13 @@ export function EventList({ season, open }: { season: number; open: (season: num
               <ul className="evrows">
                 {w.events.map((e) => (
                   <li key={e.code}>
-                    <a className="evrow" href={`#/e/${season}/${encodeURIComponent(e.code)}`} onClick={(ev) => { ev.preventDefault(); open(season, e.code); }}>
+                    <a className="evrow" {...(e.norcal?.external
+                      ? { href: e.norcal.url, target: '_blank', rel: 'noreferrer', 'data-tip': 'Not on FTCScout yet. Opens the team list on norcalftc.org' }
+                      : { href: `#/e/${season}/${encodeURIComponent(e.code)}`, onClick: (ev: React.MouseEvent) => { ev.preventDefault(); open(season, e.code); } })}>
                       <span className="evname">
                         <b>{e.name}</b>
-                        <span className="label">{[TYPES[e.type] ?? e.type, e.code, e.teams.length ? `${e.teams.length} teams` : ''].filter(Boolean).join(' · ')}</span>
+                        <span className="label">{[TYPES[e.type] ?? e.type, e.norcal?.external ? 'norcalftc.org' : e.code, e.teams.length ? `${e.teams.length} teams` : ''].filter(Boolean).join(' · ')}
+                          {e.norcal && <span className="ncsrc" data-tip={`Registered teams from norcalftc.org (${e.norcal.registered}). FTCScout hasn't posted this team list yet.`}> · registered on NorCal FTC</span>}</span>
                       </span>
                       {strength && <Strong teams={e.teams} stats={stats} />}
                       <span className="evwhere muted">{e.city}</span>
@@ -151,7 +177,7 @@ export function EventList({ season, open }: { season: number; open: (season: num
               </ul>
             </section>
           ))}
-          <p className="label">Strength is each team's season-wide OPR from FTCScout, compared with all {list.active.toLocaleString()} active teams: Elite top 5%, Strong top 25%. Up to 4 of the strongest teams going are shown. Click an event to open it.</p>
+          <p className="label">Strength is each team's season-wide OPR from FTCScout, compared with all {list.active.toLocaleString()} active teams: Elite top 5%, Strong top 25%. Up to 4 of the strongest teams going are shown. Click an event to open it.{hasNorcal ? <> For NorCal events FTCScout has no team list for yet, teams come from the registrations on <a href="https://www.norcalftc.org/qualifying-tournament-status/" target="_blank" rel="noreferrer">norcalftc.org</a>.</> : null}</p>
         </>
       )}
     </section>

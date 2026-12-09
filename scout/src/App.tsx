@@ -14,6 +14,7 @@ import { MatchPage } from './views/MatchPage';
 import { PlayContext, VideoPlayer, VideoSetup } from './views/Video';
 import { Rankings } from './views/Rankings';
 import { EventList } from './views/EventList';
+import { cachedNorcal, isNorcal, loadNorcal, norcalFor } from './lib/norcal';
 import { Preview, PreviewStats, useSeasonStrength, type Strength } from './views/Preview';
 import { TeamPage } from './views/TeamPage';
 import { Scout, Sync } from './views/Scout';
@@ -151,7 +152,17 @@ function EventView({ route, onName }: { route: NonNullable<Route>; onName: (n: s
   useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => { if (ev) onName(ev.name); }, [ev, onName]);
 
-  const model = useMemo(() => (ev ? computeModel(ev) : null), [ev]);
+  // NorCal: before FTCScout has the team list, use registrations from norcalftc.org
+  const [nc, setNc] = useState(cachedNorcal);
+  useEffect(() => { if (!isSample && isNorcal(code)) loadNorcal().then((d) => d && setNc(d)); }, [code, isSample]);
+  const ncHit = useMemo(() => {
+    if (!ev || ev.teams.length || ev.matches.length || !nc || nc.season !== season) return undefined;
+    return norcalFor({ code: ev.code, name: ev.name, start: ev.start, type: ev.type, city: ev.location?.city }, nc.events);
+  }, [ev, nc, season]);
+  const evUse = useMemo(() => (ev && ncHit?.teams.length
+    ? { ...ev, teams: ncHit.teams.map((t) => ({ teamNumber: t.num, team: { name: t.name }, stats: null })) }
+    : ev), [ev, ncHit]);
+  const model = useMemo(() => (evUse ? computeModel(evUse) : null), [evUse]);
   const look = useMemo(() => (model ? outlook(model) : new Map<number, Outlook>()), [model]);
   const { entries } = useScout();
   const scout = useMemo(() => summarize(entries, season, code, model?.matches), [entries, season, code, model]);
@@ -168,6 +179,7 @@ function EventView({ route, onName }: { route: NonNullable<Route>; onName: (n: s
     <span className={`status ${status?.err ? 'bad' : ''}`}>
       {isSample ? 'Sample event: teams and scores are made up.' : status?.text ?? (cachedAt ? `Updated ${new Date(cachedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '')}
       {!isSample && !status?.text?.startsWith('Loading') && <button className="link" onClick={refresh}>Refresh</button>}
+      {ncHit?.teams.length ? <span> · Teams from <a href={ncHit.url} target="_blank" rel="noreferrer">NorCal FTC registration</a> ({ncHit.registered}); FTCScout hasn't posted them yet</span> : null}
     </span>
   );
 

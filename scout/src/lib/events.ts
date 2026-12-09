@@ -7,6 +7,8 @@ export interface TeamStat { opr: number; rank: number; tier: Tier }
 export interface ListEvent {
   code: string; name: string; start: string; end: string; type: string;
   city: string; stream: string | null; teams: ListTeam[];
+  /** Teams came from norcalftc.org registration; link is set when FTCScout doesn't list the event at all. */
+  norcal?: { url: string; registered: string; external?: boolean };
 }
 export interface EventList { season: number; region: string; at: number; active: number; events: ListEvent[] }
 

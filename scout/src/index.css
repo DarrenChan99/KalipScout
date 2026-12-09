@@ -596,3 +596,4 @@ p a:not(.btn):not(.tn):hover, .empty a:hover { text-decoration: underline; }
 .phonebar { align-items: center; }
 .btn.show-sm { display: none; }
 @media (max-width: 767px) { .btn.show-sm { display: inline-flex; } }
+.ncsrc { color: var(--violet-lavender, #c9bfff); }

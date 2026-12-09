@@ -62,3 +62,9 @@ Point the laptop CLI at the same DB so `kscout sync` / the Calibration frame upl
 cd web && npx vercel link && npx vercel env pull .env.local   # copies DATABASE_URL down
 grep DATABASE_URL .env.local >> ../.env                        # kscout CLI reads repo-root .env
 ```
+
+## Scouting app (`scout/`)
+
+`scout/` holds KalipScout's phone scouting app (Vite + React): EPA rankings from FTCScout, match and pit scouting forms,
+match assignments, picklist, and Firebase team sync. See [scout/README.md](scout/README.md) and
+[scout/SYNC-SETUP.md](scout/SYNC-SETUP.md). On Vercel it deploys as its own project with **Root Directory = `scout`**.

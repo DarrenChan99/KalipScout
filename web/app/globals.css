@@ -3,15 +3,15 @@
 /* static: emit every token, inline styles use var(--color-red) etc. */
 @theme static {
   /* Surfaces */
-  --color-sidebar: #08070D;
-  --color-canvas: #0B0A12;
-  --color-card: #13111C;
-  --color-raised: #1C1929;         /* active nav, segmented control selected (#262335) */
-  --color-inset: #0B0A12;          /* inputs, bar tracks, segmented control track */
-  --color-hairline: #221F31;       /* card ring */
-  --color-divider: #1F1C2C;        /* table rows, list rows */
-  --color-control-border: #2E2B3D;
-  --color-row-hover: #171522;
+  --color-sidebar: #09090D;
+  --color-canvas: #0B0B10;          /* graphite: violet chroma dropped so data colors pop */
+  --color-card: #131319;
+  --color-raised: #1C1C25;         /* active nav, segmented control selected (#262335) */
+  --color-inset: #0B0B10;          /* inputs, bar tracks, segmented control track */
+  --color-hairline: #23232E;       /* card ring */
+  --color-divider: #1F1F29;        /* table rows, list rows */
+  --color-control-border: #2E2E3B;
+  --color-row-hover: #17171F;
   --color-row-us: #1A1630;         /* our team's row */
 
   /* Text */
@@ -34,6 +34,19 @@
   --color-red: #F2555A;
   --color-blue: #3B9EFF;           /* deliberately azure so it never reads as violet */
   --color-on-blue: #04192E;        /* text on blue markers */
+
+  /* Performance (diverging, DESIGN.md): good green, bad ORANGE, never red. Always with ▲▼ or ± */
+  --color-good: #3DD68C;
+  --color-good-muted: #2A8F5F;
+  --color-neutral: #6E6D7A;
+  --color-bad-muted: #B5652E;
+  --color-bad: #FF8A3D;
+
+  /* Tiers: one green ordinal ramp, light = higher (validated, dataviz --ordinal) */
+  --color-tier-elite: #A7F3CB;
+  --color-tier-strong: #5BE3A1;
+  --color-tier-average: #2FA36B;
+  --color-tier-developing: #1F6B47;
 
   /* Status */
   --color-done: #3DD68C;
@@ -63,8 +76,12 @@
   --radius-control: 8px;
   --radius-marker: 7px;            /* robot markers */
 
-  /* Motion */
+  /* Motion: critically damped (damping 1.0) — no overshoot */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Materials */
+  --color-glass: rgb(11 11 16 / 0.85);
 }
 
 /* Shared behaviors (DESIGN.md) */
@@ -91,3 +108,13 @@ table.data th { font-size: 12px; font-weight: 400; color: var(--color-text-label
 table.data td { height: 54px; padding: 0 12px; border-top: 1px solid var(--color-divider); white-space: nowrap; }
 table.data tbody tr:hover { background: var(--color-row-hover); }
 .sq { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 8px; vertical-align: middle; }
+
+/* Materials (DESIGN.md): translucent chrome, solid when the user asks for less transparency */
+.glass { background: var(--color-glass); backdrop-filter: saturate(1.6) blur(20px); -webkit-backdrop-filter: saturate(1.6) blur(20px); }
+@media (prefers-reduced-transparency: reduce) { .glass { background: var(--color-sidebar); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; } }
+.display { letter-spacing: -0.02em; }
+.seg { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--color-inset); box-shadow: inset 0 0 0 1px var(--color-hairline); }
+.seg > * { height: 30px; padding: 0 14px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--color-text-secondary); display: inline-flex; align-items: center; transition: background-color 150ms ease, color 150ms ease; }
+.seg > [aria-current="page"], .seg > [aria-pressed="true"] { background: var(--color-raised); color: var(--color-text); box-shadow: 0 1px 2px rgb(0 0 0 / .4); }
+.label { font-size: 12px; color: var(--color-text-label); }

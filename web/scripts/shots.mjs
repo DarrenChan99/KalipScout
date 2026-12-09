@@ -1,0 +1,78 @@
+// Screenshot mockup routes at desktop and phone size via headless Chrome + CDP device emulation
+// (plain --window-size clamps to ~500px on macOS, so phones would render too wide).
+// Also fails if any route scrolls horizontally.
+// Usage: node scripts/shots.mjs [baseUrl]   (default http://localhost:3000; run `npm run dev` first)
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const base = process.argv[2] ?? "http://localhost:3000";
+const out = resolve(import.meta.dirname, "../../docs/ui");
+const PORT = 9333;
+
+const ROUTES = [
+  ["03-event-favorites", "/events/USCANOBEQ"],
+  ["06-match-odds", "/events/USCANOBEQ/q/11"],
+  ["10-record", "/record"],
+];
+const SIZES = [
+  { dir: "desktop", width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
+  { dir: "phone", width: 390, height: 844, deviceScaleFactor: 2, mobile: true },
+];
+
+const chrome = spawn(CHROME, ["--headless", "--hide-scrollbars", `--remote-debugging-port=${PORT}`,
+  `--user-data-dir=${mkdtempSync(join(tmpdir(), "shots-"))}`, "about:blank"], { stdio: "ignore" });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let target;
+for (let i = 0; i < 50 && !target; i++) {
+  try { target = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find((t) => t.type === "page"); }
+  catch { await sleep(200); }
+}
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener("open", r, { once: true }));
+let id = 0;
+const pending = new Map(), waiters = [];
+ws.addEventListener("message", ({ data }) => {
+  const m = JSON.parse(data);
+  if (m.id) pending.get(m.id)?.(m), pending.delete(m.id);
+  else waiters.filter((w) => w.method === m.method).forEach((w) => w.resolve());
+});
+const send = (method, params = {}) => new Promise((res, rej) => {
+  const i = ++id;
+  pending.set(i, (m) => (m.error ? rej(new Error(`${method}: ${m.error.message}`)) : res(m.result)));
+  ws.send(JSON.stringify({ id: i, method, params }));
+});
+const once = (method) => new Promise((resolve) => waiters.push({ method, resolve }));
+
+await send("Page.enable");
+let bad = 0;
+try {
+  for (const { dir, ...metrics } of SIZES) {
+    mkdirSync(`${out}/${dir}`, { recursive: true });
+    await send("Emulation.setDeviceMetricsOverride", metrics);
+    for (const [name, path] of ROUTES) {
+      const loaded = once("Page.loadEventFired");
+      await send("Page.navigate", { url: base + path });
+      await loaded;
+      await sleep(800); // fonts + hydration
+      const { result } = await send("Runtime.evaluate", {
+        // vs the device width: under mobile emulation innerWidth grows to fit overflowing content
+        expression: `Math.max(document.documentElement.scrollWidth, ...[...document.body.querySelectorAll("*")].map((e) => Math.round(e.getBoundingClientRect().right))) - ${metrics.width}`,
+        returnByValue: true,
+      });
+      if (typeof result.value !== "number") throw new Error(`overflow check failed on ${path}: ${JSON.stringify(result)}`);
+      if (result.value > 0) { bad++; console.error(`OVERFLOW ${dir} ${path}: +${result.value}px`); }
+      const { data } = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+      const file = `${out}/${dir}/${name}.png`;
+      writeFileSync(file, Buffer.from(data, "base64"));
+      console.log(file);
+    }
+  }
+} finally {
+  ws.close();
+  chrome.kill();
+}
+process.exit(bad ? 1 : 0);

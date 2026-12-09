@@ -9,6 +9,7 @@ import json
 
 import cv2
 import numpy as np
+import pytest
 
 from kscout import process
 
@@ -110,3 +111,27 @@ def test_process_end_to_end(tmp_path, monkeypatch):
     x, y = r1["samples"][-1][1:]
     assert abs(x - 72) < 3 and abs(y - 72) < 3
     assert out["robots"][1]["leave"] is None  # R2 never seen -> unknown, not False
+    assert r1["est_points"] == 2.5
+    assert not any(f["kind"] == "auto_assigned" for f in out["flags"])
+
+
+def test_process_auto_assign_headless(tmp_path, monkeypatch):
+    """No assign.json + auto=True: never opens the cv2 window, flags the guess, caches it."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setattr(process, "_load_model", lambda _p: _FakeRobotModel())
+    monkeypatch.setattr(process, "_device", lambda: "cpu")
+    monkeypatch.setattr(process.robots, "assign_ui", lambda *a: pytest.fail("opened the click window"))
+    (tmp_path / "calib").mkdir()
+    (tmp_path / "calib" / "cam.json").write_text(json.dumps({
+        "camera": "cam", "width": W, "height": H, "corners": [[0, H], [W, H], [W, 0], [0, 0]],
+        "hives": {"red": {"crop": RED_CROP, "cells": RED_CELLS},
+                  "blue": {"crop": [560, 20, 630, 80], "cells": [[560, 90, 600, 130], [600, 90, 640, 130]]}}}))
+    vid = tmp_path / "q1.mp4"
+    _video(vid)
+
+    out = json.loads(process.run(vid, "cam", ["111", "222", "333", "444"], "ev", "q1", offset=0.0,
+                                 auto=True).read_text())
+    assert any(f["kind"] == "auto_assigned" for f in out["flags"])
+    assert out["robots"][0]["team"] == "111" and out["robots"][0]["est_points"] == 2.5  # gray box, no hint -> R1
+    assert json.loads((tmp_path / "out" / "ev" / "q1.assign.json").read_text()) == {"1": "R1", "_auto": True}

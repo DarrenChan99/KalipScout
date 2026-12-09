@@ -4,6 +4,8 @@ import json
 import os
 from pathlib import Path
 
+from . import game
+
 SCHEMA = Path(__file__).resolve().parent.parent / "db" / "schema.sql"
 
 
@@ -67,7 +69,7 @@ def robot_rows(m: dict) -> list[tuple]:
         rows.append((m["event"], m["match"], int(r["team"]), r["alliance"], r["slot"], r["leave"], r["auto_park"],
                      r["teleop_park"], r["launched"]["pollen"], r["launched"]["nectar"], r["scored"]["pollen"],
                      r["scored"]["nectar"], r["auto_launched"], r["auto_scored"], tp["auto"], tp["teleop"],
-                     r["tracked_pct"], json.dumps(r["auto_path"])))
+                     r["tracked_pct"], json.dumps(r["auto_path"]), game.est_points(r["scored"])))
     return rows
 
 
@@ -86,5 +88,5 @@ def sync(out_dir: Path = Path("out")) -> None:
                 c.execute("""insert into vision_robot_match (event, match, team, alliance, slot, leave, auto_park,
                              teleop_park, launched_pollen, launched_nectar, scored_pollen, scored_nectar,
                              auto_launched, auto_scored, tips_alliance_auto, tips_alliance_teleop, tracked_pct,
-                             auto_path) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)""", row)
+                             auto_path, est_points) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s)""", row)
     print(f"synced {len(files)} matches")

@@ -58,6 +58,13 @@ def main(argv=None):
     a.add_argument("--offset", type=float, help="seconds into the video where AUTO starts (default: sidecar)")
     a.add_argument("--reassign", action="store_true", help="redo click-to-assign")
     a.add_argument("--debug", action="store_true", help="also write out/<event>/<match>.debug.mp4 with detections")
+    a.add_argument("--auto", action="store_true", help="assign robots by bumper colour + left-to-right (no window)")
+
+    a = sub.add_parser("swap", help="swap the teams in two same-alliance slots of a processed match, then sync")
+    a.add_argument("event")
+    a.add_argument("match")
+    a.add_argument("a", help="slot, e.g. R1")
+    a.add_argument("b", help="slot, e.g. R2")
 
     sub.add_parser("migrate", help="apply db/schema.sql to DATABASE_URL")
     sub.add_parser("sync", help="upsert out/**.json to DATABASE_URL")
@@ -100,7 +107,13 @@ def main(argv=None):
         if len(teams) != 4:
             raise SystemExit("--teams needs 4 numbers: R1,R2,B1,B2")
         run(x.video, x.camera, teams, x.event or x.video.parent.name, x.match or x.video.stem, x.model,
-            reassign=x.reassign, debug=x.debug, offset=x.offset)
+            reassign=x.reassign, debug=x.debug, offset=x.offset, auto=x.auto)
+    elif x.cmd == "swap":
+        from .db import _url, sync
+        from .process import swap
+        swap(x.event, x.match, x.a, x.b)
+        if _url():
+            sync()
     elif x.cmd == "migrate":
         from .db import migrate
         migrate()

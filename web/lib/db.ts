@@ -66,13 +66,14 @@ export type TeamMatchRow = {
   tips_alliance_teleop: number;
   tracked_pct: number | null;
   auto_path: [number, number, number][];
+  est_points: number | null;
 };
 
 export async function getTeam(team: number): Promise<TeamMatchRow[]> {
   return sql<TeamMatchRow[]>`
     select event, match, alliance, slot, leave, auto_park, teleop_park, launched_pollen, launched_nectar,
       scored_pollen, scored_nectar, auto_launched, auto_scored, tips_alliance_auto, tips_alliance_teleop,
-      tracked_pct, auto_path
+      tracked_pct, auto_path, est_points
     from vision_robot_match where team = ${team}
     order by event, length(match), match`;
 }
@@ -86,6 +87,8 @@ export type TeamSummary = {
   launched_nectar: number;
   leave_rate: number | null;
   park_rate: number | null;
+  points: number | null;
+  scores_nectar: boolean;
 };
 
 export async function listTeams(): Promise<TeamSummary[]> {
@@ -96,8 +99,10 @@ export async function listTeams(): Promise<TeamSummary[]> {
       (sum(launched_pollen) / count(*)::float) as launched_pollen,
       (sum(launched_nectar) / count(*)::float) as launched_nectar,
       avg(leave::int)::float as leave_rate,
-      avg(teleop_park::int)::float as park_rate
-    from vision_robot_match group by team order by launched desc`;
+      avg(teleop_park::int)::float as park_rate,
+      avg(est_points)::float as points,
+      bool_or(scored_nectar > 0) as scores_nectar
+    from vision_robot_match group by team order by points desc nulls last, launched desc`;
 }
 
 export async function listCameras() {

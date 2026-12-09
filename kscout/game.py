@@ -40,3 +40,12 @@ def slot_alliance(slot: str) -> str:
 # Detector classes (one YOLO model, index = class id).
 CLASSES = ("robot", "pollen", "red_nectar", "blue_nectar")
 BALL_COLOR = {"pollen": "yellow", "red_nectar": "red", "blue_nectar": "blue"}
+
+# Estimated points per SCORED ball. 8 pollen tip a hive for 20 pts, so the tip's value is spread over the
+# pollen (2.5 each) and tips are NOT added on top. ⚠ nectar = 5 is the team's estimate; check the manual.
+# Leave/park points not included yet.
+POINTS = {"pollen": 2.5, "nectar": 5.0}
+
+
+def est_points(scored: dict) -> float:
+    return sum(POINTS[k] * scored.get(k, 0) for k in POINTS)

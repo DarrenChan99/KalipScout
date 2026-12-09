@@ -43,6 +43,8 @@ create table if not exists vision_robot_match (
   updated_at       timestamptz not null default now(),
   primary key (event, match, team)
 );
+-- Estimated points from scored balls (kscout/game.py POINTS). Added after launch: alter keeps re-runs idempotent.
+alter table vision_robot_match add column if not exists est_points real;
 create index if not exists vision_robot_match_team on vision_robot_match (team);
 
 -- "This shot is wrong" from Match Review: review queue + training data for the next model.

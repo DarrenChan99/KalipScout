@@ -20,7 +20,7 @@ async function Favorites({ params, searchParams }: Pick<PageProps<"/events/[code
       <>
         <EventHeader e={e} tab="favorites" />
         <section className="card p-5 text-[14px] text-text-secondary">
-          FTCScout has no team list for this event yet. Check back once it&apos;s published on{" "}
+          No team list published for this event yet. Check back later, or see{" "}
           <a href={ftcscoutEvent(e.code)} className="text-link" target="_blank" rel="noreferrer">FTCScout</a>.
         </section>
       </>

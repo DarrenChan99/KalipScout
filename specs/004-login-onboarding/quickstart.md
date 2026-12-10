@@ -1,6 +1,6 @@
-# Quickstart
+# Quickstart: 004-login-onboarding
 
-Full step-by-step Google setup: [docs/google-sign-in.md](../../docs/google-sign-in.md).: 004-login-onboarding
+Full step-by-step Google setup: [docs/google-sign-in.md](../../docs/google-sign-in.md).
 
 ## Google OAuth client (one time)
 

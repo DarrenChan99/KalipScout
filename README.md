@@ -45,6 +45,23 @@ kscout sync                                                   # out/**.json -> D
 kscout score out/<event>/Q12.json gt/Q12.json                 # optional: accuracy vs hand count
 ```
 
+## 2b. Analyze from the web (Record page)
+
+Paste a YouTube link or choose a video on **Record**, mark each match's AUTO start, then the Mac does the rest:
+
+```bash
+uv run kscout worker      # leave running on the Mac: downloads, cuts, processes, syncs, uploads a 480p video
+```
+
+The job page asks for calibration (once per video) and a tap on each robot at match start, then shows the results.
+If nothing picks a job up for 2 minutes it says "Mac worker offline".
+
+One-time storage setup (Vercel Hobby Blob, free, capped at 1 GB, never billed):
+Vercel → Project → **Storage → Create → Blob** → connect to all environments, then
+`cd web && npx vercel env pull .env.local && grep BLOB_READ_WRITE_TOKEN .env.local >> ../.env`.
+Uploads are deleted from Blob as soon as the Mac has them; the worker keeps 480p copies of the newest 25 matches plus
+pinned ones (Pin in Match Review). Without the token, YouTube jobs still produce stats, just no web video.
+
 ## 3. Web on Vercel + Neon (one-time, ~5 min, all in the browser)
 
 1. vercel.com → **Add New → Project** → import `DarrenChan99/KalipScout`.

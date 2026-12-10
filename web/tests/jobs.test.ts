@@ -1,0 +1,57 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { isBlobUrl, isOffline, isYoutube, parseJob, parseTaps } from "../lib/jobs.ts";
+
+const m = (over = {}) => ({ match: "Q12", start_s: 61.5, teams: [1, 2, 3, 4], ...over });
+
+test("youtube hosts only", () => {
+  assert.ok(isYoutube("https://www.youtube.com/watch?v=R7aMMV7TSXI"));
+  assert.ok(isYoutube("https://youtu.be/R7aMMV7TSXI"));
+  assert.ok(isYoutube("https://m.youtube.com/live/abc"));
+  assert.ok(!isYoutube("https://youtube.com.evil.io/watch?v=x"));
+  assert.ok(!isYoutube("javascript:alert(1)"));
+});
+
+test("blob urls only from Vercel Blob storage", () => {
+  assert.ok(isBlobUrl("https://abc123.public.blob.vercel-storage.com/uploads/x-AbC.mp4"));
+  assert.ok(!isBlobUrl("https://evil.com/x.blob.vercel-storage.com/a.mp4"));
+  assert.ok(!isBlobUrl("http://abc.public.blob.vercel-storage.com/a.mp4"));
+});
+
+test("parseJob validates source, matches, teams", () => {
+  const ok = parseJob({ source: "youtube", url: "https://youtu.be/x", event: "usCanOBEQ", matches: [m()] });
+  assert.ok(ok.ok && ok.job.event === "USCANOBEQ" && ok.job.matches[0].teams.length === 4);
+  assert.ok(parseJob({ source: "upload", event: "E", matches: [m()] }).ok); // url comes after upload
+  assert.ok(!parseJob({ source: "youtube", url: "https://vimeo.com/1", event: "E", matches: [m()] }).ok);
+  assert.ok(!parseJob({ source: "ftp", event: "E", matches: [m()] }).ok);
+  assert.ok(!parseJob({ source: "upload", event: "E", matches: [] }).ok);
+  assert.ok(!parseJob({ source: "upload", event: "E", matches: Array.from({ length: 21 }, (_, i) => m({ match: `Q${i}` })) }).ok);
+  assert.ok(!parseJob({ source: "upload", event: "E", matches: [m(), m()] }).ok, "duplicate match");
+  assert.ok(!parseJob({ source: "upload", event: "E", matches: [m({ match: "../x" })] }).ok, "path chars");
+  assert.ok(!parseJob({ source: "upload", event: "E", matches: [m({ start_s: -1 })] }).ok);
+  assert.ok(!parseJob({ source: "upload", event: "E", matches: [m({ teams: [1, 2, 3] })] }).ok);
+  assert.ok(!parseJob({ source: "upload", event: "E", matches: [m({ teams: [1, 2, 3, -4] })] }).ok);
+  assert.ok(!parseJob({ source: "upload", event: "../E", matches: [m()] }).ok);
+});
+
+test("parseTaps: distinct slots inside the frame", () => {
+  assert.deepEqual(parseTaps([{ slot: "R1", x: 10.4, y: 20 }], 1920, 1080), [{ slot: "R1", x: 10, y: 20 }]);
+  assert.deepEqual(parseTaps([], 1920, 1080), []);
+  assert.equal(parseTaps([{ slot: "R1", x: 1, y: 1 }, { slot: "R1", x: 2, y: 2 }], 1920, 1080), null);
+  assert.equal(parseTaps([{ slot: "X1", x: 1, y: 1 }], 1920, 1080), null);
+  assert.equal(parseTaps([{ slot: "B2", x: 1920, y: 1 }], 1920, 1080), null);
+  assert.equal(parseTaps("nope", 1920, 1080), null);
+});
+
+test("offline = active job with no heartbeat or status change for 2 min", () => {
+  const now = Date.parse("2026-12-09T12:00:00Z");
+  const old = "2026-12-09T11:57:00Z", fresh = "2026-12-09T11:59:30Z";
+  assert.ok(isOffline("fetching", old, old, now));
+  assert.ok(!isOffline("fetching", fresh, old, now));
+  assert.ok(isOffline("queued", null, old, now), "queued 3 min, nobody claimed");
+  assert.ok(!isOffline("queued", null, fresh, now));
+  assert.ok(!isOffline("processing", null, fresh, now), "just pressed Start");
+  assert.ok(isOffline("processing", null, old, now));
+  assert.ok(!isOffline("needs-input", null, old, now), "waiting on the member, not the worker");
+  assert.ok(!isOffline("done", null, old, now));
+});

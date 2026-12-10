@@ -13,6 +13,7 @@ export default async function Page({ params }: PageProps<"/m/[event]/[match]">) 
   const res = await getMatch(ev, m);
   if (!res) notFound();
   return (
-    <MatchReview data={res.data} flagged={res.flagged.map((f) => f.shot_id)} videoUrl={videoUrl(ev, m)} />
+    <MatchReview data={res.data} flagged={res.flagged.map((f) => f.shot_id)}
+      videoUrl={videoUrl(ev, m) ?? res.videoUrl} pinned={res.videoUrl ? res.pinned : undefined} />
   );
 }

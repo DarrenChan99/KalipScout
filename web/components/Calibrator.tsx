@@ -29,7 +29,8 @@ function fromCalib(c: Calib | null): { corners: Pt[]; rects: Partial<Record<Rect
 
 const norm = ([x1, y1, x2, y2]: Box): Box => [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)];
 
-export function Calibrator({ id, width, height, initial }: { id: string; width: number; height: number; initial: Calib | null }) {
+/** `onSaved` = embedded in a Record job: no page header, and the job takes over after a save. */
+export function Calibrator({ id, width, height, initial, onSaved }: { id: string; width: number; height: number; initial: Calib | null; onSaved?: () => void }) {
   const init = fromCalib(initial);
   const [corners, setCorners] = useState<Pt[]>(init.corners);
   const [rects, setRects] = useState(init.rects);
@@ -102,7 +103,8 @@ export function Calibrator({ id, width, height, initial }: { id: string; width: 
     const res = await fetch(`/api/calib/${encodeURIComponent(id)}`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
     });
-    setStatus(res.ok ? `Saved. kscout process --camera ${id} will use it.` : `Save failed: ${(await res.json()).error}`);
+    setStatus(res.ok ? (onSaved ? "Saved." : `Saved. kscout process --camera ${id} will use it.`) : `Save failed: ${(await res.json()).error}`);
+    if (res.ok) onSaved?.();
   }
 
   const steps = [...CORNER_NAMES.map((l, i) => ({ label: l, ok: corners.length > i })),
@@ -111,8 +113,10 @@ export function Calibrator({ id, width, height, initial }: { id: string; width: 
   return (
     <>
       <header className="mb-6">
-        <Link href="/calibrate" className="text-link text-[12px]">← Calibration</Link>
-        <h1 className="num text-[28px] font-medium">{id}</h1>
+        {!onSaved && <>
+          <Link href="/calibrate" className="text-link text-[12px]">← Calibration</Link>
+          <h1 className="num text-[28px] font-medium">{id}</h1>
+        </>}
         <p className="text-text-secondary">
           {step < 4 ? `Click the ${CORNER_NAMES[step].toLowerCase()} of the field (tile corner at the wall).`
             : rectStep ? `Drag a box: ${rectStep.label.toLowerCase()}.` : "Check the grid lines sit on the tile seams, then confirm."}

@@ -146,7 +146,7 @@ export type Job = {
   stage?: string | null; progress?: number | null;
 };
 export type JobDetail = Job & {
-  calibrated: boolean; width: number | null; height: number | null;
+  calibrated: boolean; calib: Calib | null; width: number | null; height: number | null;
   worker: WorkerRow | null; ahead: number; // jobs (any team) waiting for the worker that were created before this one
 };
 
@@ -165,7 +165,7 @@ export async function listJobs(team: string | null) {
 
 export async function getJob(team: string | null, id: string) {
   const [row] = await sql<JobDetail[]>`
-    select j.*, ${matchesOf(true)}, c.calib is not null as calibrated, c.width, c.height,
+    select j.*, ${matchesOf(true)}, c.calib is not null as calibrated, c.calib, c.width, c.height,
       (select json_build_object('seen_at', w.seen_at, 'job_id', w.job_id, 'poll_s', w.poll_s) from vision_worker w) as worker,
       (select count(*)::int from vision_job o where o.created_at < j.created_at
          and (o.status = 'queued' or (o.status = 'processing' and o.worker_at is null))) as ahead

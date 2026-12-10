@@ -102,7 +102,8 @@ export function JobView({ id }: { id: string }) {
         <section aria-label="Calibrate">
           <h2 className="text-[15px] font-semibold mb-1">1 · Calibrate this camera</h2>
           <p className="label mb-3">Once per video: every match in this job uses it.</p>
-          <Calibrator id={job.camera} width={job.width!} height={job.height!} initial={null} onSaved={() => { setRecal(false); load(); }} />
+          <Calibrator id={job.camera} width={job.width!} height={job.height!} initial={job.calib}
+            onSaved={() => { setRecal(false); load(); }} onCancel={job.calibrated ? () => setRecal(false) : undefined} />
         </section>
       )}
 
@@ -111,7 +112,7 @@ export function JobView({ id }: { id: string }) {
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
               <h2 className="text-[15px] font-semibold">2 · Tap each robot</h2>
-              <p className="label">On each match&apos;s start frame, tap the robots in the order shown. <button className="text-link" onClick={() => setRecal(true)}>Redo calibration</button></p>
+              <p className="label">On each match&apos;s start frame, tap the robots in the order shown. <button className="text-link" onClick={() => setRecal(true)}>Edit calibration</button></p>
             </div>
             <button className="pressable btn btn-primary h-11 px-5" disabled={!tapsDone}
               onClick={async () => { setError(await act(id, { action: "start" })); load(); }}>

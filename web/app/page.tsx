@@ -31,6 +31,19 @@ export default function Home() {
   const bar = useRef<HTMLDivElement>(null);
   const [gulp, setGulp] = useState(false);
   const [glitch, setGlitch] = useState<{ text: string | null; n?: number; season?: number } | null>(null);
+  // The alien bounced off the bar: dent it the way the alien was going, with a violet/teal split, and spring back.
+  const bump = (dx: number, dy: number, hard: number) => {
+    const b = bar.current;
+    if (!b?.animate) return;
+    const len = Math.hypot(dx, dy) || 1, d = 2 + 6 * hard;
+    const tx = (dx / len) * d, ty = (dy / len) * d;
+    b.animate([
+      { transform: "none" },
+      { transform: `translate(${tx}px, ${ty}px) scale(${1 - 0.015 * hard})`, boxShadow: `${-tx}px 0 0 #7d62ff, ${tx}px 0 0 #4fb3bf, 0 0 ${30 * hard}px rgb(142 117 255 / .45)`, offset: 0.25 },
+      { transform: `translate(${-tx * 0.4}px, ${-ty * 0.4}px)`, offset: 0.6 },
+      { transform: "none" },
+    ], { duration: 260 + 200 * hard, easing: "ease-out" });
+  };
   const swallowed = async () => {
     setGulp(false);
     setGlitch({ text: null });
@@ -147,7 +160,7 @@ export default function Home() {
             </>}
         </nav>
       </div>
-      <AlienShip into={bar} onSwallow={() => setGulp(true)} onSwallowed={swallowed} />
+      <AlienShip into={bar} onSwallow={() => setGulp(true)} onSwallowed={swallowed} onBump={bump} />
     </main>
   );
 }

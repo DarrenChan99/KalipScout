@@ -1,25 +1,33 @@
 "use client";
 // Easter egg on the start screen: a flying saucer with a little green alien drifts past now and then.
-// Drawn in ASCII to match the deep-space scene. Grab it and throw it: it tumbles, bounces off the edges, gets dizzy, then straightens out and flies off.
+// Drawn in ASCII to match the deep-space scene. Grab it and throw it: it leaves your hand at the speed you let go
+// with, tumbles, bounces off the screen edges and the search bar, gets dizzy, then straightens out and flies off.
+// Thrown hard enough into the search bar, it gets swallowed instead (see app/page.tsx).
 import { useEffect, useRef, useState } from "react";
 
 type Mode = "wait" | "fly" | "held" | "thrown" | "leave" | "swallow";
 type Mood = "fly" | "held" | "thrown" | "dizzy" | "grumpy";
 const W = 64, H = 44; // ship size, px
+const SWALLOW = 22; // px per 16 ms (~1300 px/s): a throw at least this fast into the bar gets swallowed; slower ones bounce
+const BOUNCE = 0.8; // speed kept after hitting the bar
 
 // Optional: `into` is an element that swallows the ship when it's thrown into it (the home search bar).
-// onSwallow fires as it starts getting sucked in, onSwallowed once it's gone.
-export function AlienShip({ into, onSwallow, onSwallowed }: { into?: React.RefObject<HTMLElement | null>; onSwallow?: () => void; onSwallowed?: () => void } = {}) {
+// onSwallow fires as it starts getting sucked in, onSwallowed once it's gone. onBump(dx, dy, hard) fires when it
+// bounces off: (dx, dy) is the direction it was moving, hard is 0..1.
+export function AlienShip({ into, onSwallow, onSwallowed, onBump }: {
+  into?: React.RefObject<HTMLElement | null>; onSwallow?: () => void; onSwallowed?: () => void;
+  onBump?: (dx: number, dy: number, hard: number) => void;
+} = {}) {
   const el = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null); // rotates and shrinks
   const [mood, setMood] = useState<Mood>("fly");
   const s = useRef({
     mode: "wait" as Mode, x: -W, y: 120, vx: 0, vy: 0, rot: 0, spin: 0, scale: 1, sx: 0, sy: 0, t: 0, dir: 1, baseY: 120,
-    wait: 0, grab: { dx: 0, dy: 0 }, trail: [] as { x: number; y: number; t: number }[], calm: 0,
+    wait: 0, grab: { dx: 0, dy: 0 }, trail: [] as { x: number; y: number; t: number }[], calm: 0, hitAt: 0,
   });
 
-  const cb = useRef({ into, onSwallow, onSwallowed });
-  cb.current = { into, onSwallow, onSwallowed };
+  const cb = useRef({ into, onSwallow, onSwallowed, onBump });
+  cb.current = { into, onSwallow, onSwallowed, onBump };
 
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -62,10 +70,37 @@ export function AlienShip({ into, onSwallow, onSwallowed }: { into?: React.RefOb
       } else if (k.mode === "thrown") {
         k.x += k.vx * dt; k.y += k.vy * dt; k.rot += k.spin * dt;
         const bar = cb.current.into?.current?.getBoundingClientRect();
-        if (bar && k.x + W / 2 > bar.left - 8 && k.x + W / 2 < bar.right + 8 && k.y + H / 2 > bar.top - 8 && k.y + H / 2 < bar.bottom + 8) {
-          k.mode = "swallow"; k.t = 0; k.sx = bar.left + bar.width / 2; k.sy = bar.top + bar.height / 2;
-          setMood("dizzy");
-          cb.current.onSwallow?.();
+        // The ship's box (a little inset: the ASCII doesn't fill its corners) against the bar's box.
+        const ix = 6, iy = 4;
+        const ox = bar ? Math.min(k.x + W - ix - bar.left, bar.right - (k.x + ix)) : -1;
+        const oy = bar ? Math.min(k.y + H - iy - bar.top, bar.bottom - (k.y + iy)) : -1;
+        if (bar && ox > 0 && oy > 0) {
+          const speed = Math.hypot(k.vx, k.vy);
+          if (speed >= SWALLOW) {
+            k.mode = "swallow"; k.t = 0; k.sx = bar.left + bar.width / 2; k.sy = bar.top + bar.height / 2;
+            setMood("dizzy");
+            cb.current.onSwallow?.();
+          } else {
+            // Bounce: push out along the side it went in least, reflect that part of the velocity.
+            const cx = k.x + W / 2, cy = k.y + H / 2;
+            const hard = Math.min(1, speed / SWALLOW), dx = k.vx, dy = k.vy;
+            if (ox < oy) {
+              const left = cx < bar.left + bar.width / 2;
+              k.x += left ? -ox : ox;
+              k.vx = (left ? -1 : 1) * Math.max(1.5, Math.abs(k.vx) * BOUNCE);
+              k.spin = -k.spin * 0.7 + k.vy * (left ? -0.5 : 0.5);
+            } else {
+              const above = cy < bar.top + bar.height / 2;
+              k.y += above ? -oy : oy;
+              k.vy = (above ? -1 : 1) * Math.max(1.5, Math.abs(k.vy) * BOUNCE);
+              k.spin = -k.spin * 0.7 + k.vx * (above ? 0.5 : -0.5);
+            }
+            if (now - k.hitAt > 120) { // one bump per hit, not one per frame while it slides along
+              k.hitAt = now;
+              if (hard > 0.45) setMood("dizzy");
+              cb.current.onBump?.(dx, dy, hard);
+            }
+          }
         }
         const f = Math.pow(0.985, dt); k.vx *= f; k.vy *= f; k.spin *= Math.pow(0.97, dt); // space has a little drag, for fun
         if (k.x < 0) { k.x = 0; k.vx = Math.abs(k.vx) * 0.75; k.spin = -k.spin * 0.8 + k.vy * 0.4; }
@@ -99,7 +134,7 @@ export function AlienShip({ into, onSwallow, onSwallowed }: { into?: React.RefOb
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetic or already released pointer */ }
     k.mode = "held"; k.spin = 0; k.calm = 0;
     k.grab = { dx: e.clientX - k.x, dy: e.clientY - k.y };
-    k.trail = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
+    k.trail = [{ x: e.clientX, y: e.clientY, t: e.timeStamp || performance.now() }];
     setMood("held");
     
   };
@@ -109,17 +144,23 @@ export function AlienShip({ into, onSwallow, onSwallowed }: { into?: React.RefOb
     const nx = e.clientX - k.grab.dx, ny = e.clientY - k.grab.dy;
     k.rot += ((nx - k.x) * 0.6 - k.rot) * 0.2; // sway with the drag
     k.x = nx; k.y = ny;
-    const now = performance.now();
+    const now = e.timeStamp || performance.now();
     k.trail.push({ x: e.clientX, y: e.clientY, t: now });
-    while (k.trail.length > 2 && now - k.trail[0].t > 90) k.trail.shift();
+    while (k.trail.length > 1 && now - k.trail[0].t > 150) k.trail.shift();
   };
-  const up = () => {
+  // Release speed = how far the pointer moved in the last 80 ms before letting go. Stop, then let go: it just
+  // drops (well, floats). Flick: it flies at the flick's speed. The release point counts, so a pause right before
+  // letting go isn't mistaken for the fast drag before it.
+  const up = (e: React.PointerEvent) => {
     const k = s.current;
     if (k.mode !== "held") return;
-    const a = k.trail[0], b = k.trail[k.trail.length - 1];
-    const ms = Math.max(16, b.t - a.t);
-    k.vx = Math.max(-60, Math.min(60, ((b.x - a.x) / ms) * 16.67));
-    k.vy = Math.max(-60, Math.min(60, ((b.y - a.y) / ms) * 16.67));
+    const t = e.timeStamp || performance.now();
+    k.trail.push({ x: e.clientX, y: e.clientY, t });
+    const recent = k.trail.filter((p) => t - p.t <= 80);
+    const a = recent[0], b = recent[recent.length - 1];
+    const ms = b.t - a.t;
+    const v = (d: number) => (ms >= 8 ? Math.max(-60, Math.min(60, (d / ms) * 16.67)) : 0);
+    k.vx = v(b.x - a.x); k.vy = v(b.y - a.y);
     k.spin = k.vx * 0.9 + k.vy * 0.3;
     k.mode = "thrown";
     const speed = Math.hypot(k.vx, k.vy);

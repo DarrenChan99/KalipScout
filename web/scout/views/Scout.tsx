@@ -228,15 +228,26 @@ function Rating({ label, v, set }: { label: string; v: number; set: (v: number) 
   );
 }
 
+// After a save: the entry goes to the team by itself (team sync), so no QR code is needed. The banner says
+// whether it has arrived. A QR code is still there behind a button, for a venue with no internet at all.
 function SavedBanner({ entry, onClose }: { entry: Entry; onClose: () => void }) {
+  const { status, pending } = useSync();
+  const [qr, setQr] = useState(false);
+  const note =
+    status === 'live' && pending === 0 ? { cls: 'ok', text: 'Sent to your team. Your lead scout already has it.' }
+    : status === 'live' || status === 'connecting' ? { cls: 'muted', text: 'Sending to your team…' }
+    : status === 'offline' ? { cls: 'muted', text: "No internet right now. It's saved on this device and sends by itself when you're back online." }
+    : status === 'off' ? { cls: 'muted', text: 'Saved on this device.' }
+    : { cls: 'muted', text: "Saved on this device. It couldn't reach your team yet; it keeps trying." };
   return (
     <Card className="saved">
       <div className="card-head">
         <div><h3>Saved {entry.kind === 'match' ? (entry as MatchEntry).match : 'pit report'} · {entry.team}</h3>
-          <p className="muted">Show this code to your lead scout, or sync later from the Team tab.</p></div>
+          <p className={note.cls}>{note.text}</p></div>
         <button className="ghost" onClick={onClose}>Done</button>
       </div>
-      <QR text={toPayload([entry])} />
+      {qr ? <QR text={toPayload([entry])} />
+        : <button className="linkbtn small" onClick={() => setQr(true)}>No internet at the venue? Show a QR code instead</button>}
     </Card>
   );
 }
@@ -323,7 +334,8 @@ export function Sync({ model }: { model: Model }) {
     <>
       <TeamAccess model={model} />
       <Card>
-        <div className="card-head"><h2>Share by QR or file</h2><p className="muted">{mine.length} entries for this event on this device</p></div>
+        <div className="card-head"><h2>Share without internet</h2><p className="muted">{mine.length} entries for this event on this device</p></div>
+        <p className="muted small">You don't need this when you're online: everything you save goes to your team by itself. Use QR codes or a file only at a venue with no internet.</p>
         <div className="btnrow">
           <button className="primary" disabled={!mine.length} onClick={() => setPage(0)}>Show QR codes ({pages.length})</button>
           <Scanner onScan={onScan} />

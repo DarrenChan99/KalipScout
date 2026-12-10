@@ -18,9 +18,16 @@ const median = (xs: number[]) => {
 };
 const ratio = (a: number, b: number) => (b ? a / b : null);
 
-/** One shot per tap, nearest in time first, within ±tol s. */
+/** Stretch of the match that was tapped: first tap to last, ± tol. Shots outside it aren't judged (tapping 30 s of a
+ *  match mustn't call every other shot false). null = no taps. */
+export const tappedSpan = (taps: TruthTap[], tol = 0.5): [number, number] | null =>
+  taps.length ? [Math.min(...taps.map((p) => p.t)) - tol, Math.max(...taps.map((p) => p.t)) + tol] : null;
+
+/** One shot per tap, nearest in time first, within ±tol s, over the tapped span only. */
 // ponytail: greedy pairing can swap balls inside a dense volley (totals stay right); Hungarian if per-shot pairing matters
-export function score(shots: TruthShot[], taps: TruthTap[], tol = 0.5): Score {
+export function score(allShots: TruthShot[], taps: TruthTap[], tol = 0.5): Score {
+  const span = tappedSpan(taps, tol);
+  const shots = span ? allShots.filter((s) => s.t >= span[0] && s.t <= span[1]) : [];
   const pairs: [number, number, number][] = [];
   shots.forEach((s, i) => taps.forEach((p, j) => { const d = Math.abs(s.t - p.t); if (d <= tol) pairs.push([d, i, j]); }));
   pairs.sort((a, b) => a[0] - b[0]);

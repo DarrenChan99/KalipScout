@@ -1,16 +1,20 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { RunRow, TruthTap } from "@/lib/db";
-import { score } from "@/lib/truth";
+import { score, tappedSpan } from "@/lib/truth";
 import { fmtT } from "@/lib/game";
 import { runLabel } from "./RunsBar";
 import { Card } from "./ui";
 
 const SLOTS = ["R1", "R2", "B1", "B2"];
 const pc = (x: number | null) => (x === null ? "—" : `${Math.round(x * 100)}%`);
+/** Keys typed into a text field aren't taps. The timeline slider is an <input type="range">: focus left there must not
+ *  swallow S/M/Z, so only text-like inputs count. */
 const typing = (e: KeyboardEvent) => {
   const el = e.target as HTMLElement | null;
-  return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+  if (!el) return false;
+  if (el.isContentEditable || el.tagName === "TEXTAREA" || el.tagName === "SELECT") return true;
+  return el.tagName === "INPUT" && ["text", "search", "number", "email", "url", "tel", ""].includes((el as HTMLInputElement).type);
 };
 
 /** Ground truth: tap S / M the moment a ball leaves the robot, 1-4 picks the robot, Z undoes. Scores every run. */
@@ -60,9 +64,10 @@ export function TruthPanel({ api, t, seek, runs, runId, taps, setTaps, setRate }
 
   const scores = runs.map((r) => ({ r, s: score(r.shots, taps) }));
   const sel = scores.find((x) => x.r.id === runId)?.s;
+  const span = tappedSpan(taps);
 
   return (
-    <Card title={`Ground truth · ${taps.length} taps`}>
+    <Card title={`Ground truth · ${taps.length} taps${span ? ` · scored over ${fmtT(Math.max(0, span[0]))}–${fmtT(span[1])}` : ""}`}>
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <button className={`pressable btn h-9 px-3 text-[13px] ${on ? "btn-primary" : "btn-secondary"}`} aria-pressed={on}
           onClick={() => { setOn(!on); if (!on) setRate(0.25); }}>

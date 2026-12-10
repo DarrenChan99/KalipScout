@@ -28,3 +28,11 @@ test("no taps or no shots gives nulls, not NaN", () => {
   assert.equal(s.recall, null);
   assert.equal(s.offset, null);
 });
+
+test("only the tapped stretch is judged: shots outside first..last tap aren't false", () => {
+  const s = score([shot(0, 2), shot(1, 10.1), shot(2, 12), shot(3, 90)], [tap(0, 10), tap(1, 12.2)]);
+  assert.equal(s.shots, 2);
+  assert.equal(s.falseShots.length, 0);
+  assert.equal(s.precision, 1);
+  assert.equal(score([shot(0, 1)], []).shots, 0);
+});

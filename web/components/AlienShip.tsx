@@ -1,6 +1,6 @@
 "use client";
 // Easter egg on the start screen: a flying saucer with a little green alien drifts past now and then.
-// Grab it and throw it: it tumbles, bounces off the edges, gets dizzy, then straightens out and flies off.
+// Drawn in ASCII to match the deep-space scene. Grab it and throw it: it tumbles, bounces off the edges, gets dizzy, then straightens out and flies off.
 import { useEffect, useRef, useState } from "react";
 
 type Mode = "wait" | "fly" | "held" | "thrown" | "leave";
@@ -122,43 +122,20 @@ export function AlienShip() {
   );
 }
 
+// Drawn in the same monospace glyphs as the deep-space scene, in its colours.
+const G = "#7CFF6B", DOME = "#9fd8ff", HULL = "#8e75ff", HULL2 = "#5b45c9";
 function Saucer({ dizzy }: { dizzy: boolean }) {
+  const c = (color: string, text: string, extra = "") => <span style={{ color }} className={extra}>{text}</span>;
+  const light = (i: number) => c(i % 2 ? "#ff8a3d" : "#fff3b0", "o", i % 2 ? "ufo-blink ufo-blink-b" : "ufo-blink");
   return (
-    <svg viewBox="0 0 96 64" width={W} height={H} className="pointer-events-none overflow-visible drop-shadow-[0_0_14px_rgb(124_255_107/.35)]">
-      {/* tractor-beam glow */}
-      <ellipse cx="48" cy="58" rx="20" ry="4" fill="#7CFF6B" opacity=".18" />
-      {/* the alien: green head, big black eyes, antennae */}
-      <g>
-        <path d="M41 13 37 4M55 13 59 4" stroke="#5BD94C" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="37" cy="4" r="2.4" fill="#7CFF6B" />
-        <circle cx="59" cy="4" r="2.4" fill="#7CFF6B" />
-        <ellipse cx="48" cy="24" rx="13" ry="14" fill="#7CFF6B" />
-        {dizzy ? (
-          <g stroke="#0b0b10" strokeWidth="2" strokeLinecap="round" fill="none">
-            <path d="M39 20l5 5M44 20l-5 5M52 20l5 5M57 20l-5 5" />
-          </g>
-        ) : (
-          <g fill="#0b0b10">
-            <ellipse cx="42.5" cy="23" rx="4.2" ry="5.6" transform="rotate(-18 42.5 23)" />
-            <ellipse cx="53.5" cy="23" rx="4.2" ry="5.6" transform="rotate(18 53.5 23)" />
-            <circle cx="41.4" cy="21" r="1.1" fill="#fff" />
-            <circle cx="52.4" cy="21" r="1.1" fill="#fff" />
-          </g>
-        )}
-        <path d={dizzy ? "M45 32q3 -2 6 0" : "M45 31q3 2 6 0"} stroke="#0b0b10" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-      </g>
-      {/* glass dome */}
-      <path d="M28 36a20 22 0 0 1 40 0Z" fill="#9fd8ff" opacity=".28" stroke="#c9ecff" strokeOpacity=".55" strokeWidth="1.2" />
-      <path d="M34 26a14 14 0 0 1 8-8" stroke="#fff" strokeOpacity=".6" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-      {/* saucer body */}
-      <ellipse cx="48" cy="41" rx="44" ry="11" fill="#6e50ff" />
-      <ellipse cx="48" cy="38" rx="44" ry="8" fill="#8e75ff" />
-      <ellipse cx="48" cy="46" rx="24" ry="5" fill="#5b45c9" />
-      {[14, 31, 48, 65, 82].map((x, i) => (
-        <circle key={x} cx={x} cy={i % 2 ? 42 : 41} r="2.6" fill={i % 2 ? "#ff8a3d" : "#fff3b0"}>
-          <animate attributeName="opacity" values="1;.25;1" dur="1.2s" begin={`${i * 0.2}s`} repeatCount="indefinite" />
-        </circle>
-      ))}
-    </svg>
+    <pre className="pointer-events-none select-none font-mono text-[14px] leading-[11px] tracking-normal text-center drop-shadow-[0_0_10px_rgb(124_255_107/.35)]"
+      style={{ width: W, height: H, margin: 0 }}>
+      {c(G, "  \\ /  ")}{"\n"}
+      {c(G, dizzy ? " (x_x) " : " (o.o) ")}{"\n"}
+      {c(DOME, ".-'")}{c(DOME, "---", "opacity-60")}{c(DOME, "'-.")}{"\n"}
+      {c(HULL, "(")}{[0, 1, 2, 3, 4].map((i) => <span key={i}>{light(i)}{i < 4 && c(HULL, "=")}</span>)}{c(HULL, ")")}{"\n"}
+      {c(HULL2, "'-.___.-'")}{"\n"}
+      {c(G, " . ' . ", "opacity-40 ufo-exhaust")}
+    </pre>
   );
 }

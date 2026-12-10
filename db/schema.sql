@@ -143,6 +143,16 @@ create table if not exists vision_job_match (
   error        text,
   primary key (job_id, match)
 );
+-- What the worker is doing right now (US5): step text + 0-1 progress (null = indeterminate), cleared on status change.
+alter table vision_job add column if not exists stage text;
+alter table vision_job add column if not exists progress real;
+-- One row: when the Mac worker last polled/beat, and the job it's on. Lets the job page say offline / busy / on it.
+create table if not exists vision_worker (
+  id      int primary key default 1 check (id = 1),
+  seen_at timestamptz not null default now(),
+  job_id  uuid
+);
+alter table vision_worker add column if not exists poll_s int not null default 5; -- seconds until its next poll (idle backoff)
 -- 480p copy in Blob for Match Review. Only the worker writes it (never `sync`), so prune can't be undone by a re-sync.
 alter table vision_match add column if not exists video_url text;
 alter table vision_match add column if not exists pinned boolean not null default false;

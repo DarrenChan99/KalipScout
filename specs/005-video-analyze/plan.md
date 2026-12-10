@@ -53,3 +53,17 @@ the newest 25 unpinned videos. Match Review plays the Blob video under its exist
 ## Complexity tracking
 
 None.
+
+## Addendum: waiting feedback (US5, 2026-12-09)
+
+| File | Change |
+| --- | --- |
+| `db/schema.sql` | `vision_job.stage text`, `vision_job.progress real`; `vision_worker` one-row table ([data-model.md](data-model.md)). |
+| `kscout/worker.py` | `step(jid, text, frac)` (never raises); stages at each phase; clears on status change; `seen()` each poll/beat/prune. |
+| `kscout/process.py` | `run(..., on_progress=None)` called every ~2 s with the match fraction. |
+| `web/lib/jobs.ts` | `+ workerState()` pure; `node --test`. |
+| `web/lib/db.ts` | `getJob` also returns `vision_worker` + jobs ahead; `startJob`/`retryJob`/`markUploaded` null stage/progress. |
+| `web/components/app/Working.tsx` | `WorkingPanel`: `ThinkingOrb` + step + optional bar (R9). |
+| `web/components/app/JobView.tsx`, `Recorder.tsx` | Use `WorkingPanel`; labeled upload bar; inline 20 px orb in active pills. |
+
+Deploy order: `uv run kscout migrate` before restarting the worker (the worker writes the new columns).

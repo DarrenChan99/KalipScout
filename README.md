@@ -54,7 +54,20 @@ uv run kscout worker      # leave running on the Mac: downloads, cuts, processes
 ```
 
 The job page asks for calibration (once per video) and a tap on each robot at match start, then shows the results.
-If nothing picks a job up for 2 minutes it says "Mac worker offline".
+While it waits, the job page shows what the worker is doing (step + %), or that it's busy with another job, or not
+running (no poll for 45 s). The worker applies `db/schema.sql` on start.
+
+**Worker on another computer** (Mac or Linux; Apple Silicon/CUDA makes analysis much faster):
+
+```bash
+git clone https://github.com/DarrenChan99/KalipScout.git && cd KalipScout
+uv sync && brew install ffmpeg deno && (cd web && npm install)   # node + @vercel/blob for video uploads
+mkdir -p models && cp /path/from/old/mac/round3.pt models/        # weights are gitignored; newest *.pt wins
+printf 'DATABASE_URL=...\nBLOB_READ_WRITE_TOKEN=...\n' > .env    # same values as the Mac's .env
+uv run kscout worker                                              # run from the repo root
+```
+
+Two workers can run at once (jobs are claimed with `skip locked`), but the job page's "busy / on it" line tracks one.
 
 One-time storage setup (Vercel Hobby Blob, free, capped at 1 GB, never billed):
 Vercel → Project → **Storage → Create → Blob** → connect to all environments, then

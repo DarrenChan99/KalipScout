@@ -26,3 +26,11 @@ uv run kscout worker                 # Mac, leave running
 uv run pytest
 cd web && npm test && npm run typecheck && npx next build
 ```
+
+## Validate US5 (waiting feedback)
+Prereq: `uv run kscout migrate`, then restart `uv run kscout worker`.
+1. Stop the worker, submit a job → orb + "The Mac worker isn't running" within one poll (≤ 45 s), with last-seen time.
+2. Start the worker → "Mac worker connected" → "Downloading Q12 match window" → "Cutting Q12" → Calibrate.
+3. Start analysis → "Q12 · Tracking robots" with a moving % bar → "Syncing stats" → "Encoding video" → Results.
+4. Second job queued during step 3 → "Mac is busy with another job · 1 ahead".
+5. Upload a file → labeled bar "Uploading video · N% · x / y MB".

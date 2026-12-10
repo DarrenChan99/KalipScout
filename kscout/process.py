@@ -55,7 +55,7 @@ class _BoxIndex:
 
 def run(video: Path, camera: str, teams: list[str], event: str, match: str, model_path: Path = DEFAULT_MODEL,
         imgsz: int = 1280, conf: float = 0.15, reassign: bool = False, debug: bool = False,
-        offset: float | None = None, auto: bool = False, taps: list | None = None) -> Path:
+        offset: float | None = None, auto: bool = False, taps: list | None = None, on_progress=None) -> Path:
     sidecar = video.with_suffix(".json")
     meta = json.loads(sidecar.read_text()) if sidecar.exists() else {}
     offset = offset if offset is not None else meta.get("video_offset_s", 0.0)
@@ -92,7 +92,7 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
     i = -1
     dev = _device()
     import time
-    t_wall = last_print = time.monotonic()
+    t_wall = last_print = last_cb = time.monotonic()
     while True:
         ok, frame = cap.read()
         i += 1
@@ -103,6 +103,9 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
             continue
         if t > game.MATCH_END + 1:
             break
+        if on_progress and time.monotonic() - last_cb >= 2:
+            last_cb = time.monotonic()
+            on_progress(min(1.0, max(t, 0.0) / (game.MATCH_END + 1)))
         if time.monotonic() - last_print >= 10:
             last_print = time.monotonic()
             el = last_print - t_wall

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { fmt, phi, sosWord, type Model } from '../lib/model';
 import { activeTeams, cachedStats, loadStats, strengthLine, type TeamStat } from '../lib/events';
 import { Empty, TeamNum } from '../components/ui';
-import { Stat, TierPill } from '../components/charts';
+import { EpaNum, Stat } from '../components/charts';
 
 /** Season strength (real or projected) for the teams at an event. */
 export function useSeasonStrength(season: number, nums: number[] | null) {
@@ -32,7 +32,7 @@ const days = (d: string) => Math.round((new Date(`${d}T12:00:00`).getTime() - Da
 export function PreviewStats({ model, s }: { model: Model; s: Strength }) {
   const rated = model.rows.flatMap((t) => { const x = s.stats?.get(t.num); return x ? [{ t, x }] : []; }).sort((a, b) => b.x.opr - a.x.opr);
   const top = rated[0];
-  const elite = rated.filter((r) => r.x.tier === 'Elite').length, strong = rated.filter((r) => r.x.tier === 'Strong').length;
+  const elite = rated.filter((r) => r.x.pct >= 0.95).length, strong = rated.filter((r) => r.x.pct >= 0.75 && r.x.pct < 0.95).length;
   const avg3 = rated.slice(0, 3).reduce((a, r) => a + r.x.opr, 0) / Math.max(1, Math.min(3, rated.length));
   const base = `/events/${model.ev.season}/${encodeURIComponent(model.ev.code)}`;
   const d = days(model.ev.start);
@@ -40,7 +40,7 @@ export function PreviewStats({ model, s }: { model: Model; s: Strength }) {
     <div className="stats">
       <Stat label="Strongest team" value={top ? <a href={`${base}/team/${top.t.num}`}>{top.t.num}</a> : '–'}
         sub={top ? (top.x.proj ? `Projected ${top.x.opr.toFixed(1)} from past seasons` : `Season OPR ${top.x.opr.toFixed(1)} · #${top.x.rank} worldwide`) : s.stats ? 'Not enough results yet this season' : 'Loading…'} />
-      <Stat label="Elite · Strong" value={s.stats ? `${elite} · ${strong}` : '–'} sub={rated.some((r) => r.x.proj) ? `incl. ${rated.filter((r) => r.x.proj && (r.x.tier === 'Elite' || r.x.tier === 'Strong')).length} projected` : 'teams by season results'} tip="Elite: top 5% by season OPR. Strong: top 25%. Teams with no results yet are projected from past seasons." />
+      <Stat label="Top 5% · top 25%" value={s.stats ? `${elite} · ${strong}` : '–'} sub={rated.some((r) => r.x.proj) ? `incl. ${rated.filter((r) => r.x.proj && r.x.pct >= 0.75).length} projected` : 'teams worldwide, by season results'} tip="How many teams here are in the top 5% worldwide by season OPR, and how many more in the top 25%. Teams with no results yet are projected from past seasons." />
       <Stat label="Top 3 average" value={rated.length ? avg3.toFixed(1) : '–'} sub="season OPR or projection, how deep the top is" />
       <Stat label={d > 0 ? 'Starts in' : 'Starts'} value={d > 1 ? `${d} days` : d === 1 ? 'Tomorrow' : d === 0 ? 'Today' : model.ev.start} sub={`${model.rows.length} teams registered`} />
     </div>
@@ -82,7 +82,7 @@ export function Preview({ model, s }: { model: Model; s: Strength }) {
       {s.err && <p className="small bad pad">Couldn't load every team's season results from FIRST.</p>}
       <div className="scroll">
         <table className="data rk">
-          <thead><tr><th className="w-num">#</th><th className="l">Team</th><th className="r" data-tip="This season's OPR, or a projection from past seasons (marked proj.)">Season OPR</th><th className="l">Based on</th><th className="l">Tier</th>{sched.size > 0 && <th className="l" data-tip="Strength of schedule from season results: 50 is average, higher is harder">Schedule</th>}</tr></thead>
+          <thead><tr><th className="w-num">#</th><th className="l">Team</th><th className="r" data-tip="This season's OPR, or a projection from past seasons (marked proj.)">Season OPR</th><th className="l">Based on</th>{sched.size > 0 && <th className="l" data-tip="Strength of schedule from season results: 50 is average, higher is harder">Schedule</th>}</tr></thead>
           <tbody>
             {rows.map((t, i) => {
               const x = s.stats?.get(t.num);
@@ -90,9 +90,8 @@ export function Preview({ model, s }: { model: Model; s: Strength }) {
                 <tr key={t.num}>
                   <td className="num label">{x ? i + 1 : '–'}</td>
                   <td className="l"><span className="teamcell"><TeamNum model={model} num={t.num} /><span className="tname">{t.name}</span></span></td>
-                  <td className="r num epa" data-tip={x ? strengthLine(x) : undefined}>{x ? <>{x.proj && <span className="label projtag">proj. </span>}{x.opr.toFixed(1)}</> : s.stats?.has(t.num) ? <span className="label">–</span> : <span className="label">…</span>}</td>
+                  <td className="r num epa" data-tip={x ? strengthLine(x) : undefined}>{x ? <>{x.proj && <span className="label projtag">proj. </span>}<EpaNum value={x.opr.toFixed(1)} pct={100 * x.pct} of="worldwide this season" /></> : s.stats?.has(t.num) ? <span className="label">–</span> : <span className="label">…</span>}</td>
                   <td className="l small muted basis">{x ? (x.proj ?? `This season: #${x.rank} worldwide`) : ''}</td>
-                  <td className="l">{x ? <TierPill tier={x.tier} /> : null}</td>
                   {sched.size > 0 && <td className="l">{(() => {
                     const k = sched.get(t.num);
                     return k ? <span className="pill outline" data-tip={`An average team in these ${k.n} slots would expect ${fmt(k.ew)} wins, using season strength`}>{sosWord(k.sos)} <span className="num">{Math.round(k.sos * 100)}</span></span> : '–';
@@ -103,7 +102,7 @@ export function Preview({ model, s }: { model: Model; s: Strength }) {
           </tbody>
         </table>
       </div>
-      <p className="label pad foot">Season OPR is each team's best single-event OPR this season, computed from FIRST's official results. Teams with no results yet are projected: their world-rank percentile from the last two seasons (last season counts 70%), pulled toward average since teams change between seasons, then read off this season's real OPR spread. Tiers compare with all {s.active?.toLocaleString() ?? '…'} active teams: Elite top 5%, Strong top 25%, Average top 60%.{sched.size > 0 ? ' Schedule uses these numbers for partners and opponents.' : ' Schedule strength appears once the match schedule is posted.'}</p>
+      <p className="label pad foot">Season OPR is each team's best single-event OPR this season, computed from FIRST's official results. Teams with no results yet are projected: their world-rank percentile from the last two seasons (last season counts 70%), pulled toward average since teams change between seasons, then read off this season's real OPR spread. OPR colours compare with all {s.active?.toLocaleString() ?? '…'} active teams worldwide: red at the bottom, then amber, green, blue, and purple for the very top.{sched.size > 0 ? ' Schedule uses these numbers for partners and opponents.' : ' Schedule strength appears once the match schedule is posted.'}</p>
     </section>
   );
 }

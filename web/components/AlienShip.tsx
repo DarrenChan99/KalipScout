@@ -1,16 +1,17 @@
 "use client";
 // Easter egg on the start screen: a flying saucer with a little green alien drifts past now and then.
-// Grab it and throw it: it tumbles, bounces off the edges, gets dizzy, then straightens out and flies off.
+// Drawn in ASCII to match the deep-space scene. Grab it and throw it: it tumbles, bounces off the edges, gets dizzy, then straightens out and flies off.
 import { useEffect, useRef, useState } from "react";
 
 type Mode = "wait" | "fly" | "held" | "thrown" | "leave";
-const W = 96, H = 64; // ship size, px
+type Mood = "fly" | "held" | "thrown" | "dizzy" | "grumpy";
+const W = 64, H = 44; // ship size, px
 
 export function AlienShip() {
   const el = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null); // rotates; the speech bubble stays upright
   const [say, setSay] = useState("");
-  const [dizzy, setDizzy] = useState(false);
+  const [mood, setMood] = useState<Mood>("fly");
   const s = useRef({
     mode: "wait" as Mode, x: -W, y: 120, vx: 0, vy: 0, rot: 0, spin: 0, t: 0, dir: 1, baseY: 120,
     wait: 0, grab: { dx: 0, dy: 0 }, trail: [] as { x: number; y: number; t: number }[], calm: 0,
@@ -29,6 +30,7 @@ export function AlienShip() {
       k.y = k.baseY; k.rot = 0; k.spin = 0; k.t = 0;
       k.vx = k.dir * (1.6 + Math.random() * 1.4); // px per 16 ms
       k.mode = "fly";
+      setMood("fly");
     };
     const tick = (now: number) => {
       const dt = Math.min(48, now - last) / 16.67; last = now;
@@ -56,7 +58,7 @@ export function AlienShip() {
           k.calm += dt;
           k.rot -= k.rot * 0.1 * dt; // level out
           if (k.calm > 70) { // recovered: fly off the nearer side
-            setDizzy(false);
+            setMood("grumpy");
             k.mode = "leave"; k.t = 0;
             k.vx = (k.x + W / 2 < vw / 2 ? -1 : 1) * 3.2; k.vy = -0.6;
             quip(["Rude.", "I'm telling my mom.", "Never coming back here.", "Earthlings, smh."][Math.floor(Math.random() * 4)], 1800);
@@ -81,7 +83,7 @@ export function AlienShip() {
     k.mode = "held"; k.spin = 0; k.calm = 0;
     k.grab = { dx: e.clientX - k.x, dy: e.clientY - k.y };
     k.trail = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
-    setDizzy(false);
+    setMood("held");
     setSay(["Hey!", "Put me down!", "Ack!", "Unhand me!"][Math.floor(Math.random() * 4)]);
   };
   const move = (e: React.PointerEvent) => {
@@ -104,8 +106,8 @@ export function AlienShip() {
     k.spin = k.vx * 0.9 + k.vy * 0.3;
     k.mode = "thrown";
     const speed = Math.hypot(k.vx, k.vy);
-    if (speed > 14) { setDizzy(true); setSay(["WHEEEE", "AAAAA", "not the face", "brb, orbiting"][Math.floor(Math.random() * 4)]); }
-    else setSay("");
+    if (speed > 14) { setMood("dizzy"); setSay(["WHEEEE", "AAAAA", "not the face", "brb, orbiting"][Math.floor(Math.random() * 4)]); }
+    else { setMood("thrown"); setSay(""); }
   };
 
   return (
@@ -113,52 +115,46 @@ export function AlienShip() {
       className="fixed left-0 top-0 z-30 select-none touch-none cursor-grab active:cursor-grabbing will-change-transform"
       style={{ width: W, height: H, transform: `translate3d(${-W * 2}px, 0, 0)` }} aria-hidden>
       {say && (
-        <span className="absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#7CFF6B] text-[#0b0b10] text-[11px] font-semibold px-2 py-0.5 num">
+        <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#7CFF6B] text-[#0b0b10] text-[10px] font-semibold px-1.5 py-px num">
           {say}
         </span>
       )}
-      <div ref={body} className="will-change-transform"><Saucer dizzy={dizzy} /></div>
+      <div ref={body} className="will-change-transform"><Saucer mood={mood} /></div>
     </div>
   );
 }
 
-function Saucer({ dizzy }: { dizzy: boolean }) {
+// Drawn in the same monospace glyphs as the deep-space scene, in its colours. Small, and a bit of a ham:
+// it blinks, grins and waves while flying, flails when grabbed, screams when thrown, sees stars when
+// thrown hard, and sulks off afterwards. Antennae wobble the whole time (faster when it's upset).
+const G = "#7CFF6B", HULL = "#8e75ff", HULL2 = "#5b45c9";
+const FLY = ["(o.o)", "(o.o)", "(-.-)", "(o.o)", "(^.^)", "(o.o)", "(o.O)", "(o.o)", "(-.-)", "(^o^)"];
+function Saucer({ mood }: { mood: Mood }) {
+  const [f, setF] = useState(0);
+  const fast = mood === "held" || mood === "dizzy" || mood === "thrown";
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = setInterval(() => setF((n) => n + 1), fast ? 120 : 260);
+    return () => clearInterval(id);
+  }, [fast]);
+  const ant = mood === "dizzy" ? ["\\ /", "- -", "/ \\", "| |"][f % 4] : mood === "grumpy" ? "_ _" : ["\\ /", "| |", "/ \\", "| |"][f % 4];
+  const slow = Math.floor(f / 3); // expressions change every ~0.8 s, antennae every frame
+  const face =
+    mood === "held" ? (f % 2 ? "\\(O0O)/" : "/(O0O)\\")
+    : mood === "dizzy" ? (f % 2 ? "(@_@)" : "(@.@)")
+    : mood === "thrown" ? "(>o<)"
+    : mood === "grumpy" ? (f % 6 < 5 ? "(-_-)" : "(-_-)~")
+    : slow % 14 === 13 ? (f % 2 ? "(^.^)/" : "(^.^)_") // wave now and then
+    : FLY[slow % FLY.length];
+  const c = (color: string, text: string, extra = "") => <span style={{ color }} className={extra}>{text}</span>;
+  const light = (i: number) => c(i % 2 ? "#ff8a3d" : "#fff3b0", "o", i % 2 ? "ufo-blink ufo-blink-b" : "ufo-blink");
   return (
-    <svg viewBox="0 0 96 64" width={W} height={H} className="pointer-events-none overflow-visible drop-shadow-[0_0_14px_rgb(124_255_107/.35)]">
-      {/* tractor-beam glow */}
-      <ellipse cx="48" cy="58" rx="20" ry="4" fill="#7CFF6B" opacity=".18" />
-      {/* the alien: green head, big black eyes, antennae */}
-      <g>
-        <path d="M41 13 37 4M55 13 59 4" stroke="#5BD94C" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="37" cy="4" r="2.4" fill="#7CFF6B" />
-        <circle cx="59" cy="4" r="2.4" fill="#7CFF6B" />
-        <ellipse cx="48" cy="24" rx="13" ry="14" fill="#7CFF6B" />
-        {dizzy ? (
-          <g stroke="#0b0b10" strokeWidth="2" strokeLinecap="round" fill="none">
-            <path d="M39 20l5 5M44 20l-5 5M52 20l5 5M57 20l-5 5" />
-          </g>
-        ) : (
-          <g fill="#0b0b10">
-            <ellipse cx="42.5" cy="23" rx="4.2" ry="5.6" transform="rotate(-18 42.5 23)" />
-            <ellipse cx="53.5" cy="23" rx="4.2" ry="5.6" transform="rotate(18 53.5 23)" />
-            <circle cx="41.4" cy="21" r="1.1" fill="#fff" />
-            <circle cx="52.4" cy="21" r="1.1" fill="#fff" />
-          </g>
-        )}
-        <path d={dizzy ? "M45 32q3 -2 6 0" : "M45 31q3 2 6 0"} stroke="#0b0b10" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-      </g>
-      {/* glass dome */}
-      <path d="M28 36a20 22 0 0 1 40 0Z" fill="#9fd8ff" opacity=".28" stroke="#c9ecff" strokeOpacity=".55" strokeWidth="1.2" />
-      <path d="M34 26a14 14 0 0 1 8-8" stroke="#fff" strokeOpacity=".6" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-      {/* saucer body */}
-      <ellipse cx="48" cy="41" rx="44" ry="11" fill="#6e50ff" />
-      <ellipse cx="48" cy="38" rx="44" ry="8" fill="#8e75ff" />
-      <ellipse cx="48" cy="46" rx="24" ry="5" fill="#5b45c9" />
-      {[14, 31, 48, 65, 82].map((x, i) => (
-        <circle key={x} cx={x} cy={i % 2 ? 42 : 41} r="2.6" fill={i % 2 ? "#ff8a3d" : "#fff3b0"}>
-          <animate attributeName="opacity" values="1;.25;1" dur="1.2s" begin={`${i * 0.2}s`} repeatCount="indefinite" />
-        </circle>
-      ))}
-    </svg>
+    <pre className="pointer-events-none select-none font-mono text-[11px] leading-[10px] tracking-normal text-center drop-shadow-[0_0_8px_rgb(124_255_107/.35)]"
+      style={{ width: W, height: H, margin: 0 }}>
+      {c(G, ant)}{"\n"}
+      {c(G, face)}{"\n"}
+      {c(HULL, "(")}{[0, 1, 2].map((i) => <span key={i}>{light(i)}{i < 2 && c(HULL, "=")}</span>)}{c(HULL, ")")}{"\n"}
+      {c(HULL2, "'-...-'")}{mood === "fly" || mood === "grumpy" ? <>{"\n"}{c(G, f % 2 ? " ' . " : " . ' ", "opacity-40")}</> : null}
+    </pre>
   );
 }

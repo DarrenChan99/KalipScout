@@ -39,8 +39,8 @@ export default function Login() {
           </a>
           {error && <p role="alert" className="mt-3 text-[13px] text-review-text">{error}</p>}
         </div>
-        <a href="/events" onClick={leaveTo} className="pressable text-[13px] text-text-secondary hover:text-text underline-offset-4 hover:underline">
-          Just looking? Browse events and matches without signing in
+        <a href="/" onClick={leaveTo} className="pressable text-[13px] text-text-secondary hover:text-text underline-offset-4 hover:underline">
+          Just looking? Search teams and events without signing in
         </a>
       </div>
       <AlienShip />

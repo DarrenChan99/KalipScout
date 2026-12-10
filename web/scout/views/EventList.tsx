@@ -1,7 +1,7 @@
 // Season events for a region, grouped by week, with the strongest teams registered for each.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cachedList, cachedStats, fetchList, loadStats, REGIONS, regionFromCode, weekOf, type EventList as List, type ListEvent, type ListTeam, type TeamStat, strengthLine } from '../lib/events';
-import { TierIcon } from '../components/charts';
+import { epaColor } from '../components/charts';
 import { cachedNorcal, isNorcal, loadNorcal, matchNorcal } from '../lib/norcal';
 
 const TYPES: Record<string, string> = {
@@ -189,14 +189,15 @@ function Strong({ teams, stats }: { teams: ListTeam[]; stats: Map<number, TeamSt
   const rated = teams.flatMap((t) => { const st = stats.get(t.num); return st ? [{ ...t, ...st }] : []; }).sort((a, b) => b.opr - a.opr);
   if (!rated.length && !teams.every((t) => stats.has(t.num))) return <span className="strong label">Loading strength…</span>;
   if (!rated.length) return <span className="strong label">Not enough results yet this season</span>;
-  const strong = rated.filter((t) => t.tier === 'Elite' || t.tier === 'Strong');
+  const strong = rated.filter((t) => t.pct >= 0.75); // top 25% worldwide
   const show = (strong.length ? strong : rated).slice(0, 4);
   const more = (strong.length || rated.length) - show.length;
   return (
     <span className="strong">
       {show.map((t) => (
-        <span key={t.num} className={`tchip num${t.proj ? ' proj' : ''}`} data-tip={`${t.name || `Team ${t.num}`}\n${strengthLine(t)} · ${t.tier}`}>
-          <TierIcon tier={t.tier} />{t.num}
+        <span key={t.num} className={`tchip num${t.proj ? ' proj' : ''}`} data-tip={`${t.name || `Team ${t.num}`}\n${strengthLine(t)}`}
+          style={{ color: epaColor(100 * t.pct), background: `color-mix(in oklab, ${epaColor(100 * t.pct)} 14%, var(--inset))` }}>
+          {t.num}
         </span>
       ))}
       {more > 0 && <span className="label">+{more}</span>}

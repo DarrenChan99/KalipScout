@@ -4,7 +4,7 @@ import { SESSION_COOKIE, hashToken, isPublicFile } from "@/lib/authcore";
 
 // Sign-in gate for every page and API route (proxy runs on Node, so it can ask the DB).
 // GOOGLE_CLIENT_ID unset (the scouting laptop) = open. Routes read who it is with lib/auth.ts.
-const OPEN = (p: string) => p === "/login" || p.startsWith("/api/auth/");
+const OPEN = (p: string) => p === "/login" || p === "/privacy" || p.startsWith("/api/auth/");
 const NO_TEAM_OK = (p: string) => p === "/join" || p === "/api/team";
 
 export async function proxy(req: NextRequest) {

@@ -61,15 +61,15 @@ This is the screen people see when they click **Continue with Google**.
    | **App name** | `KalipScout` (already set) |
    | **User support email** | your Gmail (already set) |
    | **App logo** | **leave empty.** In production, uploading a logo starts Google's brand verification. |
-   | **Application home page** | leave empty |
-   | **Application privacy policy link** | leave empty |
+   | **Application home page** | `https://kalip-scout.vercel.app` |
+   | **Application privacy policy link** | `https://kalip-scout.vercel.app/privacy` (after this branch is deployed) |
    | **Application terms of service link** | leave empty |
    | **Authorized domains** → **+ Add domain** | `kalip-scout.vercel.app` (no `https://`, no path). `vercel.app` is a public suffix, so this counts as its own domain. Don't add `localhost`. If Google refuses to save it, delete the row and save with Authorized domains empty. Sign-in still works. |
    | **Developer contact information → Email addresses** | your Gmail |
 
    Click **Save**. If Google shows a "Verify branding" prompt, ignore it. Verification is only needed if you want the KalipScout name and logo on the consent screen. Without it, the consent screen says *"Sign in to continue to **kalip-scout.vercel.app**"*. That is expected and works fine.
 
-   The home page, privacy policy and terms links are only required if you submit the app for verification. Basic sign-in doesn't need verification, so leave them empty.
+   Google won't enable **Publish app** (Audience page) until the home page and privacy policy links are filled in. Terms of service can stay empty. Publishing with basic scopes doesn't start verification.
 
 3. **Data Access** (left menu): **leave it alone.** Don't add scopes. The app sends `openid email profile` itself, and Google counts those as non-sensitive.
 

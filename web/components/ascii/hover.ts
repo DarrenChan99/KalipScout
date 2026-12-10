@@ -22,7 +22,7 @@ function listen() {
 }
 
 /** Mixes a #rrggbb colour toward white by k (0..1) after lifting it by `lift`. */
-function brighten(hex: string, k = 0.35, lift = 1.9) {
+function brighten(hex: string, k = 0.08, lift = 1.35) {
   const n = parseInt(hex.slice(1), 16);
   const ch = (v: number) => Math.round(Math.min(255, v * lift) * (1 - k) + 255 * k);
   return `#${[n >> 16, (n >> 8) & 255, n & 255].map((v) => ch(v).toString(16).padStart(2, "0")).join("")}`;

@@ -61,6 +61,30 @@ def bind_tracks(tracks: dict, initial: dict, hints: dict):
     return {s: sorted(v, key=lambda p: p[0]) for s, v in out.items()}, flags
 
 
+TAP_START_S = 1.0  # a tap targets a track seen within this long after AUTO start (robots are still)
+TAP_GROW_PX = 40   # a tap this far outside a box still counts (fingers on a phone)
+
+
+def assign_taps(tracks: dict, taps: list) -> tuple[dict, list]:
+    """Web job taps [{slot, x, y}] on the t=0 frame -> ({track_id: slot}, [unmatched slots]).
+    Each tap takes the nearest-centred free track whose earliest box (t <= TAP_START_S) contains it, grown by TAP_GROW_PX."""
+    start = {}
+    for tid, seq in tracks.items():
+        early = [(abs(t), b) for t, b in seq if t <= TAP_START_S]
+        if early:
+            start[tid] = min(early)[1]
+    initial, unmatched = {}, []
+    for tap in taps:
+        x, y, g = tap["x"], tap["y"], TAP_GROW_PX
+        hits = [tid for tid, (x1, y1, x2, y2) in start.items()
+                if tid not in initial and x1 - g <= x <= x2 + g and y1 - g <= y <= y2 + g]
+        if hits:
+            initial[min(hits, key=lambda k: np.hypot(*np.subtract(_center(start[k]), (x, y))))] = tap["slot"]
+        else:
+            unmatched.append(tap["slot"])
+    return initial, unmatched
+
+
 def auto_assign(boxes: dict, hints: dict) -> dict:
     """Headless stand-in for assign_ui: {track_id: slot} from the t≈2 s boxes.
 

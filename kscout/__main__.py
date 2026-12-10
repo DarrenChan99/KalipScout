@@ -1,5 +1,6 @@
 """kscout <command>. See README.md for the event-day workflow."""
 import argparse
+import json
 from pathlib import Path
 
 
@@ -59,12 +60,17 @@ def main(argv=None):
     a.add_argument("--reassign", action="store_true", help="redo click-to-assign")
     a.add_argument("--debug", action="store_true", help="also write out/<event>/<match>.debug.mp4 with detections")
     a.add_argument("--auto", action="store_true", help="assign robots by bumper colour + left-to-right (no window)")
+    a.add_argument("--taps", help='JSON [{"slot":"R1","x":..,"y":..}] on the t=0 frame (what the web job sends)')
 
     a = sub.add_parser("swap", help="swap the teams in two same-alliance slots of a processed match, then sync")
     a.add_argument("event")
     a.add_argument("match")
     a.add_argument("a", help="slot, e.g. R1")
     a.add_argument("b", help="slot, e.g. R2")
+
+    a = sub.add_parser("worker", help="run Record-page jobs from the web (download, cut, process, sync, video)")
+    a.add_argument("--once", action="store_true", help="handle at most one job, then exit")
+    a.add_argument("--poll", type=float, default=5.0)
 
     sub.add_parser("migrate", help="apply db/schema.sql to DATABASE_URL")
     sub.add_parser("sync", help="upsert out/**.json to DATABASE_URL")
@@ -107,13 +113,17 @@ def main(argv=None):
         if len(teams) != 4:
             raise SystemExit("--teams needs 4 numbers: R1,R2,B1,B2")
         run(x.video, x.camera, teams, x.event or x.video.parent.name, x.match or x.video.stem, x.model,
-            reassign=x.reassign, debug=x.debug, offset=x.offset, auto=x.auto)
+            reassign=x.reassign, debug=x.debug, offset=x.offset, auto=x.auto,
+            taps=json.loads(x.taps) if x.taps else None)
     elif x.cmd == "swap":
         from .db import _url, sync
         from .process import swap
         swap(x.event, x.match, x.a, x.b)
         if _url():
             sync()
+    elif x.cmd == "worker":
+        from .worker import run
+        run(once=x.once, poll=x.poll)
     elif x.cmd == "migrate":
         from .db import migrate
         migrate()

@@ -55,7 +55,7 @@ class _BoxIndex:
 
 def run(video: Path, camera: str, teams: list[str], event: str, match: str, model_path: Path = DEFAULT_MODEL,
         imgsz: int = 1280, conf: float = 0.15, reassign: bool = False, debug: bool = False,
-        offset: float | None = None, auto: bool = False) -> Path:
+        offset: float | None = None, auto: bool = False, taps: list | None = None) -> Path:
     sidecar = video.with_suffix(".json")
     meta = json.loads(sidecar.read_text()) if sidecar.exists() else {}
     offset = offset if offset is not None else meta.get("video_offset_s", 0.0)
@@ -149,7 +149,13 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
 
     hints = {tid: max(set(v), key=v.count) for tid, v in hint_votes.items()}
     assign_path = OUT / event / f"{match}.assign.json"
-    if assign_path.exists() and not reassign:
+    tap_missed = []
+    if taps is not None:  # web job: the member's taps always win over any earlier assign.json
+        initial, tap_missed = robots.assign_taps(tracks, taps)
+        was_auto = False
+        assign_path.parent.mkdir(parents=True, exist_ok=True)
+        assign_path.write_text(json.dumps(initial))
+    elif assign_path.exists() and not reassign:
         saved = json.loads(assign_path.read_text())
         was_auto = saved.pop("_auto", False)
         initial = {int(k): v for k, v in saved.items()}
@@ -162,6 +168,10 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
         assign_path.parent.mkdir(parents=True, exist_ok=True)
         assign_path.write_text(json.dumps({**initial, **({"_auto": True} if auto else {})}))
     slot_tracks, flags = robots.bind_tracks(tracks, initial, hints)
+    for slot in tap_missed:
+        flags.append({"t": 0, "kind": "tap_unmatched", "slot": slot,
+                      "msg": f"The {slot} tap wasn't on a detected robot at the start; {slot} may be missing or "
+                             "late-filled. Check in review."})
     if was_auto:
         flags.append({"t": 0, "kind": "auto_assigned", "msg": "Robots were assigned by bumper colour and "
                       "left-to-right order. Check R1/R2 and B1/B2 in review; fix with `kscout swap`."})

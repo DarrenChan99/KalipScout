@@ -23,7 +23,15 @@ function nearest<T extends number[]>(arr: T[], t: number, maxGap: number): T | n
 
 const posAt = (r: Robot, t: number) => nearest<Sample>(r.samples, t, 1.0);
 
-export function MatchReview({ data, flagged, videoUrl }: { data: MatchData; flagged: number[]; videoUrl: string | null }) {
+/** `pinned` is set when the video is the worker's cloud copy (Record jobs): pinned copies survive pruning. */
+export function MatchReview({ data, flagged, videoUrl, pinned }: { data: MatchData; flagged: number[]; videoUrl: string | null; pinned?: boolean }) {
+  const [pin, setPin] = useState(pinned);
+  async function togglePin() {
+    const r = await fetch(`/api/pin/${encodeURIComponent(data.event)}/${encodeURIComponent(data.match)}`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pinned: !pin }),
+    });
+    if (r.ok) setPin(!pin);
+  }
   const [t, setT] = useState(0);
   const [rate, setRate] = useState(1);
   const [flags, setFlags] = useState(new Set(flagged));
@@ -155,8 +163,8 @@ export function MatchReview({ data, flagged, videoUrl }: { data: MatchData; flag
               </div>
             ) : (
               <div className="aspect-video grid place-items-center text-text-secondary px-6 text-center">
-                Video plays on the scouting laptop (run the web app there with KSCOUT_ROOT set). Timeline, field and
-                counts below work everywhere.
+                No video here. Matches analyzed from Record keep a video for the newest 25 matches plus pinned ones;
+                older ones were pruned to save storage. Timeline, field and counts below still work.
               </div>
             )}
             <div className="h-[52px] flex items-center gap-3 px-4 bg-[rgba(8,7,13,.82)]">
@@ -169,6 +177,11 @@ export function MatchReview({ data, flagged, videoUrl }: { data: MatchData; flag
               <span className="num text-[13px] w-16">{fmtT(t)}</span>
               <input type="range" min={0} max={MATCH_END} step={0.1} value={t} aria-label="Match time"
                 onChange={(e) => seek(Number(e.target.value))} className="flex-1 accent-[var(--color-action)]" />
+              {pin !== undefined && (
+                <button onClick={togglePin} aria-pressed={pin} className={`text-[12px] px-2 h-7 rounded ${pin ? "bg-[#262335] text-text" : "text-text-secondary"}`}>
+                  {pin ? "Pinned" : "Pin video"}
+                </button>
+              )}
               {videoUrl && [0.25, 0.5, 1].map((r) => (
                 <button key={r} onClick={() => setRate(r)}
                   className={`num text-[12px] px-2 h-7 rounded ${rate === r ? "bg-[#262335] text-text" : "text-text-secondary"}`}>

@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import type { Calib, MatchData } from "./types";
+import type { JobIn, JobStatus, Tap } from "./jobs";
 
 // One pooled client per server instance. Works with Neon and with a local Postgres.
 const g = globalThis as unknown as { _sql?: postgres.Sql };
@@ -40,12 +41,12 @@ export async function listMatches(): Promise<MatchRow[]> {
 }
 
 export async function getMatch(event: string, match: string) {
-  const [row] = await sql<{ data: MatchData }[]>`
-    select data from vision_match where event = ${event} and match = ${match}`;
+  const [row] = await sql<{ data: MatchData; video_url: string | null; pinned: boolean }[]>`
+    select data, video_url, pinned from vision_match where event = ${event} and match = ${match}`;
   if (!row) return null;
   const flagged = await sql<{ shot_id: number; note: string | null }[]>`
     select shot_id, note from vision_shot_flag where event = ${event} and match = ${match}`;
-  return { data: row.data, flagged };
+  return { data: row.data, flagged, videoUrl: row.video_url, pinned: row.pinned };
 }
 
 export type TeamMatchRow = {
@@ -131,4 +132,93 @@ export async function setShotFlag(event: string, match: string, shotId: number, 
     await sql`insert into vision_shot_flag (event, match, shot_id, note) values (${event}, ${match}, ${shotId}, ${note ?? null})
               on conflict (event, match, shot_id) do update set note = excluded.note`;
   else await sql`delete from vision_shot_flag where event = ${event} and match = ${match} and shot_id = ${shotId}`;
+}
+
+// Record-page jobs (005). Team-scoped: team null = auth-off laptop mode. `kscout worker` moves the worker-side states.
+
+export type JobMatch = {
+  match: string; start_s: number; teams: number[]; status: "pending" | "done" | "failed"; error: string | null;
+  has_frame: boolean; taps: Tap[] | null;
+};
+export type Job = {
+  id: string; source: "youtube" | "upload"; url: string | null; event: string; camera: string; status: JobStatus;
+  error: string | null; worker_at: string | null; status_at: string; created_at: string; matches: JobMatch[];
+};
+export type JobDetail = Job & { calibrated: boolean; width: number | null; height: number | null };
+
+const matchesOf = (full: boolean) => full
+  ? sql`coalesce((select json_agg(json_build_object('match', m.match, 'start_s', m.start_s, 'teams', m.teams,
+          'status', m.status, 'error', m.error, 'has_frame', m.assign_jpeg is not null, 'taps', m.taps) order by m.start_s)
+        from vision_job_match m where m.job_id = j.id), '[]') as matches`
+  : sql`coalesce((select json_agg(json_build_object('match', m.match, 'status', m.status) order by m.start_s)
+        from vision_job_match m where m.job_id = j.id), '[]') as matches`;
+
+export async function listJobs(team: string | null) {
+  return sql<Job[]>`
+    select j.id, j.source, j.event, j.status, j.error, j.worker_at, j.status_at, j.created_at, ${matchesOf(false)}
+    from vision_job j where j.team_id is not distinct from ${team} order by j.created_at desc limit 20`;
+}
+
+export async function getJob(team: string | null, id: string) {
+  const [row] = await sql<JobDetail[]>`
+    select j.*, ${matchesOf(true)}, c.calib is not null as calibrated, c.width, c.height
+    from vision_job j left join camera c on c.id = j.camera
+    where j.id = ${id} and j.team_id is not distinct from ${team}`;
+  return row ?? null;
+}
+
+export async function createJob(team: string | null, user: string | null, job: JobIn) {
+  const id = crypto.randomUUID();
+  await sql.begin(async (tx) => {
+    await tx`insert into vision_job (id, team_id, created_by, source, url, event, camera, status)
+             values (${id}, ${team}, ${user}, ${job.source}, ${job.url}, ${job.event}, ${"job-" + id.slice(0, 8)},
+                     ${job.source === "upload" ? "uploading" : "queued"})`;
+    for (const m of job.matches)
+      await tx`insert into vision_job_match (job_id, match, start_s, teams) values (${id}, ${m.match}, ${m.start_s}, ${m.teams})`;
+  });
+  return id;
+}
+
+export async function getJobFrame(team: string | null, id: string, match: string) {
+  const [row] = await sql<{ assign_jpeg: Buffer | null }[]>`
+    select m.assign_jpeg from vision_job_match m join vision_job j on j.id = m.job_id
+    where j.id = ${id} and m.match = ${match} and j.team_id is not distinct from ${team}`;
+  return row?.assign_jpeg ?? null;
+}
+
+/** Status-guarded updates: each returns false when the job isn't in the state the action needs. */
+export async function markUploaded(team: string | null, id: string, url: string) {
+  const r = await sql`update vision_job set url = ${url}, status = 'queued', status_at = now()
+    where id = ${id} and team_id is not distinct from ${team} and status = 'uploading'`;
+  return r.count === 1;
+}
+
+export async function setTaps(team: string | null, id: string, match: string, taps: Tap[]) {
+  const r = await sql`update vision_job_match m set taps = ${sql.json(taps as unknown as postgres.JSONValue)}
+    from vision_job j where j.id = m.job_id and j.id = ${id} and m.match = ${match}
+      and j.team_id is not distinct from ${team} and j.status = 'needs-input' and m.status = 'pending'`;
+  return r.count === 1;
+}
+
+export async function startJob(team: string | null, id: string) {
+  const r = await sql`update vision_job j set status = 'processing', status_at = now(), worker_at = null
+    where j.id = ${id} and j.team_id is not distinct from ${team} and j.status = 'needs-input'
+      and exists (select 1 from camera c where c.id = j.camera and c.calib is not null)
+      and not exists (select 1 from vision_job_match m where m.job_id = j.id and m.status = 'pending' and m.taps is null)`;
+  return r.count === 1;
+}
+
+export async function retryJob(team: string | null, id: string) {
+  return sql.begin(async (tx) => {
+    const r = await tx`update vision_job set status = 'queued', status_at = now(), error = null, worker_at = null
+      where id = ${id} and team_id is not distinct from ${team} and status = 'failed'`;
+    if (r.count !== 1) return false;
+    await tx`update vision_job_match set status = 'pending', error = null, taps = null where job_id = ${id} and status <> 'done'`;
+    return true;
+  });
+}
+
+export async function setPinned(event: string, match: string, pinned: boolean) {
+  const r = await sql`update vision_match set pinned = ${pinned} where event = ${event} and match = ${match}`;
+  return r.count === 1;
 }

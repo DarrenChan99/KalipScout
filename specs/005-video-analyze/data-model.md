@@ -15,6 +15,7 @@ vision_job(
     ('uploading','queued','fetching','needs-input','processing','done','failed'),
   error text,
   worker_at timestamptz,                             -- heartbeat while fetching/processing
+  status_at timestamptz not null default now(),      -- last status change; offline = active and max(worker_at, status_at) > 2 min old
   created_at timestamptz not null default now())
 index vision_job_team (team_id, created_at desc)
 

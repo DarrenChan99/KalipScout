@@ -1,0 +1,64 @@
+// Pure validation for Record-page jobs (vision_job / vision_job_match in db/schema.sql). No imports: tested by node --test.
+
+export type JobStatus = "uploading" | "queued" | "fetching" | "needs-input" | "processing" | "done" | "failed";
+export type Slot = "R1" | "R2" | "B1" | "B2";
+export type Tap = { slot: Slot; x: number; y: number };
+export type JobMatchIn = { match: string; start_s: number; teams: number[] };
+export type JobIn = { source: "youtube" | "upload"; url: string | null; event: string; matches: JobMatchIn[] };
+
+export const SLOTS: Slot[] = ["R1", "R2", "B1", "B2"];
+export const MAX_UPLOAD_BYTES = 900 * 1024 * 1024; // leaves room under Vercel Hobby Blob's 1 GB
+export const MAX_MATCHES = 20;
+const OFFLINE_MS = 2 * 60_000; // kscout/worker.py STALE
+const NAME = /^[A-Za-z0-9-]{1,16}$/; // match / event names end up in file paths on the Mac
+
+const YT_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"]);
+function url(u: unknown): URL | null {
+  try { return typeof u === "string" ? new URL(u) : null; } catch { return null; }
+}
+export const isYoutube = (u: unknown) => { const x = url(u); return !!x && x.protocol === "https:" && YT_HOSTS.has(x.hostname); };
+export const isBlobUrl = (u: unknown) => { const x = url(u); return !!x && x.protocol === "https:" && x.hostname.endsWith(".blob.vercel-storage.com"); };
+
+export function parseJob(b: unknown): { ok: true; job: JobIn } | { ok: false; error: string } {
+  const o = (b ?? {}) as Record<string, unknown>;
+  if (o.source !== "youtube" && o.source !== "upload") return { ok: false, error: "source must be youtube or upload" };
+  if (o.source === "youtube" && !isYoutube(o.url)) return { ok: false, error: "not a YouTube link" };
+  const event = typeof o.event === "string" ? o.event.trim().toUpperCase() : "";
+  if (!NAME.test(event)) return { ok: false, error: "pick an event" };
+  const ms = Array.isArray(o.matches) ? o.matches : [];
+  if (!ms.length || ms.length > MAX_MATCHES) return { ok: false, error: `mark 1-${MAX_MATCHES} matches` };
+  const matches: JobMatchIn[] = [];
+  for (const raw of ms) {
+    const m = (raw ?? {}) as Record<string, unknown>;
+    const match = typeof m.match === "string" ? m.match.trim() : "";
+    if (!NAME.test(match)) return { ok: false, error: "match names: letters, digits, dashes" };
+    if (matches.some((x) => x.match === match)) return { ok: false, error: `${match} is marked twice` };
+    if (typeof m.start_s !== "number" || !Number.isFinite(m.start_s) || m.start_s < 0) return { ok: false, error: `${match}: bad start time` };
+    const teams = Array.isArray(m.teams) ? m.teams : [];
+    if (teams.length !== 4 || !teams.every((t) => Number.isInteger(t) && t >= 0 && t < 1e6)) return { ok: false, error: `${match}: need 4 team numbers (0 = none)` };
+    matches.push({ match, start_s: m.start_s, teams: teams as number[] });
+  }
+  return { ok: true, job: { source: o.source, url: o.source === "youtube" ? (o.url as string) : null, event, matches } };
+}
+
+/** Taps in frame pixels: distinct slots, inside the frame. null = invalid. */
+export function parseTaps(b: unknown, w: number, h: number): Tap[] | null {
+  if (!Array.isArray(b) || b.length > 4) return null;
+  const out: Tap[] = [];
+  for (const raw of b) {
+    const t = (raw ?? {}) as Record<string, unknown>;
+    if (!SLOTS.includes(t.slot as Slot) || out.some((x) => x.slot === t.slot)) return null;
+    const x = Number(t.x), y = Number(t.y);
+    if (!(x >= 0 && x < w && y >= 0 && y < h)) return null;
+    out.push({ slot: t.slot as Slot, x: Math.round(x), y: Math.round(y) });
+  }
+  return out;
+}
+
+const ACTIVE: JobStatus[] = ["queued", "fetching", "processing"];
+/** Worker-side states with neither a heartbeat nor a status change for 2 min: the Mac worker is off. */
+export function isOffline(status: JobStatus, workerAt: string | null, statusAt: string, now = Date.now()) {
+  if (!ACTIVE.includes(status)) return false;
+  const last = Math.max(workerAt ? Date.parse(workerAt) : 0, Date.parse(statusAt));
+  return now - last > OFFLINE_MS;
+}

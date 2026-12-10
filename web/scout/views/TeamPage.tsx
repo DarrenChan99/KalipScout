@@ -14,7 +14,7 @@ export function TeamPage({ model, num, scout, all }: { model: Model; num: number
         <div className="team-top">
           <div>
             <h2 className="big">{t.num} <span>{t.name}</span></h2>
-            <p className="muted">{model.ev.name}</p>
+            <p className="muted">{model.ev.name} · <a className="histlink" href={`/teams/${t.num}`}>Team history →</a></p>
             <div className="team-spark"><Spark h={t.hist} /><span className="muted">EPA over the event</span></div>
           </div>
           <div className="statbox">

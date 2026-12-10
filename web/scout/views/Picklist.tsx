@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { fmt, phi, type Model, type TeamRow } from '../lib/model';
 import { savePick, usePick, type Picklist as PL, type ScoutSummary } from '../lib/store';
 import { Card, Empty, TeamNum } from '../components/ui';
+import { Select } from '../components/Select';
 
 const METRICS: { k: string; label: string; get: (t: TeamRow, s?: ScoutSummary) => number | null }[] = [
   { k: 'epa', label: 'Match EPA', get: (t) => t.epa.tot },
@@ -68,10 +69,10 @@ export function Picklist({ model, scout }: { model: Model; scout: Map<number, Sc
         <div className="card-head">
           <h2>Picklist</h2>
           <label className="inline">Our team
-            <select value={p.us ?? ''} onChange={(e) => update((x) => ({ ...x, us: e.target.value ? +e.target.value : null }))}>
+            <Select value={p.us ?? ''} onChange={(e) => update((x) => ({ ...x, us: e.target.value ? +e.target.value : null }))}>
               <option value="">Choose…</option>
               {[...model.rows].sort((a, b) => a.num - b.num).map((t) => <option key={t.num} value={t.num}>{t.num} {t.name}</option>)}
-            </select>
+            </Select>
           </label>
         </div>
         <div className="weights">

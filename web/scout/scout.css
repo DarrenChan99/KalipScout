@@ -161,9 +161,9 @@ p { line-height: 1.5; }
 /* ---------- Controls ---------- */
 label { display: grid; gap: 6px; font-size: 12px; font-weight: 400; color: var(--text-label); }
 label.inline { display: flex; align-items: center; gap: 10px; }
-input, select, textarea { font-size: 16px; color: var(--text); background: var(--inset); border: 0; box-shadow: inset 0 0 0 1px var(--control-border); border-radius: var(--r-control); padding: 8px 12px; min-height: 40px; width: 100%; }
-input:focus, select:focus, textarea:focus { outline: none; box-shadow: inset 0 0 0 1px var(--action), 0 0 0 3px rgb(110 80 255 / 0.25); }
-label.inline input, label.inline select { width: auto; }
+input, select, textarea, .selbtn { font-size: 16px; color: var(--text); background: var(--inset); border: 0; box-shadow: inset 0 0 0 1px var(--control-border); border-radius: var(--r-control); padding: 8px 12px; min-height: 40px; width: 100%; }
+input:focus, select:focus, textarea:focus, .selbtn:focus-visible, .selbtn[aria-expanded='true'] { outline: none; box-shadow: inset 0 0 0 1px var(--action), 0 0 0 3px rgb(110 80 255 / 0.25); }
+label.inline input, label.inline select, label.inline .selbtn { width: auto; }
 textarea { resize: vertical; }
 button { cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -520,7 +520,13 @@ p a:not(.btn):not(.tn):hover, .empty a:hover { text-decoration: underline; }
 .home { max-width: 1100px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .chipsel { display: inline-flex; }
-.chipsel select { width: auto; min-height: 36px; height: 36px; padding: 0 32px 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; background-color: #1a1826; appearance: none; -webkit-appearance: none;
+.selbtn { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; cursor: pointer; }
+.selbtn .selval { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.selbtn .selchev { flex: none; color: var(--text-secondary); transition: transform .15s ease; }
+.selbtn[aria-expanded='true'] .selchev { transform: rotate(180deg); }
+.selbtn:disabled { opacity: .5; cursor: default; }
+.chipsel .selbtn { background-image: none; padding-right: 12px; }
+.chipsel select, .chipsel .selbtn { width: auto; min-height: 36px; height: 36px; padding: 0 32px 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; background-color: #1a1826; appearance: none; -webkit-appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a9a5bd' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 12px center; max-width: 260px; }
 .chipbtn { height: 36px; padding: 0 14px; border-radius: 999px; border: 0; font-size: 14px; font-weight: 500; background: #1a1826; color: var(--text-secondary); box-shadow: inset 0 0 0 1px var(--control-border); white-space: nowrap; }
@@ -564,7 +570,7 @@ p a:not(.btn):not(.tn):hover, .empty a:hover { text-decoration: underline; }
   .evdate { width: auto; text-align: left; }
   .evdate::before { content: '· '; color: var(--text-label); }
   .evfilter { max-width: none; flex-basis: 100%; }
-  .chipsel select { max-width: 200px; }
+  .chipsel select, .chipsel .selbtn { max-width: 200px; }
 }
 .weekbar-row b, .weekbar-row .pill { white-space: nowrap; flex: none; }
 .weekbar-row .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { cachedList, cachedStats, fetchList, loadStats, REGIONS, regionFromCode, weekOf, type EventList as List, type ListEvent, type ListTeam, type TeamStat, strengthLine } from '../lib/events';
 import { epaColor } from '../components/charts';
 import { cachedNorcal, isNorcal, loadNorcal, matchNorcal } from '../lib/norcal';
+import { Select } from '../components/Select';
 
 const TYPES: Record<string, string> = {
   LeagueMeet: 'League meet', LeagueTournament: 'League tournament', Qualifier: 'Qualifier', Championship: 'Championship',
@@ -117,15 +118,15 @@ export function EventList({ season, open }: { season: number; open: (season: num
       <div className="filters">
         <label className="chipsel">
           <span className="sr">Region</span>
-          <select value={region} onChange={(e) => pick(e.target.value)} aria-label="Region">
+          <Select value={region} onChange={(e) => pick(e.target.value)} aria-label="Region">
             {REGIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </select>
+          </Select>
         </label>
         {weeks.length > 0 && (
           <label className="chipsel">
-            <select value={w0?.wk ?? ''} onChange={(e) => jump(e.target.value)} aria-label="Jump to week">
+            <Select value={w0?.wk ?? ''} onChange={(e) => jump(e.target.value)} aria-label="Jump to week">
               {weeks.map((w) => <option key={w.wk} value={w.wk}>Week {w.n} · {md(w.wk)}</option>)}
-            </select>
+            </Select>
           </label>
         )}
         <button className={`chipbtn pressable ${all ? '' : 'on'}`} aria-pressed={!all} onClick={() => setAll((v) => !v)}>Upcoming only</button>

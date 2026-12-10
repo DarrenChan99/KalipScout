@@ -4,6 +4,7 @@ import type { Outlook } from '../lib/sim';
 import type { ScoutSummary } from '../lib/store';
 import { Empty, Spark, TeamNum } from '../components/ui';
 import { Delta, MiniCols, ProbBar, StackBar, StackLegend, EpaNum, Swing } from '../components/charts';
+import { Select } from '../components/Select';
 
 type Key = 'place' | 'num' | 'epa' | 'swing' | 'auto' | 'tele' | 'eg' | 'opr' | 'rec' | 'sos' | 'other' | 'now' | 'pred' | 'top4';
 export type Source = 'match' | 'scout';
@@ -149,7 +150,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
 
           <div className="phonesort pad">
             <label className="inline">Sort by
-              <select value={`${sort.k}:${sort.asc ? 'a' : 'd'}`} onChange={(ev) => { const [k, d] = ev.target.value.split(':'); setSort({ k: k as Key, asc: d === 'a' }); }}>
+              <Select value={`${sort.k}:${sort.asc ? 'a' : 'd'}`} onChange={(ev) => { const [k, d] = ev.target.value.split(':'); setSort({ k: k as Key, asc: d === 'a' }); }}>
                 <option value="epa:d">EPA</option>
                 <option value="auto:d">Auto</option>
                 <option value="tele:d">Teleop</option>
@@ -162,7 +163,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                 {left > 0 && <option value="top4:d">Chance of top 4</option>}
                 <option value="other:d">{other}</option>
                 <option value="num:a">Team number</option>
-              </select>
+              </Select>
             </label>
           </div>
           <ul className="phonelist">

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { DeepSpace } from "@/components/ascii/Ascii";
 import { Scramble } from "@/components/ascii/Loader";
 
@@ -10,7 +10,6 @@ const ERRORS: Record<string, string> = {
 };
 
 export default function Login() {
-  const card = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
   const [word, setWord] = useState("");
   const [going, setGoing] = useState(false);
@@ -22,7 +21,7 @@ export default function Login() {
 
   return (
     <main className="fixed inset-0 bg-canvas overflow-hidden">
-      <DeepSpace perchRef={card} />
+      <DeepSpace />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(11_11_16/0.55),transparent_70%)]" />
       <div className="relative h-full flex flex-col items-center justify-center gap-8 px-4">
         <div className="text-center">
@@ -31,11 +30,9 @@ export default function Login() {
           </h1>
           <p className="mt-3 label tracking-[0.3em] uppercase">Vision scouting for FTC</p>
         </div>
-        <div ref={card} className="glass w-full max-w-[360px] rounded-[var(--radius-card)] p-6 shadow-[0_0_0_1px_var(--color-hairline),0_30px_80px_rgb(0_0_0/.55)]">
-          <h2 className="text-[17px] font-semibold display">Sign in to your team</h2>
-          <p className="mt-1.5 text-[13px] text-text-secondary">Use your Google account. You&apos;ll enter your team&apos;s code next.</p>
+        <div className="glass w-full max-w-[360px] rounded-[var(--radius-card)] p-6 shadow-[0_0_0_1px_var(--color-hairline),0_30px_80px_rgb(0_0_0/.55)]">
           <a href="/api/auth/google" onClick={() => setGoing(true)} aria-busy={going}
-            className="pressable btn mt-5 w-full justify-center bg-white text-[#1f1f1f] hover:bg-[#f2f2f2] aria-busy:opacity-70">
+            className="pressable btn w-full justify-center bg-white text-[#1f1f1f] hover:bg-[#f2f2f2] aria-busy:opacity-70">
             <GoogleG />{going ? "Opening Google…" : "Continue with Google"}
           </a>
           {error && <p role="alert" className="mt-3 text-[13px] text-review-text">{error}</p>}

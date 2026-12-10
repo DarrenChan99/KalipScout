@@ -22,7 +22,7 @@ export type TeamChance = { team: number; any: number; by: Record<string, number>
 /** close: history can't tell teams apart for this award. top: its contenders. fixed: marked or posted winners applied.
  * impossible: no outcome fits the marks. */
 export type Prediction = { awards: { award: string; close: boolean; top: { team: number; p: number }[] }[]; teams: TeamChance[];
-  fixed: Record<string, number>; impossible: boolean };
+  fixed: Record<string, number>; impossible: boolean; ess: number };
 
 /** Judged awards, in the order they're drawn. */
 export const JUDGED = ['Inspire', 'Think', 'Connect', 'Innovate', 'Control', 'Design', 'Reach', 'Sustain', 'Motivate'];
@@ -124,14 +124,15 @@ export function predict(model: AwardModel, history: AwardEvent[], target: Target
   const wins = list.map(() => teams.map(() => 0));
   const marks = Object.entries(fixed).filter(([a]) => list.includes(a)).sort();
   const rnd = random(`${target.season}/${target.code}${marks.length ? '/' + JSON.stringify(marks) : ''}`);
-  let total = 0;
-  for (let run = 0; run < RUNS; run++) {
+  let total = 0, total2 = 0;
+  const tops = Z.map((z) => Math.max(...z));
+  const runs = marks.length ? 3 * RUNS : RUNS; // marks make run weights uneven; more runs keep the numbers steady
+  for (let run = 0; run < runs; run++) {
     const boost = sd.map((s) => (s ? Math.exp(s * normal(rnd)) : 1));
     const taken = teams.map(() => false), picks: number[] = [];
     let weight = 1;
     for (let k = 0; k < list.length && weight > 0; k++) {
-      const top = Math.max(...Z[k]);
-      const q = teams.map((_, i) => (taken[i] || !eligible[k][i] ? 0 : Math.exp(Z[k][i] - top) * boost[i]));
+      const q = teams.map((_, i) => (taken[i] || !eligible[k][i] ? 0 : Math.exp(Z[k][i] - tops[k]) * boost[i]));
       const all = q.reduce((a, b) => a + b, 0);
       if (fix[k] !== -2) { // forced: weight by how likely this pick was
         const f = fix[k];
@@ -154,7 +155,7 @@ export function predict(model: AwardModel, history: AwardEvent[], target: Target
       picks[k] = pick;
     }
     if (!weight) continue;
-    total += weight;
+    total += weight; total2 += weight * weight;
     picks.forEach((i, k) => { if (i >= 0) wins[k][i] += weight; });
   }
   const norm = total || 1;
@@ -169,7 +170,7 @@ export function predict(model: AwardModel, history: AwardEvent[], target: Target
   });
   return {
     teams: chances.sort((a, b) => b.any - a.any || a.team - b.team),
-    fixed: Object.fromEntries(marks), impossible: total === 0 && list.length > 0 && teams.length > 0 && marks.length > 0,
+    fixed: Object.fromEntries(marks), ess: total2 ? (total * total) / total2 : 0, impossible: total === 0 && list.length > 0 && teams.length > 0 && marks.length > 0,
     awards: list.map((award) => {
       const b = model.backtest[award];
       return {

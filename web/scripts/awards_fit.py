@@ -25,7 +25,7 @@ TYPES = ("Qualifier", "LeagueTournament", "Championship")
 AWARDS = ["Inspire", "Think", "Connect", "Innovate", "Control", "Design", "Reach", "Sustain", "Motivate"]
 PLACE = {1: 1.0, 2: 0.5, 3: 0.25}
 DECAY, K, RUNS = 0.5, 6, 2000
-SIGMAS = (0, 0.25, 0.5, 0.75, 1, 1.5)
+SIGMAS, SIGMA_DEFAULT = (0, 0.25, 0.5, 0.75, 1, 1.5), 0.75
 QUERY = "query($s:Int!){ eventsSearch(season:$s, region:USCANO, limit:200){ code type start teams{ teamNumber } awards{ type placement teamNumber } } }"
 
 
@@ -178,9 +178,11 @@ def main(current):
     runs = {s: backtest(evs, current, s, fits) for s in SIGMAS}
     for s, r in runs.items():
         print(f"sigma0 {s:<4} log loss {r['logloss']:.4f}")
-    sigma0 = min(runs, key=lambda s: runs[s]["logloss"])
+    best = min(runs, key=lambda s: runs[s]["logloss"])
+    # The curve is nearly flat, so keep the default unless another value beats it by more than simulation noise.
+    sigma0 = best if runs[best]["logloss"] < runs[SIGMA_DEFAULT]["logloss"] - 0.003 else SIGMA_DEFAULT
     r = runs[sigma0]
-    print(f"chosen sigma0 {sigma0}")
+    print(f"chosen sigma0 {sigma0} (best {best}; the default {SIGMA_DEFAULT} is kept unless beaten by 0.003)")
     for a, x in r["table"].items():
         print(f"{a:10} n={x['n']:3} top3={x['top3']:.2f} random={x['random3']:.2f}")
     print(f"any award AUC {r['auc']:.3f}")

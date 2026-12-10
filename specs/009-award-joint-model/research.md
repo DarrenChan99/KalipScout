@@ -3,7 +3,8 @@
 **Date**: 2026-12-10 · **Question** (from the user): a team in strong contention for Inspire shouldn't also be rated
 high for another award, but there is a balance. Is there a better-founded way to model this than spec 008's?
 
-**Method**: `experiment.py` (throwaway), run on `web/scout/lib/awardHistory.json` (NorCal 2021–2025). Rolling backtest:
+**Method**: `experiment.py` (throwaway; counts simulated wins, so its log losses carry the artifact explained at the
+end; `compare.py` reruns the corrected comparison with `awards_fit.py`'s exact scoring), run on `web/scout/lib/awardHistory.json` (NorCal 2021–2025). Rolling backtest:
 fit on seasons before each test year (2023, 2024, 2025), predict that year. Random draws are seeded per event so the
 models are compared on the same draws; log loss is compared on the same 417 awards, with a bootstrap SE over events.
 Run: `uv run --no-project --with numpy --with scipy python -I specs/009-award-joint-model/experiment.py web/scout/lib/awardHistory.json`
@@ -73,18 +74,12 @@ is calibrated. The user asked for what matches past seasons, not for a particula
 the baseline), B/D (order-free, wrong for awards), and temperature (honest tuning lands at 0.8–1.0 on a flat surface,
 not worth a parameter).
 
-**Decision: uncertainty σ(t) = σ₀ / √(1 + events seen, decayed), one draw per team per run, σ₀ = 0.75.** Backtest of E
-(held out 2023–2025, seeded per event):
-
-| σ₀ | 0 | 0.25 | 0.5 | **0.75** | 1 | 1.5 |
-|---|---|---|---|---|---|---|
-| log loss | 2.700 | 2.697 | 2.690 | **2.686** | 2.694 | 2.695 |
-
-With σ₀ 0.75, any-award calibration is within 7 points in every bin, the worst being said 0.90 / happened 0.83 (n=81).
-Today's model scores 2.712 on the same measure, so the change is worth about 0.026 per award. σ₀ is re-chosen from
-this grid on every refit. *Alternatives:* per-award noise (independent per award: it loses the "on that day"
-correlation and adds nothing the per-award weights don't), and posterior variance of the weights (that is the
-uncertainty of the model, not of the team).
+**Decision: uncertainty σ(t) = σ₀ / √(1 + events seen, decayed), one draw per team per run, σ₀ = 0.75.** With exact
+scoring (see "Correction during implementation" below) the σ₀ curve is nearly flat: σ₀ 0.75 beats 0 by only 0.0015 log
+loss. So the ± is kept as an honest statement of how much history a team has, not as an accuracy gain. The refit keeps
+0.75 unless another value beats it by more than 0.003, so the ± doesn't vanish on noise. *Alternatives:* per-award noise
+(loses the "on that day" correlation), and posterior variance of the weights (uncertainty about the model, not the team).
+(The first table here, from counting simulated wins, made σ look worth about 0.026; that was a scoring artifact.)
 
 **Decision: JSR reference needs no constant.** A returning team with no awards has every feature at 0, so z = 0 for
 every award, and JSR(t) = mean over the awards given of z(t,a).

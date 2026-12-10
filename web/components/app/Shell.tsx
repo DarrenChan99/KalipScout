@@ -47,7 +47,6 @@ export function Sidebar() {
       <div className="mt-auto card p-3 text-[12px]">
         <div className="label">Your team</div>
         <div className="mt-1 font-medium min-h-[20px]">{team?.name} <span className="num text-text-secondary">{team?.ftcNumber}</span></div>
-        <div className="mt-2 flex items-center gap-2 text-text-secondary"><span className="w-1.5 h-1.5 rounded-full bg-good" />Worker online · Mac</div>
       </div>
     </aside>
   );

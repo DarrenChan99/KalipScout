@@ -24,6 +24,13 @@ ROOT = Path(__file__).resolve().parent.parent
 BLOB = ROOT / "web" / "scripts" / "blob.mjs"
 
 
+def latest_model() -> Path:
+    """models/kscout.pt if trained under that name, else the newest models/*.pt (round3.pt, ...)."""
+    std = ROOT / "models" / "kscout.pt"
+    pts = sorted((ROOT / "models").glob("*.pt"), key=lambda p: p.stat().st_mtime)
+    return std if std.exists() or not pts else pts[-1]
+
+
 def attempt(fn, *a, **kw):
     """(True, result) or (False, message). Catches SystemExit too: the reused pipeline code exits on bad input."""
     try:
@@ -159,7 +166,7 @@ def _publish_video(event, match, cut: Path):
     print(f"  video {small.stat().st_size / 1e6:.0f} MB -> {url}")
 
 
-def process_job(job):
+def process_job(job, model: Path):
     from . import process
 
     jid = job["id"]
@@ -167,7 +174,7 @@ def process_job(job):
         cut = vid.DATA / "matches" / job["event"] / f"{m['match']}.mp4"
         teams = [str(t) if t else None for t in m["teams"]]
         print(f"  {m['match']}: processing")
-        ok, res = attempt(process.run, cut, job["camera"], teams, job["event"], m["match"], taps=m["taps"] or [])
+        ok, res = attempt(process.run, cut, job["camera"], teams, job["event"], m["match"], model, taps=m["taps"] or [])
         if ok:
             ok, res = attempt(db.sync, only=res)
         if not ok:
@@ -197,9 +204,10 @@ def prune():
             print(f"  pruned video {r['event']} {r['match']}")
 
 
-def run(once: bool = False, poll: float = 5.0) -> None:
+def run(once: bool = False, poll: float = 5.0, model: Path | None = None) -> None:
     os.chdir(ROOT)  # data/, out/, calib/ and models/ are repo-relative
-    print(f"kscout worker: polling every {poll:.0f}s (Ctrl-C to stop)")
+    model = model or latest_model()
+    print(f"kscout worker: model {model}, polling every {poll:.0f}s (Ctrl-C to stop)")
     while True:
         ok, job = attempt(claim)
         if not ok:
@@ -209,7 +217,7 @@ def run(once: bool = False, poll: float = 5.0) -> None:
             print(f"job {str(job['id'])[:8]} ({job['source']}, {job['event']}): {job['status']}")
             beat = Beat(job["id"])
             beat.start()
-            ok, err = attempt(fetch if job["status"] == "fetching" else process_job, job)
+            ok, err = attempt(fetch, job) if job["status"] == "fetching" else attempt(process_job, job, model)
             beat.stop.set()
             if not ok:
                 print(f"  job failed: {err}")

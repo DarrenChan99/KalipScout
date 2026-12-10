@@ -71,6 +71,7 @@ def main(argv=None):
     a = sub.add_parser("worker", help="run Record-page jobs from the web (download, cut, process, sync, video)")
     a.add_argument("--once", action="store_true", help="handle at most one job, then exit")
     a.add_argument("--poll", type=float, default=5.0)
+    a.add_argument("--model", type=Path, help="default: models/kscout.pt, else the newest models/*.pt")
 
     sub.add_parser("migrate", help="apply db/schema.sql to DATABASE_URL")
     sub.add_parser("sync", help="upsert out/**.json to DATABASE_URL")
@@ -123,7 +124,7 @@ def main(argv=None):
             sync()
     elif x.cmd == "worker":
         from .worker import run
-        run(once=x.once, poll=x.poll)
+        run(once=x.once, poll=x.poll, model=x.model)
     elif x.cmd == "migrate":
         from .db import migrate
         migrate()

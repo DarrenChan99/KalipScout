@@ -1,5 +1,5 @@
 "use client";
-// Full-screen loader: compact deep-space scene (black hole + Blip), thinking dots, status words that scramble in.
+// Full-screen loader: compact deep-space scene (black hole), thinking dots, status words that scramble in.
 import { useEffect, useState } from "react";
 import { DeepSpace } from "./Ascii";
 

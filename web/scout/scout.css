@@ -525,10 +525,11 @@ p a:not(.btn):not(.tn):hover, .empty a:hover { text-decoration: underline; }
 .selbtn .selchev { flex: none; color: var(--text-secondary); transition: transform .15s ease; }
 .selbtn[aria-expanded='true'] .selchev { transform: rotate(180deg); }
 .selbtn:disabled { opacity: .5; cursor: default; }
-.chipsel .selbtn { background-image: none; padding-right: 12px; }
 .chipsel select, .chipsel .selbtn { width: auto; min-height: 36px; height: 36px; padding: 0 32px 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; background-color: #1a1826; appearance: none; -webkit-appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a9a5bd' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 12px center; max-width: 260px; }
+/* The themed menu button draws its own arrow (.selchev): no background arrow, or it shows two. After the rule above so it wins. */
+.chipsel .selbtn { background-image: none; padding-right: 12px; }
 .chipbtn { height: 36px; padding: 0 14px; border-radius: 999px; border: 0; font-size: 14px; font-weight: 500; background: #1a1826; color: var(--text-secondary); box-shadow: inset 0 0 0 1px var(--control-border); white-space: nowrap; }
 .chipbtn:hover { color: var(--text); }
 .chipbtn.on { background: var(--selected); color: var(--selected-text); box-shadow: inset 0 0 0 1px var(--action); }

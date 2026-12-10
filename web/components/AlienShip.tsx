@@ -23,7 +23,7 @@ export function AlienShip({ into, onSwallow, onSwallowed, onBump }: {
   const [mood, setMood] = useState<Mood>("fly");
   const s = useRef({
     mode: "wait" as Mode, x: -W, y: 120, vx: 0, vy: 0, rot: 0, spin: 0, scale: 1, sx: 0, sy: 0, t: 0, dir: 1, baseY: 120,
-    wait: 0, grab: { dx: 0, dy: 0 }, trail: [] as { x: number; y: number; t: number }[], calm: 0, hitAt: 0,
+    wait: 0, grab: { dx: 0, dy: 0 }, trail: [] as { x: number; y: number; t: number }[], calm: 0, hitAt: 0, inBar: false,
   });
 
   const cb = useRef({ into, onSwallow, onSwallowed, onBump });
@@ -42,6 +42,47 @@ export function AlienShip({ into, onSwallow, onSwallowed, onBump }: {
       k.vx = k.dir * (1.6 + Math.random() * 1.4); // px per 16 ms
       k.mode = "fly";
       setMood("fly");
+    };
+    type K = typeof s.current;
+    // The ship's box (a little inset: the ASCII doesn't fill its corners) against the bar's box.
+    const hitBar = (k: K, bar: DOMRect, now: number) => {
+      const ix = 6, iy = 4;
+      const ox = Math.min(k.x + W - ix - bar.left, bar.right - (k.x + ix));
+      const oy = Math.min(k.y + H - iy - bar.top, bar.bottom - (k.y + iy));
+      if (ox <= 0 || oy <= 0) { k.inBar = false; return; }
+      if (k.inBar) return; // let go on top of the bar: it drifts off before the bar counts
+      const speed = Math.hypot(k.vx, k.vy);
+      if (speed >= SWALLOW) {
+        k.mode = "swallow"; k.t = 0; k.sx = bar.left + bar.width / 2; k.sy = bar.top + bar.height / 2;
+        setMood("dizzy");
+        cb.current.onSwallow?.();
+        return;
+      }
+      // Bounce: push out along the side it went in least, reflect that part of the velocity.
+      const cx = k.x + W / 2, cy = k.y + H / 2;
+      const hard = Math.min(1, speed / SWALLOW), dx = k.vx, dy = k.vy;
+      if (ox < oy) {
+        const left = cx < bar.left + bar.width / 2;
+        k.x += left ? -ox : ox;
+        k.vx = (left ? -1 : 1) * Math.max(1.5, Math.abs(k.vx) * BOUNCE);
+        k.spin = -k.spin * 0.6 + k.vy * (left ? -0.5 : 0.5);
+      } else {
+        const above = cy < bar.top + bar.height / 2;
+        k.y += above ? -oy : oy;
+        k.vy = (above ? -1 : 1) * Math.max(1.5, Math.abs(k.vy) * BOUNCE);
+        k.spin = -k.spin * 0.6 + k.vx * (above ? 0.5 : -0.5);
+      }
+      if (now - k.hitAt > 120) { // one bump per hit, not one per frame while it slides along
+        k.hitAt = now;
+        if (hard > 0.45) setMood("dizzy");
+        cb.current.onBump?.(dx, dy, hard);
+      }
+    };
+    const edges = (k: K, vw: number, vh: number) => {
+      if (k.x < 0) { k.x = 0; k.vx = Math.abs(k.vx) * 0.75; k.spin = -k.spin * 0.6 + k.vy * 0.4; }
+      if (k.x > vw - W) { k.x = vw - W; k.vx = -Math.abs(k.vx) * 0.75; k.spin = -k.spin * 0.6 - k.vy * 0.4; }
+      if (k.y < 0) { k.y = 0; k.vy = Math.abs(k.vy) * 0.75; k.spin = -k.spin * 0.6 - k.vx * 0.4; }
+      if (k.y > vh - H) { k.y = vh - H; k.vy = -Math.abs(k.vy) * 0.75; k.spin = -k.spin * 0.6 + k.vx * 0.4; }
     };
     const tick = (now: number) => {
       const dt = Math.min(48, now - last) / 16.67; last = now;
@@ -68,45 +109,18 @@ export function AlienShip({ into, onSwallow, onSwallowed, onBump }: {
            cb.current.onSwallowed?.();
         }
       } else if (k.mode === "thrown") {
-        k.x += k.vx * dt; k.y += k.vy * dt; k.rot += k.spin * dt;
+        // Moved in small steps (at most 6 px each), so a fast throw can't skip through the bar or an edge in one frame.
+        const steps = Math.max(1, Math.ceil((Math.max(Math.abs(k.vx), Math.abs(k.vy)) * dt) / 6)), sd = dt / steps;
         const bar = cb.current.into?.current?.getBoundingClientRect();
-        // The ship's box (a little inset: the ASCII doesn't fill its corners) against the bar's box.
-        const ix = 6, iy = 4;
-        const ox = bar ? Math.min(k.x + W - ix - bar.left, bar.right - (k.x + ix)) : -1;
-        const oy = bar ? Math.min(k.y + H - iy - bar.top, bar.bottom - (k.y + iy)) : -1;
-        if (bar && ox > 0 && oy > 0) {
-          const speed = Math.hypot(k.vx, k.vy);
-          if (speed >= SWALLOW) {
-            k.mode = "swallow"; k.t = 0; k.sx = bar.left + bar.width / 2; k.sy = bar.top + bar.height / 2;
-            setMood("dizzy");
-            cb.current.onSwallow?.();
-          } else {
-            // Bounce: push out along the side it went in least, reflect that part of the velocity.
-            const cx = k.x + W / 2, cy = k.y + H / 2;
-            const hard = Math.min(1, speed / SWALLOW), dx = k.vx, dy = k.vy;
-            if (ox < oy) {
-              const left = cx < bar.left + bar.width / 2;
-              k.x += left ? -ox : ox;
-              k.vx = (left ? -1 : 1) * Math.max(1.5, Math.abs(k.vx) * BOUNCE);
-              k.spin = -k.spin * 0.7 + k.vy * (left ? -0.5 : 0.5);
-            } else {
-              const above = cy < bar.top + bar.height / 2;
-              k.y += above ? -oy : oy;
-              k.vy = (above ? -1 : 1) * Math.max(1.5, Math.abs(k.vy) * BOUNCE);
-              k.spin = -k.spin * 0.7 + k.vx * (above ? 0.5 : -0.5);
-            }
-            if (now - k.hitAt > 120) { // one bump per hit, not one per frame while it slides along
-              k.hitAt = now;
-              if (hard > 0.45) setMood("dizzy");
-              cb.current.onBump?.(dx, dy, hard);
-            }
-          }
+        for (let i = 0; i < steps && k.mode === "thrown"; i++) {
+          k.x += k.vx * sd; k.y += k.vy * sd;
+          if (bar) hitBar(k, bar, now);
+          if (k.mode !== "thrown") break;
+          edges(k, vw, vh);
         }
+        k.rot += k.spin * dt;
         const f = Math.pow(0.985, dt); k.vx *= f; k.vy *= f; k.spin *= Math.pow(0.97, dt); // space has a little drag, for fun
-        if (k.x < 0) { k.x = 0; k.vx = Math.abs(k.vx) * 0.75; k.spin = -k.spin * 0.8 + k.vy * 0.4; }
-        if (k.x > vw - W) { k.x = vw - W; k.vx = -Math.abs(k.vx) * 0.75; k.spin = -k.spin * 0.8 - k.vy * 0.4; }
-        if (k.y < 0) { k.y = 0; k.vy = Math.abs(k.vy) * 0.75; k.spin = -k.spin * 0.8 - k.vx * 0.4; }
-        if (k.y > vh - H) { k.y = vh - H; k.vy = -Math.abs(k.vy) * 0.75; k.spin = -k.spin * 0.8 + k.vx * 0.4; }
+        k.spin = Math.max(-40, Math.min(40, k.spin));
         if (Math.hypot(k.vx, k.vy) < 0.6 && Math.abs(k.spin) < 1) {
           k.calm += dt;
           k.rot -= k.rot * 0.1 * dt; // level out
@@ -142,7 +156,7 @@ export function AlienShip({ into, onSwallow, onSwallowed, onBump }: {
     const k = s.current;
     if (k.mode !== "held") return;
     const nx = e.clientX - k.grab.dx, ny = e.clientY - k.grab.dy;
-    k.rot += ((nx - k.x) * 0.6 - k.rot) * 0.2; // sway with the drag
+    k.rot += (Math.max(-30, Math.min(30, (nx - k.x) * 0.6)) - k.rot) * 0.15; // sway with the drag, capped so fast drags don't flip it
     k.x = nx; k.y = ny;
     const now = e.timeStamp || performance.now();
     k.trail.push({ x: e.clientX, y: e.clientY, t: now });
@@ -155,14 +169,17 @@ export function AlienShip({ into, onSwallow, onSwallowed, onBump }: {
     const k = s.current;
     if (k.mode !== "held") return;
     const t = e.timeStamp || performance.now();
-    k.trail.push({ x: e.clientX, y: e.clientY, t });
+    // A cancelled touch (the browser took the gesture) has no real release point: use the moves before it.
+    if (e.type !== "pointercancel") k.trail.push({ x: e.clientX, y: e.clientY, t });
     const recent = k.trail.filter((p) => t - p.t <= 80);
     const a = recent[0], b = recent[recent.length - 1];
     const ms = b.t - a.t;
     const v = (d: number) => (ms >= 8 ? Math.max(-60, Math.min(60, (d / ms) * 16.67)) : 0);
     k.vx = v(b.x - a.x); k.vy = v(b.y - a.y);
-    k.spin = k.vx * 0.9 + k.vy * 0.3;
-    k.mode = "thrown";
+    k.spin = Math.max(-40, Math.min(40, k.vx * 0.9 + k.vy * 0.3));
+    k.mode = "thrown"; k.calm = 0;
+    const bar = cb.current.into?.current?.getBoundingClientRect(); // let go on top of the bar: don't bounce/swallow until it's clear
+    k.inBar = !!bar && k.x + W - 6 > bar.left && k.x + 6 < bar.right && k.y + H - 4 > bar.top && k.y + 4 < bar.bottom;
     const speed = Math.hypot(k.vx, k.vy);
     if (speed > 14) { setMood("dizzy");  }
     else { setMood("thrown");  }

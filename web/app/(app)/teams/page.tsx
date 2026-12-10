@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import Link from "next/link";
 import { hasDb, listTeams } from "@/lib/db";
-import { NoDb, PageTitle } from "@/components/ui";
+import { PageTitle } from "@/components/ui";
+import { ScoutLeaderboard } from "@/scout/Root";
 
 const f1 = (n: number) => n.toFixed(1);
 const rate = (r: number | null) => (r == null ? "[—]" : `${Math.round(r * 100)}%`);
@@ -14,11 +15,15 @@ export default function Page() {
 
 async function Teams() {
   await connection(); // DB rows change at runtime: never prerender a build-time snapshot
-  if (!hasDb()) return <NoDb />;
-  const rows = await listTeams();
+  // World leaderboard first (FTCScout, any season); then our own vision numbers, when there's a database.
+  const rows = hasDb() ? await listTeams() : [];
   return (
     <>
-      <PageTitle sub="Per-match averages from vision. Sorted by estimated points (pollen 2.5, nectar 5).">Teams</PageTitle>
+      <PageTitle sub="Every FTC team in the world by season, then the teams we've recorded on video.">Teams</PageTitle>
+      <ScoutLeaderboard />
+      {hasDb() && <>
+      <h2 className="mt-8 mb-1 text-[15px] font-semibold">From our videos</h2>
+      <p className="mb-3 text-[13px] text-text-secondary">Per-match averages from vision. Sorted by estimated points (pollen 2.5, nectar 5).</p>
       <div className="card overflow-x-auto">
         <table className="data">
           <thead>
@@ -45,6 +50,7 @@ async function Teams() {
         </table>
         {rows.length === 0 && <p className="p-5 text-text-body">No teams yet. Sync some processed matches.</p>}
       </div>
+      </>}
     </>
   );
 }

@@ -757,3 +757,19 @@ button.aw-row:hover { background: var(--row-hover); }
   .aw-jsr { grid-row: 3; grid-column: 1 / -1; font-size: 13px; color: var(--text-secondary); }
   .aw-likely { grid-row: 2; grid-column: 1; }
 }
+
+/* World leaderboard (Teams tab) */
+.lb-head { display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+.lb-ctrl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.lb-ctrl > .lb-search { height: 40px; width: 220px; flex: none; }
+.lb-ctrl > .selbtn { width: auto; flex: none; }
+.lb-table td { white-space: nowrap; }
+.lb-table td a { color: var(--text); }
+.lb-table td a:hover .lb-name, .lb-ev a:hover { color: var(--link); }
+.lb-name { color: var(--text-secondary); }
+.lb-rank { color: var(--text-secondary); width: 48px; }
+.lb-where, .lb-ev { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.lb-ev a { color: var(--text-secondary); }
+.lb-us td { background: var(--selected); }
+.lb-foot { text-align: center; min-height: 20px; }
+@media (max-width: 640px) { .lb-ctrl { width: 100%; } .lb-ctrl > .lb-search, .lb-ctrl > .selbtn { width: 100%; } }

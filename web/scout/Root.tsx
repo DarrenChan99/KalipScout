@@ -18,6 +18,8 @@ const EventView = dynamic(() => import('./EventApp').then((m) => {
 
 const TeamHistory = dynamic(() => import('./views/TeamHistory').then((m) => m.TeamHistory), { ssr: false });
 
+const LeaderboardView = dynamic(() => import('./views/Leaderboard').then((m) => m.Leaderboard), { ssr: false });
+
 const ScoutStartView = dynamic(() => import('./views/ScoutStart').then((m) => m.ScoutStart), { ssr: false });
 
 function Ks({ children }: { children: ReactNode }) {
@@ -57,6 +59,11 @@ export function ScoutTeam() {
   const n = Number(path.split('/').filter(Boolean)[1]);
   if (!Number.isInteger(n) || n <= 0) return <Ks><div className="card"><p className="muted">That's not a team number.</p></div></Ks>;
   return <Ks><TeamHistory key={n} number={n} /></Ks>;
+}
+
+/** Teams tab: the world leaderboard, any season. */
+export function ScoutLeaderboard() {
+  return <Ks><LeaderboardView /></Ks>;
 }
 
 /** /scout: jump into match or pit scouting at the event you're at. */

@@ -291,3 +291,46 @@ export async function teamHistorySeason(n: number, season: number): Promise<Hist
   };
 }
 
+
+// ── World leaderboard (Teams tab) ────────────────────────────────────────────────────────────────────────────
+// FTCScout has no team leaderboard, but tepRecords lists every team-at-an-event sorted by OPR (no penalties).
+// A team's first row in that order is its best event, so dropping repeats gives the world ranking by season
+// OPR, the same number the team history pages show. Fetched 200 records at a time (4 pages of 50 in parallel).
+export type LeaderRow = {
+  number: number; name: string; where: string; opr: number; auto: number;
+  event: string; eventName: string; w: number; l: number; t: number;
+};
+export type LeaderChunk = { rows: LeaderRow[]; next: number; total: number; done: boolean };
+
+export async function leaderboardChunk(season: number, skip: number): Promise<LeaderChunk> {
+  const f = fragFor(season);
+  type R = { tepRecords: { count: number; data: { data: {
+    team: { number: number; name: string; location: { city: string | null; state: string | null; country: string | null } | null };
+    event: { code: string; name: string };
+    stats: { wins?: number; losses?: number; ties?: number; opr?: { totalPointsNp: number; autoPoints: number } } | null;
+  } }[] } };
+  const page = (k: number) => gql<R>(
+    `query($s:Int!,$k:Int!){ tepRecords(season:$s, sortBy:"totalPointsNp", sortDir:Desc, skip:$k, take:50){ count data{ data{
+      team{ number name location{ city state country } } event{ code name }
+      stats{ ... on TeamEventStats${f} { wins losses ties opr{ totalPointsNp autoPoints } } } } } } }`,
+    { s: season, k }, 20000);
+  const pages = await Promise.all([0, 50, 100, 150].map((o) => page(skip + o)));
+  const total = pages[0].tepRecords.count;
+  const rows: LeaderRow[] = [];
+  for (const p of pages) for (const { data: d } of p.tepRecords.data) {
+    if (!d.stats?.opr) continue;
+    const loc = d.team.location;
+    rows.push({
+      number: d.team.number, name: d.team.name,
+      where: [loc?.city, loc?.country === 'USA' ? loc?.state : loc?.country].filter(Boolean).join(', '),
+      opr: d.stats.opr.totalPointsNp, auto: d.stats.opr.autoPoints ?? 0,
+      event: d.event.code, eventName: d.event.name, w: d.stats.wins ?? 0, l: d.stats.losses ?? 0, t: d.stats.ties ?? 0,
+    });
+  }
+  return { rows, next: skip + 200, total, done: skip + 200 >= total };
+}
+
+/** How many teams competed in a season (for "of N teams"). */
+export async function activeTeams(season: number): Promise<number | null> {
+  return gql<{ n: number }>(`query($s:Int!){ n: activeTeamsCount(season:$s) }`, { s: season }).then((r) => r.n, () => null);
+}

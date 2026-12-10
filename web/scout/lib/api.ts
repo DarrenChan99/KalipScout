@@ -1,5 +1,7 @@
 // Event data from FIRST's FTC Events API, via the same-origin cached proxy (web/app/api/first).
 // Shapes match FTCScout's, which the screens were first built on.
+import { livestreamsByDay } from './ftcscout';
+
 const API = '/api/first';
 
 export type Alliance = 'Red' | 'Blue';
@@ -103,6 +105,8 @@ export function cachedEvent(season: number, code: string): { ev: RawEvent; at: n
 
 export async function fetchEvent(season: number, code: string, onTick?: (s: number) => void): Promise<RawEvent | null> {
   const ev = await getJSON<RawEvent | null>({ kind: 'event', season, code }, onTick);
+  // FIRST has one stream link per event; FTCScout often has one per day. Extra: skipped if it fails.
+  if (ev && !ev.livestreamsByDay?.length) ev.livestreamsByDay = await livestreamsByDay(season, code).catch(() => []);
   if (ev) {
     try {
       localStorage.setItem(cacheKey(season, code), JSON.stringify({ ev, at: Date.now() }));

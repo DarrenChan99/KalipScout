@@ -1,6 +1,7 @@
 // Season event list for one region, with each event's registered teams and their season stats, from FIRST.
 import { getJSON } from './api';
 import { buildRaw, toStats, type TeamStat } from './strength';
+import { loadExact, overlay, readExact } from './ftcscout';
 export { strengthLine, type TeamStat } from './strength';
 
 export interface ListTeam { num: number; name: string }
@@ -57,7 +58,9 @@ function readStats(season: number): Season | null {
   try { return JSON.parse(localStorage.getItem(statKey(season)) || 'null'); } catch { return null; }
 }
 
-const strength = (season: number, d: Season, nums: number[]) => toStats(buildRaw(d.cur, d.p1, d.p2, nums), season, d.cur.active || 1);
+// FIRST's numbers for every team, corrected with FTCScout's exact ones for the teams already fetched (lib/ftcscout.ts).
+const strength = (season: number, d: Season, nums: number[]) =>
+  toStats(overlay(buildRaw(d.cur, d.p1, d.p2, nums), readExact(season).s), season, d.cur.active || 1);
 
 export function cachedStats(season: number, _active: number, nums: number[] = []) {
   const d = readStats(season);
@@ -88,7 +91,11 @@ function seasonStats(season: number): Promise<Season> {
 
 /** Strength for every team in `nums` (real this season, or projected), handed to `onBatch` once loaded. */
 export async function loadStats(season: number, nums: number[], _active: number, onBatch: (m: Map<number, TeamStat | null>) => void): Promise<void> {
-  onBatch(strength(season, await seasonStats(season), nums));
+  // If FIRST's season stats can't load, FTCScout's numbers alone still fill in the teams on screen.
+  const d = await seasonStats(season).catch((): Season => ({ at: 0, cur: { active: 1, s: {} }, p1: null, p2: null }));
+  onBatch(strength(season, d, nums));
+  // Then FTCScout's exact parts and past seasons, batch by batch. A failure there just leaves FIRST's numbers.
+  await loadExact(season, nums, () => onBatch(strength(season, d, nums))).catch(() => undefined);
 }
 
 /** Monday of the week that holds this date (YYYY-MM-DD, local). */

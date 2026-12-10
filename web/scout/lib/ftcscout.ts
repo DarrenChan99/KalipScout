@@ -1,0 +1,105 @@
+// Exact team numbers from FTCScout (https://ftcscout.org/api), on top of FIRST's data.
+// FIRST's season data only splits out auto, and older seasons give only a rank, so for the teams on screen
+// we ask FTCScout for what it has exactly: this season's OPR split into auto / teleop / endgame, last two
+// seasons' world ranks, and rookie year. Also each day's livestream for an event. Everything here is an
+// extra: if FTCScout is slow or down, the app keeps using FIRST's numbers.
+import type { Stat } from './strength';
+
+const API = 'https://api.ftcscout.org/graphql';
+
+async function gql<T>(query: string, variables: object = {}, ms = 20000): Promise<T> {
+  const ctl = new AbortController();
+  const kill = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query, variables }), signal: ctl.signal });
+    if (!r.ok) throw new Error(`FTCScout answered ${r.status}`);
+    const j = await r.json();
+    if (j.errors?.length) throw new Error(String(j.errors[0].message));
+    return j.data as T;
+  } finally {
+    clearTimeout(kill);
+  }
+}
+
+// Per team, same layout as strength.ts Stat: [tot, rank, ranked, auto, dc, eg, rank-1, ranked-1, rank-2, ranked-2, rookieYear]
+type Store = { at: number; s: Record<number, Stat> };
+const key = (season: number) => `ftcscout:qs3:${season}`;
+const FRESH = 6 * 3600_000;
+
+export function readExact(season: number): Store {
+  try {
+    const v: Store | null = JSON.parse(localStorage.getItem(key(season)) || 'null');
+    if (v && Date.now() - v.at < FRESH) return v;
+  } catch { /* fall through */ }
+  return { at: Date.now(), s: {} };
+}
+
+type QS = { tot: { value?: number; rank: number }; auto?: { value: number }; dc?: { value: number }; eg?: { value: number }; count: number } | null;
+/** FTCScout's "dc" includes endgame in seasons where endgame is scored in teleop (auto + dc = total); take it out. */
+function teleOnly(c: QS | undefined) {
+  const tot = c?.tot.value, a = c?.auto?.value, dc = c?.dc?.value, eg = c?.eg?.value;
+  if (tot == null || a == null || dc == null || eg == null) return dc ?? null;
+  return Math.abs(a + dc - tot) < Math.abs(a + dc + eg - tot) ? Math.max(0, dc - eg) : dc; // tiny negatives are noise
+}
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** One loader at a time, so overlapping screens never hit FTCScout in parallel (it turns away bursts). */
+let queue: Promise<unknown> = Promise.resolve();
+
+/** Fill in FTCScout numbers for `nums`, 25 teams a request, calling `onBatch` with the store after each. */
+export function loadExact(season: number, nums: number[], onBatch: (s: Record<number, Stat>) => void): Promise<void> {
+  const run = queue.then(() => loadNow(season, nums, onBatch));
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+async function loadNow(season: number, nums: number[], onBatch: (s: Record<number, Stat>) => void) {
+  const store = readExact(season);
+  const need = [...new Set(nums)].filter((n) => n > 0 && !(n in store.s));
+  for (let i = 0; i < need.length; i += 25) {
+    const part = need.slice(i, i + 25);
+    const q = `{ ${part.map((n) => `t${n}: teamByNumber(number:${n}){ rookieYear `
+      + `c: quickStats(season:${season}){ tot{ value rank } auto{ value } dc{ value } eg{ value } count } `
+      + `p1: quickStats(season:${season - 1}){ tot{ rank } count } p2: quickStats(season:${season - 2}){ tot{ rank } count } }`).join(' ')} }`;
+    let d: Record<string, { rookieYear: number | null; c: QS; p1: QS; p2: QS } | null> | null = null;
+    for (const backoff of [0, 1500, 4000]) {
+      if (backoff) await wait(backoff);
+      try { d = await gql(q); break; } catch { /* FTCScout busy: try again */ }
+    }
+    if (!d) return; // FTCScout is down: keep FIRST's numbers
+    for (const n of part) {
+      const t = d[`t${n}`], c = t?.c;
+      store.s[n] = [c?.tot.value ?? null, c?.tot.rank ?? null, c?.count ?? null, c?.auto?.value ?? null, teleOnly(c), c?.eg?.value ?? null,
+        t?.p1?.tot.rank ?? null, t?.p1?.count ?? null, t?.p2?.tot.rank ?? null, t?.p2?.count ?? null, t?.rookieYear ?? null];
+    }
+    try { localStorage.setItem(key(season), JSON.stringify(store)); } catch { /* still usable this session */ }
+    onBatch(store.s);
+    await wait(250);
+  }
+}
+
+/**
+ * FIRST's row for a team, corrected with FTCScout's where it has them: this season's OPR and its exact
+ * auto / teleop / endgame parts, past-season ranks, rookie year. FIRST fills whatever FTCScout lacks.
+ */
+export function overlay(first: Record<number, Stat>, exact: Record<number, Stat>): Record<number, Stat> {
+  const out: Record<number, Stat> = { ...first };
+  for (const [k, x] of Object.entries(exact)) {
+    const n = +k, f = first[n] ?? [null, null, null, null, null, null, null, null, null, null, null];
+    const cur = x[0] != null && x[1] != null && x[3] != null && x[4] != null && x[5] != null;
+    out[n] = [
+      ...(cur ? x.slice(0, 6) : f.slice(0, 6)),
+      ...(x[6] != null ? x.slice(6, 8) : f.slice(6, 8)),
+      ...(x[8] != null ? x.slice(8, 10) : f.slice(8, 10)),
+      x[10] ?? f[10],
+    ];
+  }
+  return out;
+}
+
+/** Each day's livestream for an event, when FTCScout knows them. */
+export async function livestreamsByDay(season: number, code: string): Promise<{ day: string; liveStreamURL: string | null }[]> {
+  const d = await gql<{ e: { livestreamsByDay: { day: string; liveStreamURL: string | null }[] } | null }>(
+    'query($s:Int!,$c:String!){ e: eventByCode(season:$s,code:$c){ livestreamsByDay{ day liveStreamURL } } }', { s: season, c: code }, 8000);
+  return (d.e?.livestreamsByDay ?? []).filter((x) => x.liveStreamURL);
+}

@@ -31,3 +31,22 @@ test("missing past seasons still project with defaults", () => {
   const m = toStats(buildRaw(cur, null, null, [9001]), 2026, cur.active);
   assert.equal(m.get(9001)!.pct, 0.35);
 });
+
+import { overlay } from "../scout/lib/ftcscout.ts";
+
+test("FTCScout's exact numbers replace FIRST's estimates, and FIRST fills what FTCScout lacks", () => {
+  // [tot, rank, ranked, auto, dc, eg, rank-1, ranked-1, rank-2, ranked-2, rookieYear]
+  const first = {
+    1: [40, 10, 500, 10, 22.5, 7.5, 50, 6000, null, null, null],   // FIRST: teleop/endgame guessed 75/25
+    2: [30, 20, 500, 8, 16.5, 5.5, 80, 6000, 90, 5800, null],
+  };
+  const exact = {
+    1: [41, 9, 480, 10, 26, 5, 45, 5900, 60, 5700, 2015],           // FTCScout has everything
+    2: [null, null, null, null, null, null, null, null, 70, 5800, 2019], // no results this season on FTCScout yet
+    3: [null, null, null, null, null, null, 30, 5900, null, null, 2020], // a team FIRST hasn't listed
+  };
+  const out = overlay(first, exact);
+  assert.deepEqual(out[1], [41, 9, 480, 10, 26, 5, 45, 5900, 60, 5700, 2015]);
+  assert.deepEqual(out[2], [30, 20, 500, 8, 16.5, 5.5, 80, 6000, 70, 5800, 2019]);
+  assert.deepEqual(out[3], [null, null, null, null, null, null, 30, 5900, null, null, 2020]);
+});

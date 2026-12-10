@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { SEASONS } from '../lib/api';
 import { teamInfo, teamHistorySeason, type HistEvent, type HistMatch, type HistSeason, type TeamInfo } from '../lib/ftcscout';
 import { EpaNum, epaColor, Stat } from '../components/charts';
+import { eventPredictionsCached, type EventPred, type MatchPred } from '../lib/teamPred';
 
 const LATEST = SEASONS[0].year;
 const GAME: Record<number, string> = {
@@ -97,6 +98,26 @@ function SeasonView({ h, n, of }: { h: HistSeason; n: number; of: number | null 
     for (const e of h.events) for (const m of e.matches) { if (m.result === 'W') w++; else if (m.result === 'L') l++; else if (m.result === 'T') t++; }
     return { w, l, t, n: w + l + t };
   }, [h]);
+  // Predictions: the event pages' EPA model run over each event, every match predicted from the ones before it.
+  const [preds, setPreds] = useState<Record<string, EventPred | null>>({});
+  useEffect(() => {
+    let live = true;
+    setPreds({});
+    for (const e of h.events)
+      eventPredictionsCached(h.season, e.code, n).then((p) => live && setPreds((x) => ({ ...x, [e.code]: p })));
+    return () => { live = false; };
+  }, [h, n]);
+  const season = useMemo(() => {
+    let exp = 0, won = 0, g = 0, upcoming = 0, upExp = 0, epa: number | null = null;
+    for (const e of h.events) {
+      const p = preds[e.code];
+      if (!p) continue;
+      exp += p.expWins; won += p.wins; g += p.graded;
+      if (p.epa != null) epa = p.epa; // events are in date order: the latest event's EPA
+      for (const m of e.matches) if (!m.played) { const q = p.byMatch.get(m.key); if (q) { upcoming++; upExp += q.pWin; } }
+    }
+    return { exp, won, g, upcoming, upExp, epa, loading: h.events.some((e) => !(e.code in preds)) };
+  }, [h, preds]);
   const p = pctOf(h.rank, of);
   return (
     <>
@@ -104,6 +125,9 @@ function SeasonView({ h, n, of }: { h: HistSeason; n: number; of: number | null 
         <Stat label="Season OPR" value={h.opr == null ? '—' : <EpaNum value={f1(h.opr)} pct={p} of="worldwide that season" />} sub="best event, without penalties" />
         <Stat label="World rank" value={h.rank ? `#${h.rank.toLocaleString()}` : '—'} sub={of ? `of ${of.toLocaleString()} teams` : undefined} />
         <Stat label="Auto · TeleOp" value={h.auto == null || h.opr == null ? '—' : <>{Math.round(h.auto)} <span className="muted">·</span> {Math.round(h.opr - h.auto)}</>} sub={h.auto == null || h.opr == null ? undefined : `points per match · teleop includes endgame`} />
+        <Stat label="Predicted win rate" value={season.g ? `${Math.round((100 * season.exp) / season.g)}%` : season.upcoming ? `${Math.round((100 * season.upExp) / season.upcoming)}%` : season.loading ? '…' : '—'}
+          sub={season.g ? `${season.exp.toFixed(1)} wins expected · ${season.won % 1 ? season.won.toFixed(1) : season.won} won${season.won - season.exp >= 1 ? ' · beat the odds' : ''}` : season.upcoming ? `in ${season.upcoming} upcoming matches` : season.loading ? 'running the model' : undefined} />
+        <Stat label="EPA" value={season.epa == null ? (season.loading ? '…' : '—') : f1(season.epa)} sub="points they add per match · latest event" />
         <Stat label="Record" value={rec.n ? `${rec.w}-${rec.l}-${rec.t}` : '—'} sub={rec.n ? `${Math.round((100 * rec.w) / rec.n)}% won · ${rec.n} matches` : 'no matches played'} />
       </div>
 
@@ -115,12 +139,12 @@ function SeasonView({ h, n, of }: { h: HistSeason; n: number; of: number | null 
       )}
 
       {h.events.length === 0 ? <div className="card"><p className="muted">No events that season.</p></div>
-        : [...h.events].reverse().map((e) => <EventBlock key={e.code} e={e} n={n} season={h.season} />)}
+        : [...h.events].reverse().map((e) => <EventBlock key={e.code} e={e} n={n} season={h.season} pred={preds[e.code]} />)}
     </>
   );
 }
 
-function EventBlock({ e, n, season }: { e: HistEvent; n: number; season: number }) {
+function EventBlock({ e, n, season, pred }: { e: HistEvent; n: number; season: number; pred: EventPred | null | undefined }) {
   const played = e.matches.some((m) => m.played);
   return (
     <section className="card flush th-event">
@@ -132,6 +156,8 @@ function EventBlock({ e, n, season }: { e: HistEvent; n: number; season: number 
         <div className="th-evstats">
           {e.rank != null && <span><span className="label">Rank</span> <b className="num">{e.rank}</b></span>}
           {(e.wins || e.losses || e.ties) ? <span><span className="label">Quals</span> <b className="num">{e.wins}-{e.losses}-{e.ties}</b></span> : null}
+          {pred?.epa != null && <span data-tip={`Expected points added per match, end of event · #${pred.epaRank} of ${pred.teams} here`}><span className="label">EPA</span> <b className="num">{f1(pred.epa)}</b></span>}
+          {pred && pred.graded > 0 && <span data-tip={`Model expected ${pred.expWins.toFixed(1)} wins in ${pred.graded} matches; called ${pred.accuracy == null ? '—' : Math.round(100 * pred.accuracy) + '%'} of this event's matches right`}><span className="label">Exp. wins</span> <b className="num">{pred.expWins.toFixed(1)}</b></span>}
           {e.opr && <span data-tip={`Auto ${f1(e.opr.auto)} · TeleOp with endgame ${f1(e.opr.tot - e.opr.auto)}`}><span className="label">OPR</span> <b className="num">{f1(e.opr.tot)}</b></span>}
         </div>
       </div>
@@ -139,8 +165,8 @@ function EventBlock({ e, n, season }: { e: HistEvent; n: number; season: number 
       {e.matches.length === 0 ? <p className="pad muted small th-none">{played ? '' : 'No match results yet.'}</p> : (
         <div className="scroll">
           <table className="data th-matches">
-            <thead><tr><th className="l">Match</th><th className="l">Red</th><th className="l">Blue</th><th>Score</th><th>Result</th></tr></thead>
-            <tbody>{e.matches.map((m) => <MatchRow key={m.key} m={m} n={n} />)}</tbody>
+            <thead><tr><th className="l">Match</th><th className="l">Red</th><th className="l">Blue</th><th>Score</th><th data-tip="Predicted score, red – blue, from each team's EPA going into the match">Predicted</th><th data-tip="Chance they win, before the match">Win %</th><th>Result</th></tr></thead>
+            <tbody>{e.matches.map((m) => <MatchRow key={m.key} m={m} n={n} p={pred === undefined ? undefined : pred?.byMatch.get(m.key) ?? null} />)}</tbody>
           </table>
         </div>
       )}
@@ -156,7 +182,8 @@ function Teams({ list, n, side, won }: { list: number[]; n: number; side: 'red' 
   );
 }
 
-function MatchRow({ m, n }: { m: HistMatch; n: number }) {
+function MatchRow({ m, n, p }: { m: HistMatch; n: number; p: MatchPred | null | undefined }) {
+  const upset = p && m.played && !p.noShow && ((m.result === 'W' && p.pWin < 0.35) || (m.result === 'L' && p.pWin > 0.65));
   const redWon = m.played && (m.redScore ?? 0) > (m.blueScore ?? 0), blueWon = m.played && (m.blueScore ?? 0) > (m.redScore ?? 0);
   return (
     <tr className={m.level === 'Quals' ? '' : 'th-playoff'}>
@@ -166,7 +193,9 @@ function MatchRow({ m, n }: { m: HistMatch; n: number }) {
       <td className="num th-score">
         {m.played ? <><span className={`red ${redWon ? 'won' : ''} ${m.us === 'red' ? 'us' : ''}`}>{m.redScore}</span><span className="muted">–</span><span className={`blue ${blueWon ? 'won' : ''} ${m.us === 'blue' ? 'us' : ''}`}>{m.blueScore}</span></> : <span className="muted">—</span>}
       </td>
-      <td>{m.result && <span className={`th-res ${m.result}`}>{m.result === 'W' ? 'Win' : m.result === 'L' ? 'Loss' : 'Tie'}</span>}</td>
+      <td className="num th-pred">{p?.noShow ? <span className="muted small" data-tip="Marked a no-show: the alliance played without them, so it's predicted without them">no-show</span> : p ? <><span className="red">{Math.round(m.us === 'blue' ? p.them : p.us)}</span><span className="muted">–</span><span className="blue">{Math.round(m.us === 'blue' ? p.us : p.them)}</span></> : <span className="muted">{p === undefined ? '…' : '—'}</span>}</td>
+      <td className="num th-win">{p ? <span className="th-pwin" style={{ ['--p' as string]: `${Math.round(100 * p.pWin)}%` }}>{Math.round(100 * p.pWin)}%</span> : <span className="muted">{p === undefined ? '…' : '—'}</span>}</td>
+      <td>{upset && <span className="th-upset" data-tip={m.result === 'W' ? 'Won as the underdog' : 'Lost as the favorite'}>{m.result === 'W' ? '▲' : '▼'}</span>}{m.result && <span className={`th-res ${m.result}`}>{m.result === 'W' ? 'Win' : m.result === 'L' ? 'Loss' : 'Tie'}</span>}</td>
     </tr>
   );
 }

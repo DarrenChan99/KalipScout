@@ -662,3 +662,14 @@ td.basis { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflo
 .myassign .go { margin-left: auto; color: var(--link); font-size: 13px; white-space: nowrap; }
 .myassign-note { margin: 8px 0 0; }
 @media (max-width: 640px) { .myassign li a { flex-wrap: wrap; row-gap: 2px; } .myassign .muted.small { order: 5; width: 100%; } }
+
+/* Team history predictions */
+.th-pred { text-align: center; color: var(--text-secondary); white-space: nowrap; }
+.th-pred .muted { margin: 0 3px; }
+.th-pred .red { color: color-mix(in oklab, var(--red) 70%, var(--text-secondary)); } .th-pred .blue { color: color-mix(in oklab, var(--blue) 70%, var(--text-secondary)); }
+.th-win { text-align: center; }
+.th-pwin { display: inline-block; min-width: 46px; padding: 2px 6px; border-radius: 6px; font-size: 12px; font-weight: 600;
+  color: var(--text); background: linear-gradient(90deg, color-mix(in oklab, var(--good) 28%, transparent) var(--p), color-mix(in oklab, var(--bad) 16%, transparent) var(--p)); }
+.th-upset { font-size: 10px; margin-right: 6px; color: var(--warn, #e0a64b); }
+.stats.th-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 640px) { .stats.th-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

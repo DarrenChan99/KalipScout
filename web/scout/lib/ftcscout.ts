@@ -7,7 +7,7 @@ import type { Stat } from './strength';
 
 const API = 'https://api.ftcscout.org/graphql';
 
-async function gql<T>(query: string, variables: object = {}, ms = 20000): Promise<T> {
+export async function gql<T>(query: string, variables: object = {}, ms = 20000): Promise<T> {
   const ctl = new AbortController();
   const kill = setTimeout(() => ctl.abort(), ms);
   try {
@@ -162,7 +162,7 @@ export async function topTeams(season: number): Promise<TopTeam[]> {
 // FTCScout has every traditional season from 2019 on. Remote-only matches (2020–21) have no red/blue alliances,
 // so those seasons list events and stats but only their in-person matches.
 export const FIRST_HISTORY_SEASON = 2019;
-const fragFor = (s: number) => (s === 2020 || s === 2021 ? `${s}Trad` : `${s}`);
+export const fragFor = (s: number) => (s === 2020 || s === 2021 ? `${s}Trad` : `${s}`);
 
 export type SeasonSummary = { season: number; opr: number | null; rank: number | null; of: number | null; events: number };
 export type TeamInfo = {
@@ -290,3 +290,4 @@ export async function teamHistorySeason(n: number, season: number): Promise<Hist
     events, awards: (t?.awards ?? []).map((a) => ({ event: evName.get(a.eventCode) ?? a.eventCode, name: awardName(a.type, a.placement) })),
   };
 }
+

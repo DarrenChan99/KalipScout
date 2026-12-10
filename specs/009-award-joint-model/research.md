@@ -63,3 +63,36 @@ the honest version of E sits at about T 0.9.
 - Switch to E at the honestly tuned temperature (better overall, slightly worse on this question), or
 - E at temperature 0.6, chosen for this question (≈ A on the split, ~2 SE better log loss, but the temperature was
   picked by looking at the test years).
+
+---
+
+## Decisions for spec 009 (after the user chose "match the data, explain it like EPA")
+
+**Decision: model E (sequential logit), no temperature.** It matches the draw exactly, has the best honest log loss, and
+is calibrated. The user asked for what matches past seasons, not for a particular split. *Alternatives:* A (kept as
+the baseline), B/D (order-free, wrong for awards), and temperature (honest tuning lands at 0.8–1.0 on a flat surface,
+not worth a parameter).
+
+**Decision: uncertainty σ(t) = σ₀ / √(1 + events seen, decayed), one draw per team per run, σ₀ = 0.75.** Backtest of E
+(held out 2023–2025, seeded per event):
+
+| σ₀ | 0 | 0.25 | 0.5 | **0.75** | 1 | 1.5 |
+|---|---|---|---|---|---|---|
+| log loss | 2.700 | 2.697 | 2.690 | **2.686** | 2.694 | 2.695 |
+
+With σ₀ 0.75, any-award calibration is within 7 points in every bin, the worst being said 0.90 / happened 0.83 (n=81).
+Today's model scores 2.712 on the same measure, so the change is worth about 0.026 per award. σ₀ is re-chosen from
+this grid on every refit. *Alternatives:* per-award noise (independent per award: it loses the "on that day"
+correlation and adds nothing the per-award weights don't), and posterior variance of the weights (that is the
+uncertainty of the model, not of the team).
+
+**Decision: JSR reference needs no constant.** A returning team with no awards has every feature at 0, so z = 0 for
+every award, and JSR(t) = mean over the awards given of z(t,a).
+
+**Decision: live what-if by sequential importance sampling** (exact for the sequential model; see spec "How it works"
+7). *Alternative:* rejection sampling, which is exact but throws away most runs once 3 or more awards are marked.
+
+**Decision: no Elo rating.** It showed no gain at k 0.2 or 1 (table above).
+
+**Trap to avoid (from review):** the fit rows exclude real earlier winners. The backtest, the too-close-to-call table
+and the parity fixture must use full-field rows, or they score using the answer.

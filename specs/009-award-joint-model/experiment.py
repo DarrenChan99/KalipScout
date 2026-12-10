@@ -46,7 +46,7 @@ def build(cond, elo):
                     if elo: x+=[tg[t],ta[t,a]]
                     X.append(x)
                 rows[a]=(teams,np.array(X),teams.index(f[0]))
-            out.append({"season":s,"type":e["type"],"teams":sorted(set(e["teams"])),"rows":rows,"firsts":firsts,"insp":{t for t in e["teams"] if (s,t) in insp}})
+            out.append({"seen":{t:tot(seen[t],s) for t in e["teams"]},"season":s,"type":e["type"],"teams":sorted(set(e["teams"])),"rows":rows,"firsts":firsts,"insp":{t for t in e["teams"] if (s,t) in insp}})
         for e in day:
             s=e["season"]
             for t in e["teams"]: seen[t].append((s,1))
@@ -83,10 +83,11 @@ def feats_full(e, featfn):
 
 rng=np.random.default_rng(1)
 import zlib
-def marg_seq(W, order):  # current: draw in fixed order, skip taken
-    n,k=W.shape; C=np.zeros_like(W); R=2000
+def marg_seq(W, order, sig=None):  # current: draw in fixed order, skip taken
+    n,k=W.shape; C=np.zeros_like(W); R=2000; W0=W
     for _ in range(R):
         taken=np.zeros(n,bool)
+        if sig is not None: W=W0*np.exp(rng.normal(0,1,n)*sig)[:,None]
         for j in order:
             q=np.where(taken,0,W[:,j])
             if q.sum()<=0: continue
@@ -187,8 +188,25 @@ def season_ll(evs,full,b,dv,T,year):
         P=marg_seq(W,list(range(len(given))))
         out+=[math.log(max(P[idx[f["firsts"][a][0]],j],1e-4)) for j,a in enumerate(given)]
     return np.mean(out)
-evs=build("seq",False); full=build(False,False)
-for Y in (2023,2024,2025):
-    b,dv=fit([e for e in evs if e["season"]<Y-1],6)
-    scores={T:season_ll(evs,full,b,dv,T,Y-1) for T in (1,.9,.8,.7,.6,.5)}
-    print(Y,"tuned on",Y-1,{k:round(v,3) for k,v in scores.items()},"-> T",max(scores,key=scores.get))
+
+def run(S0):
+    evs=build("seq",False); full=build(False,False); ll=[]; A=[]
+    for Y in (2023,2024,2025):
+        b,dv=fit([e for e in evs if e["season"]<Y],6)
+        for e,f in zip(evs,full):
+            if e["season"]!=Y: continue
+            teams=f["teams"]; idx={t:i for i,t in enumerate(teams)}; given=[a for a in AW if a in f["rows"]]
+            if not given: continue
+            W=np.zeros((len(teams),len(given)))
+            for j,a in enumerate(given):
+                tl,X,_=f["rows"][a]; z=X@(b+dv[AW.index(a)]); w=np.exp(z-z.max())
+                for t,x in zip(tl,w): W[idx[t],j]=x
+            sig=np.array([S0/math.sqrt(1+f["seen"].get(t,0)) for t in teams])
+            global rng; rng=np.random.default_rng(zlib.crc32(f"{Y}/{teams[:3]}".encode()))
+            P=marg_seq(W,list(range(len(given))),sig)
+            ll+=[math.log(max(P[idx[f["firsts"][a][0]],j],1e-4)) for j,a in enumerate(given)]
+            win={idx[f["firsts"][a][0]] for a in given}; A+=[(P[i].sum(), i in win) for i in range(len(teams))]
+    A=np.array(A,float); edges=[0,.2,.3,.4,.5,.65,.8,1.01]
+    cal=[(round(A[(A[:,0]>=lo)&(A[:,0]<hi),0].mean(),2),round(A[(A[:,0]>=lo)&(A[:,0]<hi),1].mean(),2),int(((A[:,0]>=lo)&(A[:,0]<hi)).sum())) for lo,hi in zip(edges,edges[1:]) if ((A[:,0]>=lo)&(A[:,0]<hi)).sum()]
+    print(f"sigma0 {S0}: logloss {-np.mean(ll):.4f}  calib {cal}")
+for S0 in (0,.25,.5,.75,1,1.5): run(S0)

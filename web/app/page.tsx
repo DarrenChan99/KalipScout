@@ -8,6 +8,7 @@ import { DeepSpace } from "@/components/ascii/Ascii";
 import { Scramble } from "@/components/ascii/Loader";
 import { AlienShip } from "@/components/AlienShip";
 import { AsciiGlitch } from "@/components/AsciiGlitch";
+import { voyageTo } from "@/components/ascii/Space";
 import { useTeam } from "@/lib/team-client";
 import { SEASONS, searchEvents, type EventHit } from "@/scout/lib/api";
 import { searchTeams, teamSeason, topTeams, type TeamHit, type TeamSeason } from "@/scout/lib/ftcscout";
@@ -52,7 +53,7 @@ export default function Home() {
   const glitchDone = () => {
     const g = glitch;
     setGlitch(null);
-    if (g?.n) { setQ(g.text ?? String(g.n)); setTeamSeasonYr(g.season ?? SEASON); setTeam(g.n); }
+    if (g?.n) { setQ(g.text ?? String(g.n)); const n = g.n, season = g.season ?? SEASON; setTimeout(() => void goTeam(n, season), 700); }
   };
   const [t] = useTeam();
   const guest = t?.status === 401;
@@ -79,14 +80,30 @@ export default function Home() {
     return () => { live = false; clearTimeout(id); };
   }, [q]);
 
+  // Picking a result takes you into the app: an event opens the event, a team opens its page at the event
+  // it's at now (or most recently played, or next up), this season, else last season. A team with no events
+  // at all gets the season card here instead.
+  const [going, setGoing] = useState(false);
+  const goTeam = async (n: number, first = SEASON) => {
+    setGoing(true);
+    const today = new Date().toISOString().slice(0, 10);
+    for (const season of first === SEASON ? [SEASON, SEASON - 1] : [first, SEASON]) {
+      const d = await teamSeason(n, season).catch(() => null);
+      const ev = [...(d?.events ?? [])].sort((a, b) => a.start.localeCompare(b.start));
+      const e = ev.filter((x) => x.start <= today).at(-1) ?? ev[0];
+      if (e) { voyageTo(`/events/${season}/${encodeURIComponent(e.code)}/team/${n}`); return; }
+    }
+    setGoing(false);
+    setTeamSeasonYr(first); setTeam(n);
+  };
   const open = (h: Hit) => {
-    if (h.kind === "team") { setTeamSeasonYr(SEASON); setTeam(h.t.number); }
-    else location.assign(`/events/${SEASON}/${encodeURIComponent(h.e.code)}`);
+    if (h.kind === "team") { setHits(null); void goTeam(h.t.number); }
+    else voyageTo(`/events/${SEASON}/${encodeURIComponent(h.e.code)}`);
   };
   const onKey = (e: React.KeyboardEvent) => {
     if (!hits?.length) {
       // A bare event code still works: Enter opens it
-      if (e.key === "Enter" && /^[a-z0-9]{4,}$/i.test(q.trim()) && !/^\d+$/.test(q.trim())) location.assign(`/events/${SEASON}/${q.trim().toUpperCase()}`);
+      if (e.key === "Enter" && /^[a-z0-9]{4,}$/i.test(q.trim()) && !/^\d+$/.test(q.trim())) voyageTo(`/events/${SEASON}/${q.trim().toUpperCase()}`);
       return;
     }
     if (e.key === "ArrowDown") { e.preventDefault(); setSel((i) => Math.min(hits.length - 1, i + 1)); }
@@ -114,7 +131,7 @@ export default function Home() {
                 placeholder="Team number, team name or event" aria-label="Search teams and events"
                 role="combobox" aria-expanded={!!hits?.length} aria-controls="home-hits" autoComplete="off" spellCheck={false}
                 className="flex-1 min-w-0 bg-transparent outline-none text-[16px] text-text placeholder:text-text-label" />
-              {busy && <span className="label">…</span>}
+              {(busy || going) && <span className="label">{going ? "Opening…" : "…"}</span>}
             </label>
             {glitch && <div className="absolute inset-x-0 top-0 h-14 z-10"><AsciiGlitch text={glitch.text} onDone={glitchDone} /></div>}
             {hits && !team && (

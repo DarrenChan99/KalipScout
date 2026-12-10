@@ -86,8 +86,9 @@ see the rest update.
   - **The menu:** "Won ⟨award⟩" for each award still open, and "Clear".
 - **FR-11 While anything is marked:** a bar reads "What-if: N awards marked · Reset". Marked awards show as winners,
   and every number updates within 100 ms of a mark.
-- **FR-12** Marks live in the page only: not saved, not shared, gone on reload. Posted FTCScout awards are fixed the
-  same way, automatically.
+- **FR-12** Marks live in the page only: not saved, not shared, gone on reload. Posted FTCScout awards are *not* fixed:
+  they show as winners beside the prediction (008 FR-13), and their awards can't be marked. FTCScout posts all awards
+  at once after the event, so fixing them would only hide the prediction.
 - **FR-13** 008's screens, honest label, hidden cases and team history line otherwise stay. The history line adds JSR.
 
 ## Success criteria

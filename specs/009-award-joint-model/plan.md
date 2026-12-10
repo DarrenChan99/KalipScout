@@ -87,7 +87,7 @@ web/
     The UI also prevents such marks in advance.
 - **JSR.** JSR(t) = mean over the awards given of z(t,a), where z is the same score `oddsFrom` exponentiates (before
   the Inspire bar). lean(t,a) = z − JSR. sd(t) = σ(t). These are new fields on `TeamChance`.
-- **Posted awards** from FTCScout are passed as `fixed`, merged with the viewer's marks; posted wins over a mark.
+- **Posted awards** from FTCScout are shown as winners beside the prediction, not passed as `fixed` (spec FR-12); only the viewer's marks are.
 - **Gestures.**
   - **Long-press:** `onPointerDown` starts a 500 ms timer; move or up cancels it; when it fires, open the menu and
     swallow the click.

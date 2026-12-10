@@ -26,7 +26,7 @@ Changes to spec 008's types in `web/scout/lib/awardModel.ts`. Anything not liste
 | Field | Type | Rule |
 |---|---|---|
 | `teams`, `awards` | as 008 | `awards[i].top` becomes the contention list: teams in chance order until 80% is covered, max 5, each ≥ 5% |
-| `fixed` | Record<award, team> | **New.** The marks and posted awards that were applied |
+| `fixed` | Record<award, team> | **New.** The what-if marks that were applied |
 | `impossible` | boolean | **New.** True when no run matched `fixed`; `teams` then show 0 for everything |
 
 ## Fixed (what-if marks), UI state only
@@ -34,5 +34,5 @@ Changes to spec 008's types in `web/scout/lib/awardModel.ts`. Anything not liste
 `Record<award, team>`, held in `Awards` component state. Rules:
 - At most one team per award, and at most one award per team. Marking a team for a second award moves it.
 - Inspire can't be marked for a team in `record().inspired` before championships.
-- Posted FTCScout first places override marks for the same award.
+- Awards already posted on FTCScout can't be marked.
 - Cleared on reload or by "Reset". Never stored or sent.

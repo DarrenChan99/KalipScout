@@ -96,3 +96,20 @@ every award, and JSR(t) = mean over the awards given of z(t,a).
 
 **Trap to avoid (from review):** the fit rows exclude real earlier winners. The backtest, the too-close-to-call table
 and the parity fixture must use full-field rows, or they score using the answer.
+
+## Correction during implementation (exact scoring)
+
+The tables above scored each award by counting simulated wins. With 2,000 runs, a long-shot winner sometimes got 0
+wins and hit the 1e-4 log-loss floor, and σ hid that by spreading chance onto long shots. `awards_fit.py` now adds
+each eligible team's exact chance at every draw (Rao–Blackwellization: same expected value, no false zeros). On the
+real refit (FTCScout 2021–2026, held out 2023–2026):
+
+| | Log loss | Any-award AUC | Contenders: Inspire said / got | Contenders: other award said / got |
+|---|---|---|---|---|
+| Today's model (008), σ₀ 0 | 2.699 | 0.774 | 0.35 / 0.39 | 0.46 / 0.39 |
+| Model E, σ₀ 0 | 2.685 | 0.781 | 0.36 / 0.40 | 0.54 / 0.38 |
+| **Model E, σ₀ 0.75 (shipped)** | **2.684** | 0.779 | 0.35 / 0.40 | 0.53 / 0.39 |
+
+So E's gain over 008 is real (0.015). σ adds almost nothing to accuracy (0.0015): the ± is an honest statement of how
+much history a team has, not an accuracy gain. E still over-says a strong Inspire contender's chance at a second award;
+the refit prints this line every time.

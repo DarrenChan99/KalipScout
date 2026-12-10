@@ -36,6 +36,17 @@ vision_match + video_url text, + pinned boolean not null default false
 `video_url` lives only in this column (not the match JSON): the worker sets it after `db.sync(path)` and prune nulls
 it; `sync`'s upsert never writes `video_url`/`pinned`, so re-syncs can't resurrect a pruned blob.
 
+### US5 additions
+```sql
+vision_job + stage text,          -- e.g. 'Q12 · Tracking robots'; null outside queued/fetching/processing
+           + progress real        -- 0-1 for the current stage, null = indeterminate
+vision_worker(id int pk default 1 check (id = 1),
+  seen_at timestamptz not null,   -- every poll (5 s), heartbeat (10 s) and prune blob delete
+  job_id uuid null)               -- job being worked on; null when idle
+```
+Worker state (`workerState`): `offline` if seen_at is null or ≥ 45 s old; `this` if job_id = this job; `busy` if
+job_id is another job (with `ahead` = queued/waiting jobs created earlier); else `idle` (about to claim).
+
 ## Validation (API)
 - `source='youtube'`: `url` host is `youtube.com`, `www.youtube.com`, `m.youtube.com` or `youtu.be`.
 - 1-20 matches per job; `match` unique per job; `teams` 4 ints ≥ 0.

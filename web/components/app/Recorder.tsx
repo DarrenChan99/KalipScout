@@ -2,13 +2,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { MAX_UPLOAD_BYTES, isYoutube, type JobStatus } from "@/lib/jobs";
+import { MAX_UPLOAD_BYTES, WAITING, isYoutube, type JobStatus } from "@/lib/jobs";
+import { PillOrb } from "./Working";
 
 export type ScheduleMatch = { n: number; red: number[]; blue: number[]; played: boolean };
 export type MatchTag = { eventCode: string; eventName: string; match: number; schedule: ScheduleMatch[] };
 type Source = { kind: "upload"; file: File; src: string } | { kind: "youtube"; url: string; videoId: string };
 type Mark = { start_s: number; match: string; teams: string[] };
-type JobRow = { id: string; source: string; event: string; status: JobStatus; created_at: string; matches: { match: string; status: string }[] };
+type JobRow = { id: string; source: string; event: string; status: JobStatus; created_at: string; worker_at: string | null; matches: { match: string; status: string }[] };
 
 /** Low side-angle tripod view (Saturday setup): field reads as a trapezoid, near edge wide. */
 function FramingGuide() {
@@ -35,9 +36,11 @@ const STATUS: Record<JobStatus, { label: string; cls: string; style?: React.CSSP
   done: { label: "Done", cls: "pill pill-done" },
   failed: { label: "Failed", cls: "pill pill-review" },
 };
-export function StatusPill({ status }: { status: JobStatus }) {
+/** `live`: the worker is beating for this job right now. Only then does the orb move, so a stuck job never looks busy. */
+export function StatusPill({ status, live = false }: { status: JobStatus; live?: boolean }) {
   const s = STATUS[status];
-  return <span className={s.cls} style={s.style}>{s.label}</span>;
+  const busy = live && (status === "fetching" || status === "processing");
+  return <span className={s.cls} style={s.style}>{busy && <PillOrb orb={status === "fetching" ? "searching" : "working"} />}{s.label}</span>;
 }
 
 const ytId = (u: string) => {
@@ -97,18 +100,20 @@ export function Recorder({ tag }: { tag: MatchTag }) {
   const [marks, setMarks] = useState<Mark[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [progress, setProgress] = useState<number | null>(null);
+  const [progress, setProgress] = useState<{ loaded: number; total: number } | null>(null);
   const [jobs, setJobs] = useState<JobRow[] | null>(null);
   const timeRef = useRef<() => number>(() => 0);
   const byName = new Map(tag.schedule.map((m) => [`Q${m.n}`, m]));
 
+  // Recent uploads refresh only while one of them is with the worker (and the tab is visible), so the page can sit open.
+  const anyWaiting = !!jobs?.some((j) => WAITING.includes(j.status));
   useEffect(() => {
     let live = true;
     const load = () => fetch("/api/jobs").then((r) => (r.ok ? r.json() : { jobs: [] })).then((d) => live && setJobs(d.jobs)).catch(() => {});
     load();
-    const t = setInterval(load, 5000);
+    const t = anyWaiting ? setInterval(() => { if (!document.hidden) load(); }, 5000) : undefined;
     return () => { live = false; clearInterval(t); };
-  }, []);
+  }, [anyWaiting]);
   useEffect(() => () => { if (source?.kind === "upload") URL.revokeObjectURL(source.src); }, [source]);
 
   function pickFile(f: File | undefined) {
@@ -149,11 +154,11 @@ export function Recorder({ tag }: { tag: MatchTag }) {
     if (!res.ok) { setBusy(null); return setError(d.error ?? "Couldn't create the job."); }
     if (source.kind === "upload") {
       try {
-        setBusy("Uploading…"); setProgress(0);
+        setBusy("Uploading…"); setProgress({ loaded: 0, total: source.file.size });
         const { upload } = await import("@vercel/blob/client");
         const b = await upload(`uploads/${d.id}/${source.file.name.replace(/[^\w.-]/g, "_")}`, source.file, {
           access: "public", handleUploadUrl: "/api/upload", clientPayload: d.id, multipart: true,
-          onUploadProgress: (e) => setProgress(e.percentage / 100),
+          onUploadProgress: (e) => setProgress({ loaded: e.loaded, total: e.total || source.file.size }),
         });
         const ok = await fetch(`/api/jobs/${d.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "uploaded", url: b.url }) });
         if (!ok.ok) throw new Error((await ok.json()).error);
@@ -238,11 +243,20 @@ export function Recorder({ tag }: { tag: MatchTag }) {
             <button className="pressable btn btn-primary w-full justify-center h-11" disabled={!ready} onClick={submit}>
               {busy ?? `Analyze ${marks.length || ""} match${marks.length === 1 ? "" : "es"}`}
             </button>
-            {progress !== null && (
-              <div className="h-1 rounded-full bg-inset overflow-hidden" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
-                <div className="h-full bg-action rounded-full transition-[width]" style={{ width: `${progress * 100}%` }} />
-              </div>
-            )}
+            {progress !== null && (() => {
+              const pct = Math.round((progress.loaded / Math.max(progress.total, 1)) * 100), mb = (b: number) => Math.round(b / 1e6);
+              return (
+                <div className="space-y-1.5">
+                  <p className="flex justify-between text-[12px] text-text-secondary" aria-live="polite">
+                    <span>{pct >= 100 ? "Upload finished, handing it to the Mac…" : "Uploading video · keep this tab open"}</span>
+                    <span className="num">{pct}% · {mb(progress.loaded)} / {mb(progress.total)} MB</span>
+                  </p>
+                  <div className="h-1 rounded-full bg-inset overflow-hidden" role="progressbar" aria-label="Upload" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                    <div className="h-full bg-action rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              );
+            })()}
           </section>
         )}
       </div>
@@ -268,7 +282,7 @@ export function Recorder({ tag }: { tag: MatchTag }) {
                       <div className="text-[14px] truncate group-hover:underline">{j.matches.map((m) => m.match).join(", ")} · {j.event}</div>
                       <div className="label truncate">{j.source === "youtube" ? "YouTube" : "Upload"} · {new Date(j.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
                     </div>
-                    <StatusPill status={j.status} />
+                    <StatusPill status={j.status} live={!!j.worker_at && Date.now() - Date.parse(j.worker_at) < 45_000} />
                   </Link>
                 </li>
               ))}

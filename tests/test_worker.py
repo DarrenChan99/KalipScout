@@ -46,3 +46,37 @@ def test_untapped_slot_stays_empty():
     assert out["R1"] and not any(out[s] for s in ("R2", "B1", "B2")) and not flags
     out, flags = robots.bind_tracks(tracks, {1: "R1"}, {})  # CLI: no fill limit -> late fill
     assert flags and flags[0]["kind"] == "late_fill"
+
+
+def test_step_never_raises_and_clamps(monkeypatch):
+    from kscout import worker
+    calls = []
+    monkeypatch.setattr(worker, "q", lambda sql, args=(): calls.append((sql, args)))
+    worker.step("j", "Q1: tracking", 1.7)
+    worker.step("j", "Q1: syncing")  # latest wins: only one write per flush
+    worker.flush("j")
+    worker.flush("j")  # nothing pending -> no write
+    assert [a for _, a in calls] == [("Q1: syncing", None, "j")]
+    assert "status in ('fetching', 'processing')" in calls[0][0], "a late flush must not resurrect a cleared stage"
+    worker.step("j", "Q1: tracking", 1.7)
+    assert worker._pending["j"] == ("Q1: tracking", 1.0)
+    monkeypatch.setattr(worker, "q", lambda *a: (_ for _ in ()).throw(RuntimeError("db down")))
+    worker.flush("j")  # a failed progress write must not fail the job
+    worker.seen("j")
+
+
+def test_every_throttles():
+    from kscout import worker
+    got = []
+    f = worker.every(got.append, s=60)
+    f(1); f(2); f(3)
+    assert got == [1]
+
+
+def test_keep_upload_only_while_downloadable():
+    from kscout.worker import keep_upload
+    assert keep_upload("queued", old=True) and keep_upload("fetching", old=True), "worker may still download it"
+    assert keep_upload("uploading", old=False) and keep_upload("failed", old=False), "grace for retry / slow upload"
+    assert not keep_upload("uploading", old=True) and not keep_upload("failed", old=True)
+    for st in ("needs-input", "processing", "done", None):  # already on the Mac, or the job is gone
+        assert not keep_upload(st, old=False)

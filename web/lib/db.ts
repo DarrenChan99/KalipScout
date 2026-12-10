@@ -1,6 +1,6 @@
 import postgres from "postgres";
 import type { Calib, MatchData } from "./types";
-import type { JobIn, JobStatus, Tap } from "./jobs";
+import type { JobIn, JobStatus, Tap, WorkerRow } from "./jobs";
 
 // One pooled client per server instance. Works with Neon and with a local Postgres.
 const g = globalThis as unknown as { _sql?: postgres.Sql };
@@ -143,8 +143,12 @@ export type JobMatch = {
 export type Job = {
   id: string; source: "youtube" | "upload"; url: string | null; event: string; camera: string; status: JobStatus;
   error: string | null; worker_at: string | null; status_at: string; created_at: string; matches: JobMatch[];
+  stage?: string | null; progress?: number | null;
 };
-export type JobDetail = Job & { calibrated: boolean; width: number | null; height: number | null };
+export type JobDetail = Job & {
+  calibrated: boolean; width: number | null; height: number | null;
+  worker: WorkerRow | null; ahead: number; // jobs (any team) waiting for the worker that were created before this one
+};
 
 const matchesOf = (full: boolean) => full
   ? sql`coalesce((select json_agg(json_build_object('match', m.match, 'start_s', m.start_s, 'teams', m.teams,
@@ -161,7 +165,10 @@ export async function listJobs(team: string | null) {
 
 export async function getJob(team: string | null, id: string) {
   const [row] = await sql<JobDetail[]>`
-    select j.*, ${matchesOf(true)}, c.calib is not null as calibrated, c.width, c.height
+    select j.*, ${matchesOf(true)}, c.calib is not null as calibrated, c.width, c.height,
+      (select json_build_object('seen_at', w.seen_at, 'job_id', w.job_id, 'poll_s', w.poll_s) from vision_worker w) as worker,
+      (select count(*)::int from vision_job o where o.created_at < j.created_at
+         and (o.status = 'queued' or (o.status = 'processing' and o.worker_at is null))) as ahead
     from vision_job j left join camera c on c.id = j.camera
     where j.id = ${id} and j.team_id is not distinct from ${team}`;
   return row ?? null;
@@ -188,7 +195,7 @@ export async function getJobFrame(team: string | null, id: string, match: string
 
 /** Status-guarded updates: each returns false when the job isn't in the state the action needs. */
 export async function markUploaded(team: string | null, id: string, url: string) {
-  const r = await sql`update vision_job set url = ${url}, status = 'queued', status_at = now()
+  const r = await sql`update vision_job set url = ${url}, status = 'queued', status_at = now(), stage = null, progress = null
     where id = ${id} and team_id is not distinct from ${team} and status = 'uploading'`;
   return r.count === 1;
 }
@@ -201,7 +208,7 @@ export async function setTaps(team: string | null, id: string, match: string, ta
 }
 
 export async function startJob(team: string | null, id: string) {
-  const r = await sql`update vision_job j set status = 'processing', status_at = now(), worker_at = null
+  const r = await sql`update vision_job j set status = 'processing', status_at = now(), worker_at = null, stage = null, progress = null
     where j.id = ${id} and j.team_id is not distinct from ${team} and j.status = 'needs-input'
       and exists (select 1 from camera c where c.id = j.camera and c.calib is not null)
       and not exists (select 1 from vision_job_match m where m.job_id = j.id and m.status = 'pending' and m.taps is null)`;
@@ -210,7 +217,7 @@ export async function startJob(team: string | null, id: string) {
 
 export async function retryJob(team: string | null, id: string) {
   return sql.begin(async (tx) => {
-    const r = await tx`update vision_job set status = 'queued', status_at = now(), error = null, worker_at = null
+    const r = await tx`update vision_job set status = 'queued', status_at = now(), error = null, worker_at = null, stage = null, progress = null
       where id = ${id} and team_id is not distinct from ${team} and status = 'failed'`;
     if (r.count !== 1) return false;
     await tx`update vision_job_match set status = 'pending', error = null, taps = null where job_id = ${id} and status <> 'done'`;

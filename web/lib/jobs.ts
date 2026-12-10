@@ -62,3 +62,15 @@ export function isOffline(status: JobStatus, workerAt: string | null, statusAt: 
   const last = Math.max(workerAt ? Date.parse(workerAt) : 0, Date.parse(statusAt));
   return now - last > OFFLINE_MS;
 }
+
+export type WorkerRow = { seen_at: string; job_id: string | null; poll_s?: number };
+export type WorkerState = "offline" | "busy" | "this" | "idle";
+const ONLINE_MS = 45_000; // worker polls every 5 s and beats every 10 s; prune can delay a poll
+/** Worker-side statuses: the only ones a page needs to keep polling for. */
+export const WAITING: JobStatus[] = ["uploading", "queued", "fetching", "processing"];
+/** What the Mac worker is doing from this job's point of view (vision_worker row; null = never ran). */
+export function workerState(w: WorkerRow | null, jobId: string, now = Date.now()): WorkerState {
+  // An idle worker polls every poll_s (e.g. 10 min, so Neon can sleep): late only past that plus slack.
+  if (!w || now - Date.parse(w.seen_at) >= Math.max(ONLINE_MS, ((w.poll_s ?? 5) + 30) * 1000)) return "offline";
+  return w.job_id === jobId ? "this" : w.job_id ? "busy" : "idle";
+}

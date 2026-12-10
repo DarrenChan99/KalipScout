@@ -1,5 +1,5 @@
 import { getJob, markUploaded, retryJob, setTaps, startJob } from "@/lib/db";
-import { isBlobUrl, isOffline, parseTaps } from "@/lib/jobs";
+import { isBlobUrl, isOffline, parseTaps, workerState } from "@/lib/jobs";
 import { UUID, scope } from "../scope";
 
 export async function GET(_req: Request, ctx: RouteContext<"/api/jobs/[id]">) {
@@ -8,7 +8,12 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/jobs/[id]">) {
   const { id } = await ctx.params;
   const job = UUID.test(id) ? await getJob(who.team, id) : null;
   if (!job) return Response.json({ error: "not found" }, { status: 404 });
-  return Response.json({ ...job, offline: isOffline(job.status, job.worker_at, job.status_at) });
+  // Only the state, last-seen time and queue position leave the server: never which job (or team) the worker is on.
+  const { worker, ahead, ...rest } = job;
+  return Response.json({
+    ...rest, offline: isOffline(job.status, job.worker_at, job.status_at),
+    worker: { state: workerState(worker, job.id), seen_at: worker ? new Date(worker.seen_at).toISOString() : null, poll_s: worker?.poll_s ?? 5, ahead },
+  });
 }
 
 // One POST for the member's actions: { action: "uploaded", url } | { action: "taps", match, taps } | "start" | "retry".

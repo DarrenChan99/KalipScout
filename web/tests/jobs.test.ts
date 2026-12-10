@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isBlobUrl, isOffline, isYoutube, parseJob, parseTaps } from "../lib/jobs.ts";
+import { isBlobUrl, isOffline, isYoutube, parseJob, parseTaps, workerState } from "../lib/jobs.ts";
 
 const m = (over = {}) => ({ match: "Q12", start_s: 61.5, teams: [1, 2, 3, 4], ...over });
 
@@ -54,4 +54,16 @@ test("offline = active job with no heartbeat or status change for 2 min", () => 
   assert.ok(isOffline("processing", null, old, now));
   assert.ok(!isOffline("needs-input", null, old, now), "waiting on the member, not the worker");
   assert.ok(!isOffline("done", null, old, now));
+});
+
+test("workerState: offline / busy elsewhere / on this job / idle", () => {
+  const now = Date.parse("2026-12-10T00:00:00Z"), ago = (s: number) => new Date(now - s * 1000).toISOString();
+  assert.equal(workerState(null, "a", now), "offline", "never seen");
+  assert.equal(workerState({ seen_at: ago(46), job_id: null }, "a", now), "offline");
+  assert.equal(workerState({ seen_at: ago(46), job_id: "a" }, "a", now), "offline", "stale even if it was on this job");
+  assert.equal(workerState({ seen_at: ago(44), job_id: null }, "a", now), "idle", "connected, about to claim");
+  assert.equal(workerState({ seen_at: ago(5), job_id: "b" }, "a", now), "busy");
+  assert.equal(workerState({ seen_at: ago(5), job_id: "a" }, "a", now), "this");
+  assert.equal(workerState({ seen_at: ago(500), job_id: null, poll_s: 600 }, "a", now), "idle", "idle backoff isn't offline");
+  assert.equal(workerState({ seen_at: ago(631), job_id: null, poll_s: 600 }, "a", now), "offline", "missed its idle poll");
 });

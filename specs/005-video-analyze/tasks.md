@@ -65,9 +65,22 @@ description: "Task list for analyzing YouTube and uploaded match video"
 - [X] T025 `uv run pytest`; `cd web && npm test && npm run typecheck && npx next build`
 - [ ] T026 End-to-end through the web UI on home401 (static; pipeline pass/fail), then one Berkeley match (handheld; model test only), screenshots of the job page and Match Review
 
+## Phase 8: US5 See what the Mac is doing (P1, added 2026-12-09)
+
+**Goal**: no waiting screen leaves the member in the dark. **Independent test**: quickstart "Validate US5".
+
+- [X] T027 Add `vision_job.stage`, `vision_job.progress` and the one-row `vision_worker` table in `db/schema.sql` (data-model.md `vision_job.stage`, `vision_job.progress`, `vision_worker.seen_at`, `vision_worker.job_id`)
+- [X] T028 [P] [US5] Test-first `workerState()` cases (offline/never, busy + ahead, this, idle, 45 s edge) in `web/tests/jobs.test.ts`, then implement it in `web/lib/jobs.ts`
+- [X] T029 [P] [US5] `run(..., on_progress=None)` called every ~2 s with the match fraction in `kscout/process.py`
+- [X] T030 [US5] In `kscout/worker.py`: `step()` (never raises) + `seen()`; stages for upload download (reporthook %), per-match download/cut/frame, tracking (on_progress), sync, encode, blob put; clear stage/progress on needs-input/done/failed; `seen()` in poll loop, `Beat` and `prune`; pure stage helper test in `tests/test_worker.py`
+- [X] T031 [US5] `getJob` returns `stage`, `progress`, worker row + `ahead`; `startJob`/`retryJob`/`markUploaded` null stage/progress in `web/lib/db.ts`; API adds `worker` via `workerState()` in `web/app/api/jobs/[id]/route.ts` (contracts/api.md)
+- [X] T032 [US5] `WorkingPanel` (ThinkingOrb 64 + step + optional bar) in `web/components/app/Working.tsx`; `npm install thinking-orbs@0.3.2` in `web/`
+- [X] T033 [US5] Use `WorkingPanel` for queued/fetching/processing in `web/components/app/JobView.tsx`; labeled upload bar and 20 px orb in active `StatusPill` in `web/components/app/Recorder.tsx`
+- [ ] T034 [US5] `uv run pytest`; `cd web && npm test && npm run typecheck && npx next build`; `uv run kscout migrate`; walk quickstart US5 in the browser
+
 ## Dependencies
 
-Setup → Foundation → US1 → (US2, US3, US4 independent of each other) → Polish.
+Setup → Foundation → US1 → (US2, US3, US4 independent of each other) → Polish. US5: T027 → (T028 ∥ T029) → T030 → T031 → T032 → T033 → T034.
 Parallel: T003 ∥ T004 ∥ T007; T013 ∥ T014; US2/US3/US4 after US1.
 
 ## Implementation strategy

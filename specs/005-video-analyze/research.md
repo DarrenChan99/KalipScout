@@ -48,3 +48,14 @@
 ## R8. Worker error handling
 - Reused code (`process.run`, `calib.load`, `video.grab_frame`, `db._need`) raises `SystemExit`; the worker catches
   `(Exception, SystemExit)` per step so one bad match can't kill the loop.
+
+## R9. Waiting feedback (US5)
+- **Decision**: `thinking-orbs@0.3.2` `<ThinkingOrb>` (canvas, zero deps, React ≥ 18, `theme="dark"` pinned — the app
+  is dark-only). Its built-in `prefers-reduced-motion` static frame and offscreen pause cover accessibility/perf.
+  States: `connecting` (waiting for worker), `searching` (download/cut), `working` (analyze), `composing` (encode/upload).
+- **Progress**: `vision_job.stage` text + `progress` 0-1/null, written by a `worker.step()` that swallows errors.
+  `process.run(on_progress=)` callback every ~2 s from the frame loop; `urlretrieve(reporthook=)` for upload downloads;
+  yt-dlp sections, sync, ffmpeg and blob put are indeterminate (null).
+- **Worker presence**: one-row `vision_worker(seen_at, job_id)` updated each poll and heartbeat; online = seen < 45 s
+  (prune can delay a poll). Pure `workerState()` in `web/lib/jobs.ts`.
+- **Alternatives**: hand-rolled CSS orb (user chose the library); SSE push (3 s polling is enough).

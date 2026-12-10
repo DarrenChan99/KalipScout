@@ -2,11 +2,37 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Calibrator } from "@/components/Calibrator";
-import { SLOTS, type JobStatus, type Slot, type Tap } from "@/lib/jobs";
+import { SLOTS, WAITING, type JobStatus, type Slot, type Tap, type WorkerState } from "@/lib/jobs";
 import type { JobDetail, JobMatch } from "@/lib/db";
 import { StatusPill } from "./Recorder";
+import { PillOrb, WorkingPanel, ago } from "./Working";
 
-type View = JobDetail & { offline: boolean };
+type View = Omit<JobDetail, "worker" | "ahead"> & { offline: boolean; worker: { state: WorkerState; seen_at: string | null; poll_s: number; ahead: number } };
+
+/** The waiting screen for uploading / queued / fetching / processing: who has the job and what's happening. */
+function Waiting({ job }: { job: View }) {
+  const w = job.worker;
+  if (job.status === "uploading")
+    return <WorkingPanel orb="breathing" title="Waiting for your upload" detail="Keep the Record tab open until it finishes." />;
+  if (w.state === "offline") {
+    const seen = ago(w.seen_at);
+    return <WorkingPanel orb="connecting" stopped title="The Mac worker isn't running"
+      detail={<>{seen ? `Last seen ${seen}.` : "It hasn't run yet."} On the Mac run <code className="num">uv run kscout worker</code>. This job starts on its own.</>} />;
+  }
+  if (w.state === "busy")
+    return <WorkingPanel orb="connecting" title="The Mac is finishing another job"
+      detail={w.ahead ? `${w.ahead} more waiting before this one.` : "This one is next."} />;
+  if (w.state === "idle" && w.poll_s > 60 && w.seen_at) {
+    const by = new Date(Date.parse(w.seen_at) + w.poll_s * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    return <WorkingPanel orb="breathing" title="Mac worker is idle"
+      detail={`It checks for new jobs every ${Math.round(w.poll_s / 60)} min so the database can sleep. This one starts by ${by}.`} />;
+  }
+  if (w.state === "idle")
+    return <WorkingPanel orb="connecting" title="Mac worker connected" detail="Picking this job up…" />;
+  if (job.status === "processing")
+    return <WorkingPanel orb={/video/.test(job.stage ?? "") ? "composing" : "working"} title="Analyzing" detail={job.stage ?? "Starting…"} progress={job.progress} />;
+  return <WorkingPanel orb="searching" title="Getting the matches ready" detail={job.stage ?? "Starting…"} progress={job.progress} />;
+}
 const STEPS: { key: JobStatus[]; label: string }[] = [
   { key: ["uploading", "queued", "fetching"], label: "Download" },
   { key: ["needs-input"], label: "Calibrate + tap robots" },
@@ -24,11 +50,14 @@ export function JobView({ id }: { id: string }) {
   const [recal, setRecal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => fetch(`/api/jobs/${id}`).then(async (r) => setJob(r.ok ? await r.json() : "missing")).catch(() => {}), [id]);
+  // Poll only while the worker side has the job and the tab is visible: an open Results tab must not keep Neon awake.
+  const waiting = job === null || (job !== "missing" && WAITING.includes(job.status));
   useEffect(() => {
     load();
-    const t = setInterval(load, 3000);
+    if (!waiting) return;
+    const t = setInterval(() => { if (!document.hidden) load(); }, 3000);
     return () => clearInterval(t);
-  }, [load]);
+  }, [load, waiting]);
 
   if (job === null) return <div className="card h-[420px] animate-pulse" aria-busy="true" />;
   if (job === "missing") return <div className="card p-5 text-[14px]">This job doesn&apos;t exist or belongs to another team. <Link className="text-link" href="/record">Back to Record</Link></div>;
@@ -44,7 +73,7 @@ export function JobView({ id }: { id: string }) {
         <Link href="/record" className="text-link text-[12px]">← Record</Link>
         <div className="flex items-center gap-3 flex-wrap mt-1">
           <h1 className="text-[26px] md:text-[30px] font-bold display leading-[1.1]">{job.matches.map((m) => m.match).join(", ")}</h1>
-          <StatusPill status={job.status} />
+          <StatusPill status={job.status} live={job.worker.state === "this"} />
         </div>
         <p className="label mt-1">{job.event} · {job.source === "youtube" ? <a className="text-link" href={job.url ?? "#"} target="_blank" rel="noreferrer">YouTube</a> : "Upload"}</p>
       </header>
@@ -57,20 +86,10 @@ export function JobView({ id }: { id: string }) {
         ))}
       </ol>
 
-      {job.offline && (
-        <div role="status" className="card p-4 text-[14px]" style={{ boxShadow: "inset 3px 0 0 var(--color-review-text)" }}>
-          <b>Mac worker offline.</b> Nothing has picked this job up for 2 minutes. On the Mac run <code className="num">uv run kscout worker</code>; it resumes from here.
-        </div>
-      )}
       {job.error && <p role="alert" className="card p-4 text-[14px] text-bad">{job.error}</p>}
       {error && <p role="alert" className="text-[13px] text-bad">{error}</p>}
 
-      {["uploading", "queued", "fetching"].includes(job.status) && (
-        <div className="card p-5 text-[14px] text-text-secondary">
-          {job.status === "uploading" ? "Waiting for the upload to finish (keep the Record tab open)." :
-            job.status === "queued" ? "Queued for the Mac worker." : "The Mac is downloading and cutting the matches. A frame for calibration appears here next."}
-        </div>
-      )}
+      {["uploading", "queued", "fetching", "processing"].includes(job.status) && <Waiting job={job} />}
 
       {calibrate && (
         <section aria-label="Calibrate">
@@ -107,7 +126,9 @@ export function JobView({ id }: { id: string }) {
                 </div>
                 {m.status === "done" ? <Link className="pressable btn btn-secondary h-9 px-3" href={`/m/${encodeURIComponent(job.event)}/${encodeURIComponent(m.match)}`}>Match Review</Link>
                   : m.status === "failed" ? <span className="pill pill-review">Failed</span>
-                  : <span className="pill" style={{ background: "var(--color-processing-bg)", color: "var(--color-processing-text)" }}>Processing</span>}
+                  : job.status === "processing" && job.worker.state === "this" && job.stage?.startsWith(`${m.match}:`)
+                    ? <span className="pill" style={{ background: "var(--color-processing-bg)", color: "var(--color-processing-text)" }}><PillOrb orb="working" />Working</span>
+                    : <span className="pill pill-queued">Waiting</span>}
               </li>
             ))}
           </ul>

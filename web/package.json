@@ -17,7 +17,8 @@
     "qr-scanner": "^1.4.2",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "thinking-orbs": "^0.3.2"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

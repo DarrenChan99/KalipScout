@@ -90,6 +90,25 @@ older cloud copies (the Mac keeps all originals).
 2. **Given** a pruned match, **When** Match Review opens on the live site, **Then** stats show and the video area says
    the video was pruned.
 
+### User Story 5 - See what the Mac is doing (Priority: P1, added 2026-12-09)
+
+A member who submits a job must never sit on a bare "Queued for the Mac worker" without knowing whether anything is
+happening. Every waiting screen shows an animated thinking orb, the step in progress ("Q12 · Tracking robots"),
+a progress bar when the step has a real percentage, and whether the Mac worker is offline, busy with another job, or
+on this one. The upload in Record keeps a plain bar, with a label added ("Uploading video · 42% · 120 / 290 MB").
+
+**Independent test**: with the worker stopped, submit a job → the page says the worker isn't running right away. Start
+the worker while another job runs → "Mac is busy with another job (1 ahead)". Then this job → orb + named steps +
+a percentage during download and analysis.
+
+**Acceptance Scenarios**:
+1. **Given** no worker poll in 45 s, **When** a job is queued or waiting to process, **Then** the page says the Mac
+   worker isn't running and when it was last seen.
+2. **Given** the worker is on another job, **Then** the page says it's busy and how many jobs are ahead.
+3. **Given** the worker is on this job, **Then** the page shows the orb, the current step, and a bar when known.
+4. **Given** a status change (needs-input, done, failed, retry, start), **Then** no stale step text from the previous
+   phase is shown.
+
 ### Edge Cases
 
 - YouTube unavailable / private / age-restricted → job Failed with yt-dlp's message.
@@ -121,6 +140,12 @@ older cloud copies (the Mac keeps all originals).
 - **FR-011**: Members MUST be able to pin a match video; the worker MUST keep the newest 25 unpinned videos plus all
   pinned ones and delete the rest from cloud storage.
 - **FR-012**: Only members of the job's team MUST see or act on a job (auth-off laptop mode: everything open).
+
+- **FR-013**: Every waiting state (queued, fetching, processing) MUST show the thinking orb, the current step, and a
+  progress bar when a percentage is known (US5).
+- **FR-014**: The job page MUST distinguish worker offline / busy with another job (with jobs ahead) / on this job,
+  within one 45 s poll window, without revealing other teams' job details.
+- **FR-015**: A failed progress write MUST NOT fail a job.
 
 ### Key Entities
 

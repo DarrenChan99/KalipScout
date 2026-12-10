@@ -210,11 +210,11 @@ export type HistEvent = {
   code: string; name: string; start: string; end: string; type: string; where: string;
   rank: number | null; wins: number; losses: number; ties: number; rp: number | null;
   opr: { tot: number; auto: number; dc: number } | null;
-  awards: string[]; matches: HistMatch[];
+  awards: { type: string; name: string }[]; matches: HistMatch[];
 };
 export type HistSeason = {
   season: number; opr: number | null; rank: number | null; auto: number | null; dc: number | null; count: number | null;
-  events: HistEvent[]; awards: { event: string; name: string }[];
+  events: HistEvent[]; awards: { event: string; type: string; name: string }[];
 };
 
 const LEVEL_ORDER: Record<string, number> = { Quals: 0, DoubleElim: 1, Semis: 1, Finals: 2 };
@@ -280,14 +280,14 @@ export async function teamHistorySeason(n: number, season: number): Promise<Hist
       where: [loc?.city, loc?.state, loc?.country && loc.country !== 'USA' ? loc.country : null].filter(Boolean).join(', '),
       rank: e.stats?.rank ?? null, wins: e.stats?.wins ?? 0, losses: e.stats?.losses ?? 0, ties: e.stats?.ties ?? 0, rp: e.stats?.rp ?? null,
       opr: e.stats?.opr ? { tot: e.stats.opr.totalPointsNp, auto: e.stats.opr.autoPoints, dc: e.stats.opr.dcPoints } : null,
-      awards: (t?.awards ?? []).filter((a) => a.eventCode === e.eventCode).map((a) => awardName(a.type, a.placement)),
+      awards: (t?.awards ?? []).filter((a) => a.eventCode === e.eventCode).map((a) => ({ type: a.type, name: awardName(a.type, a.placement) })),
       matches,
     };
   }).sort((a, b) => a.start.localeCompare(b.start));
   const q = t?.quickStats;
   return {
     season, opr: q?.tot.value ?? null, rank: q?.tot.rank ?? null, auto: q?.auto.value ?? null, dc: q?.dc.value ?? null, count: q?.count ?? null,
-    events, awards: (t?.awards ?? []).map((a) => ({ event: evName.get(a.eventCode) ?? a.eventCode, name: awardName(a.type, a.placement) })),
+    events, awards: (t?.awards ?? []).map((a) => ({ event: evName.get(a.eventCode) ?? a.eventCode, type: a.type, name: awardName(a.type, a.placement) })),
   };
 }
 

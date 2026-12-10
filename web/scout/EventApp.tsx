@@ -20,6 +20,7 @@ import { Picklist } from './views/Picklist';
 import { DataCheck } from './views/DataCheck';
 import { resumeSync, useSync } from './lib/sync';
 import { useTeam } from '@/lib/team-client';
+import { Icon, type IconName } from '@/components/Icon';
 import { SignedOut } from '../components/app/SignedOut';
 
 
@@ -40,13 +41,14 @@ export function parseRoute(path: string): Route | null {
 const TABS = [['rankings', 'Rankings'], ['matches', 'Matches'], ['scout', 'Scout'], ['picklist', 'Picklist'], ['data', 'Data check'], ['sync', 'Team']] as const;
 // Rankings and Matches are open to anyone; the rest is the team's own scouting, behind sign-in.
 const GUEST_TABS = new Set(['rankings', 'matches']);
+const TAB_ICON: Record<string, IconName> = { rankings: 'rank', matches: 'field', scout: 'scout', picklist: 'pick', data: 'data', sync: 'team' };
 function EventTabs({ base, tab, guest }: { base: string; tab: string; guest: boolean }) {
   const on = tab === 'team' ? 'rankings' : tab === 'match' ? 'matches' : tab;
   return (
     <nav className="seg evtabs" aria-label="Event sections">
       {TABS.map(([k, l]) => guest && !GUEST_TABS.has(k)
-        ? <a key={k} href="/login" className="pressable locked" data-tip="Sign in with your team to scout">{l}<LockIcon /></a>
-        : <a key={k} href={k === 'rankings' ? base : `${base}/${k}`} role="tab" aria-selected={on === k} className="pressable">{l}</a>)}
+        ? <a key={k} href="/login" className="pressable locked" data-tip="Sign in with your team to scout"><Icon k={TAB_ICON[k]} size={16} />{l}<LockIcon /></a>
+        : <a key={k} href={k === 'rankings' ? base : `${base}/${k}`} role="tab" aria-selected={on === k} className="pressable"><Icon k={TAB_ICON[k]} size={16} />{l}</a>)}
       {guest && <a href="/login" className="pressable signin">Sign in</a>}
     </nav>
   );
@@ -244,11 +246,11 @@ function MatchesTab({ model, scout }: { model: Model; scout: Map<number, ScoutSu
       <VideoSetup model={model} />
       <Card className="flush">
         <div className="card-head pad">
-          <p className="legend label">
-            <span><i className="surprise up" /> scored more than predicted</span>
-            <span><i className="surprise down" /> less</span>
-            <span><b className="tn up">1234</b> robot beat its scouted expectation</span>
-            <span><b className="tn down">1234</b> fell short, broke down or no-show</span>
+          <p className="legend label keychips">
+            <span><i className="surprise up" /> Scored above prediction</span>
+            <span><i className="surprise down" /> Scored below</span>
+            <span><b className="tn up">1234</b> Robot beat its scouted expectation</span>
+            <span><b className="tn down">1234</b> Robot fell short, broke down or no-show</span>
           </p>
           <div className="seg" role="tablist">
             <button role="tab" aria-selected={!only} onClick={() => setOnly(false)}>All matches</button>

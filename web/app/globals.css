@@ -60,6 +60,12 @@
   --color-processing-text: #C2B6FF;
   --color-queued-text: #A9A5BD;    /* outline pill, ring = control-border */
 
+  /* Kinds of work and award: cyan = the robot, pink = people, pale gold = top honor, silver = the rest */
+  --color-robot: #62D0D6;
+  --color-people: #F29BD0;
+  --color-honor: #F0DC9A;
+  --color-silver: #C9CBD6;
+
   /* Field panel */
   --color-field: #0E0D16;
   --color-field-line: #221F33;

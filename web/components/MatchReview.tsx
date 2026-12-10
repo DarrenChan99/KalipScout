@@ -5,6 +5,7 @@ import type { ImgBox, MatchData, Robot, Sample, Shot } from "@/lib/types";
 import { AUTO_END, FLOWER_UNLOCK, MATCH_END, TELEOP_START, fmtT, pct } from "@/lib/game";
 import { Field } from "./Field";
 import { Card, Team, yesNo } from "./ui";
+import { DeleteButton } from "./DeleteButton";
 
 const BALL_HEX = { pollen: "#E8C547", red_nectar: "#F2555A", blue_nectar: "#3B9EFF" } as const;
 const ALLIANCE_HEX = { red: "#F2555A", blue: "#3B9EFF" } as const;
@@ -23,8 +24,8 @@ function nearest<T extends number[]>(arr: T[], t: number, maxGap: number): T | n
 
 const posAt = (r: Robot, t: number) => nearest<Sample>(r.samples, t, 1.0);
 
-/** `pinned` is set when the video is the worker's cloud copy (Record jobs): pinned copies survive pruning. */
-export function MatchReview({ data, flagged, videoUrl, pinned }: { data: MatchData; flagged: number[]; videoUrl: string | null; pinned?: boolean }) {
+/** `pinned` is set when the video is the worker's cloud copy (Record jobs): pinned copies survive pruning. `admin` shows deletes. */
+export function MatchReview({ data, flagged, videoUrl, pinned, admin }: { data: MatchData; flagged: number[]; videoUrl: string | null; pinned?: boolean; admin?: boolean }) {
   const [pin, setPin] = useState(pinned);
   async function togglePin() {
     const r = await fetch(`/api/pin/${encodeURIComponent(data.event)}/${encodeURIComponent(data.match)}`, {
@@ -190,6 +191,12 @@ export function MatchReview({ data, flagged, videoUrl, pinned }: { data: MatchDa
               ))}
             </div>
           </div>
+          {admin && (
+            <div className="flex items-center gap-4 flex-wrap -mt-2">
+              {pin !== undefined && <DeleteButton api={`/api/vision/match/${encodeURIComponent(data.event)}/${encodeURIComponent(data.match)}?video=only`} label="Delete video" confirm="Frees Blob space. Stats stay." small />}
+              <DeleteButton api={`/api/vision/match/${encodeURIComponent(data.event)}/${encodeURIComponent(data.match)}`} then="/teams" label="Delete match results" confirm={`Removes ${data.match} stats for all 4 teams and its video.`} small />
+            </div>
+          )}
           <Timeline data={data} t={t} onSeek={seek} flagged={flags} />
           <RobotTable data={data} shotsBy={shotsBy} />
         </div>

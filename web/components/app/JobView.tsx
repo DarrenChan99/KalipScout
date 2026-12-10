@@ -2,10 +2,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Calibrator } from "@/components/Calibrator";
-import { SLOTS, WAITING, type JobStatus, type Slot, type Tap, type WorkerState } from "@/lib/jobs";
+import { SLOTS, WAITING, canDeleteJob, type JobStatus, type Slot, type Tap, type WorkerState } from "@/lib/jobs";
 import type { JobDetail, JobMatch } from "@/lib/db";
 import { StatusPill } from "./Recorder";
 import { PillOrb, WorkingPanel, ago } from "./Working";
+import { DeleteButton } from "@/components/DeleteButton";
 
 type View = Omit<JobDetail, "worker" | "ahead"> & { offline: boolean; worker: { state: WorkerState; seen_at: string | null; poll_s: number; ahead: number } };
 
@@ -76,6 +77,12 @@ export function JobView({ id }: { id: string }) {
           <StatusPill status={job.status} live={job.worker.state === "this"} />
         </div>
         <p className="label mt-1">{job.event} · {job.source === "youtube" ? <a className="text-link" href={job.url ?? "#"} target="_blank" rel="noreferrer">YouTube</a> : "Upload"}</p>
+        {canDeleteJob(job.status, job.worker_at, job.status_at) && (
+          <div className="mt-2 -ml-2">
+            <DeleteButton api={`/api/jobs/${id}`} then="/record" label="Delete recording"
+              confirm={job.status === "done" ? "Removes this recording. Match stats stay; delete those from Match Review." : "Removes this recording and its upload."} />
+          </div>
+        )}
       </header>
 
       <ol className="flex flex-wrap gap-x-5 gap-y-2 text-[13px]" aria-label="Progress">

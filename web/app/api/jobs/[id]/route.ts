@@ -1,4 +1,5 @@
-import { getJob, markUploaded, retryJob, setTaps, startJob } from "@/lib/db";
+import { deleteJob, getJob, markUploaded, retryJob, setTaps, startJob } from "@/lib/db";
+import { dropBlob } from "@/lib/blob";
 import { isBlobUrl, isOffline, parseTaps, workerState } from "@/lib/jobs";
 import { UUID, scope } from "../scope";
 
@@ -39,4 +40,15 @@ export async function POST(req: Request, ctx: RouteContext<"/api/jobs/[id]">) {
     ok = await retryJob(who.team, id);
   } else return Response.json({ error: "unknown action" }, { status: 400 });
   return ok ? Response.json({ ok }) : Response.json({ error }, { status: 409 });
+}
+
+// Any member throws away their team's recording (job, taps, frames, upload blob). Stats it produced stay.
+export async function DELETE(_req: Request, ctx: RouteContext<"/api/jobs/[id]">) {
+  const who = await scope();
+  if (who instanceof Response) return who;
+  const { id } = await ctx.params;
+  const r = UUID.test(id) ? await deleteJob(who.team, id) : null;
+  if (!r) return Response.json({ error: "not found, or the Mac is working on it right now" }, { status: 409 });
+  await dropBlob(r.upload);
+  return Response.json({ ok: true });
 }

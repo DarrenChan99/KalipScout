@@ -74,3 +74,7 @@ export function workerState(w: WorkerRow | null, jobId: string, now = Date.now()
   if (!w || now - Date.parse(w.seen_at) >= Math.max(ONLINE_MS, ((w.poll_s ?? 5) + 30) * 1000)) return "offline";
   return w.job_id === jobId ? "this" : w.job_id ? "busy" : "idle";
 }
+
+/** A job can be deleted unless the Mac worker is on it right now (a stale fetching/processing job counts as abandoned). */
+export const canDeleteJob = (status: JobStatus, workerAt: string | null, statusAt: string, now = Date.now()) =>
+  !["fetching", "processing"].includes(status) || isOffline(status, workerAt, statusAt, now);

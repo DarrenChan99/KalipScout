@@ -639,3 +639,16 @@ td.basis { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflo
 }
 .linkbtn { background: none; border: 0; padding: 0; color: var(--link); cursor: pointer; font: inherit; }
 .histlink { color: var(--link); white-space: nowrap; }
+
+/* /scout start page (views/ScoutStart.tsx) */
+.scoutstart { display: grid; gap: 6px; }
+.scoutstart h2.big { font-size: 24px; }
+.scoutgo { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 14px 0 6px; }
+.primary.scoutbig { white-space: normal; justify-items: start; justify-content: stretch; height: auto; min-height: 84px; display: grid; align-content: center; gap: 4px; text-align: left; padding: 16px 20px; border-radius: var(--r-panel); }
+.primary.scoutbig b { font-size: 17px; }
+.primary.scoutbig span { font-size: 13px; font-weight: 400; opacity: .8; }
+.primary.scoutbig.alt { background: var(--selected); color: var(--selected-text); box-shadow: inset 0 0 0 1px var(--action); }
+.scoutstart a:not(.primary), .scoutother a { color: var(--link); }
+.scoutother { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
+.scoutother li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 10px 14px; border-radius: var(--r-control); background: var(--card); box-shadow: 0 0 0 1px var(--hairline); }
+.scoutother li a:first-child { color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -141,7 +141,10 @@ export default function Home() {
         <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-[13px]">
           <Link href="/events" className="pressable text-text-secondary hover:text-text">Browse events by week →</Link>
           {guest ? <a href="/login" className="pressable text-text-secondary hover:text-text">Sign in to scout →</a>
-            : t && <Link href="/events" className="pressable text-text-secondary hover:text-text">Open the app →</Link>}
+            : t && <>
+              <Link href="/scout" className="pressable text-text-secondary hover:text-text">Scout →</Link>
+              <Link href="/events" className="pressable text-text-secondary hover:text-text">Open the app →</Link>
+            </>}
         </nav>
       </div>
       <AlienShip into={bar} onSwallow={() => setGulp(true)} onSwallowed={swallowed} />

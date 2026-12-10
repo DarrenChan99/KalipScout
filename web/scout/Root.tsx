@@ -18,6 +18,8 @@ const EventView = dynamic(() => import('./EventApp').then((m) => {
 
 const TeamHistory = dynamic(() => import('./views/TeamHistory').then((m) => m.TeamHistory), { ssr: false });
 
+const ScoutStartView = dynamic(() => import('./views/ScoutStart').then((m) => m.ScoutStart), { ssr: false });
+
 function Ks({ children }: { children: ReactNode }) {
   const router = useRouter();
   useEffect(() => setNav((h) => router.push(h)), [router]);
@@ -55,4 +57,9 @@ export function ScoutTeam() {
   const n = Number(path.split('/').filter(Boolean)[1]);
   if (!Number.isInteger(n) || n <= 0) return <Ks><div className="card"><p className="muted">That's not a team number.</p></div></Ks>;
   return <Ks><TeamHistory key={n} number={n} /></Ks>;
+}
+
+/** /scout: jump into match or pit scouting at the event you're at. */
+export function ScoutStartPage() {
+  return <Ks><ScoutStartView /></Ks>;
 }

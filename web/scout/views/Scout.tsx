@@ -16,7 +16,8 @@ import { Select } from '../components/Select';
 type Sub = 'match' | 'pit' | 'assign';
 
 export function Scout({ model }: { model: Model }) {
-  const [sub, setSub] = useState<Sub>('match');
+  // ?sub=pit or ?sub=assign (from the Scout button's Pit shortcut) opens that form first
+  const [sub, setSub] = useState<Sub>(() => { const q = new URLSearchParams(location.search).get('sub'); return q === 'pit' || q === 'assign' ? q : 'match'; });
   const { scout } = useScout();
   const { roster, me } = useSync();
   // Signed in: scouting as yourself by default; a shared tablet switches to any teammate in one tap.

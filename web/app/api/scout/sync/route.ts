@@ -1,8 +1,13 @@
 import postgres from "postgres";
 import { hasDb, sql } from "@/lib/db";
+import { requireMember } from "@/lib/auth";
 
 // Team scouting sync. Devices POST changed docs and GET everything after their cursor.
-// Auth: the site password gate (proxy.ts) covers this route like every other.
+// Scoped to the signed-in member's team; with sign-in off (scouting laptop) to team null.
+const teamOf = async () => {
+  const g = await requireMember();
+  return g instanceof Response ? g : g.open ? null : g.s.teamId;
+};
 type Doc = { kind: "entry" | "board" | "pick"; id: string; at: number; data: Record<string, unknown> };
 const KINDS = new Set(["entry", "board", "pick"]);
 
@@ -14,22 +19,27 @@ const valid = (d: unknown): d is Doc => {
 
 export async function GET(req: Request) {
   if (!hasDb()) return Response.json({ error: "no database" }, { status: 503 });
+  const team = await teamOf();
+  if (team instanceof Response) return team;
   const since = Number(new URL(req.url).searchParams.get("since")) || 0;
   // ponytail: re-read 50 seqs behind the cursor so a slow concurrent commit isn't skipped; merges are idempotent.
   const rows = await sql<(Doc & { seq: string })[]>`
-    select kind, id, at::float8 as at, data, seq from scout_doc where seq > ${Math.max(0, since - 50)} order by seq limit 2000`;
+    select kind, id, at::float8 as at, data, seq from scout_doc
+    where team_id is not distinct from ${team} and seq > ${Math.max(0, since - 50)} order by seq limit 2000`;
   const cursor = rows.reduce((m, r) => Math.max(m, Number(r.seq)), since);
   return Response.json({ docs: rows.map(({ seq: _seq, ...d }) => d), cursor });
 }
 
 export async function POST(req: Request) {
   if (!hasDb()) return Response.json({ error: "no database" }, { status: 503 });
+  const team = await teamOf();
+  if (team instanceof Response) return team;
   const body = (await req.json().catch(() => null)) as { docs?: unknown[] } | null;
   const docs = Array.isArray(body?.docs) ? body.docs.slice(0, 500).filter(valid) : [];
   for (const d of docs)
     await sql`
-      insert into scout_doc (kind, id, at, data) values (${d.kind}, ${d.id}, ${d.at}, ${sql.json(d.data as postgres.JSONValue)})
-      on conflict (kind, id) do update set at = excluded.at, data = excluded.data, seq = nextval('scout_doc_seq_seq')
+      insert into scout_doc (team_id, kind, id, at, data) values (${team}, ${d.kind}, ${d.id}, ${d.at}, ${sql.json(d.data as postgres.JSONValue)})
+      on conflict (team_id, kind, id) do update set at = excluded.at, data = excluded.data, seq = nextval('scout_doc_seq_seq')
       where scout_doc.at < excluded.at`;
   return Response.json({ ok: docs.length });
 }

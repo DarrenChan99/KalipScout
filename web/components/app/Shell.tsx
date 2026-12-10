@@ -1,21 +1,20 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTeam } from "@/lib/team-client";
 
 const I = {
   events: <path d="M4 7h16M4 7v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7M4 7l1-3h14l1 3M9 12h6" />,
   teams: <><circle cx="9" cy="9" r="3.2" /><circle cx="16.5" cy="10" r="2.5" /><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5M15 14.6c2.3-.3 4.4.9 5.3 3.4" /></>,
   record: <circle cx="12" cy="12" r="5" fill="currentColor" stroke="none" />,
-  album: <><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="m3.5 15 4.5-4 4 3.5 3-2.5 5.5 4.5" /><circle cx="15.5" cy="8.5" r="1.4" /></>,
   team: <><path d="M12 3.5 19.5 7v5c0 4.2-3.2 7.4-7.5 8.5C7.7 19.4 4.5 16.2 4.5 12V7Z" /><path d="m9 12 2 2 4-4" /></>,
 };
 type Key = keyof typeof I;
 
 const TABS: { key: Key; label: string; href: string; on: (p: string) => boolean }[] = [
   { key: "events", label: "Events", href: "/events", on: (p) => p.startsWith("/events") },
-  { key: "teams", label: "Teams", href: "/explore", on: (p) => p.startsWith("/explore") || p.startsWith("/compare") },
+  { key: "teams", label: "Teams", href: "/teams", on: (p) => p.startsWith("/teams") },
   { key: "record", label: "Record", href: "/record", on: (p) => p.startsWith("/record") },
-  { key: "album", label: "Album", href: "/album", on: (p) => p.startsWith("/album") },
   { key: "team", label: "Team", href: "/space", on: (p) => p.startsWith("/space") },
 ];
 
@@ -26,6 +25,9 @@ const Icon = ({ k, size = 22 }: { k: Key; size?: number }) => (
 
 export function Sidebar() {
   const p = usePathname();
+  const [t] = useTeam();
+  // Sign-in off (scouting laptop): no team record, so the home team.
+  const team = t?.team ?? (t && !t.me ? { name: "BIOBUZZ", ftcNumber: 23346 } : null);
   return (
     <aside className="hidden md:flex w-[240px] shrink-0 sticky top-0 h-screen flex-col gap-6 p-4 bg-sidebar border-r border-hairline">
       <Brand />
@@ -44,7 +46,7 @@ export function Sidebar() {
       </nav>
       <div className="mt-auto card p-3 text-[12px]">
         <div className="label">Your team</div>
-        <div className="mt-1 font-medium">BIOBUZZ <span className="num text-text-secondary">23346</span></div>
+        <div className="mt-1 font-medium min-h-[20px]">{team?.name} <span className="num text-text-secondary">{team?.ftcNumber}</span></div>
         <div className="mt-2 flex items-center gap-2 text-text-secondary"><span className="w-1.5 h-1.5 rounded-full bg-good" />Worker online · Mac</div>
       </div>
     </aside>
@@ -68,7 +70,7 @@ export function TabBar() {
   const p = usePathname();
   return (
     <nav className="md:hidden glass fixed bottom-0 inset-x-0 z-40 border-t border-hairline pb-[max(env(safe-area-inset-bottom),8px)]">
-      <ul className="grid grid-cols-5 h-[56px]">
+      <ul className="grid grid-cols-4 h-[56px]">
         {TABS.map((t) => {
           const on = t.on(p);
           if (t.key === "record")

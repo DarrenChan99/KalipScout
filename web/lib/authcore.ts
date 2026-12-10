@@ -39,3 +39,6 @@ export const decodeJwt = (jwt: string): Claims => JSON.parse(Buffer.from(jwt.spl
 
 export const isCreator = (email: string, list: string | undefined) =>
   !!list && list.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean).includes(email.toLowerCase());
+
+/** Static files in public/ that skip sign-in. An explicit list: dynamic route segments can contain dots (/t/1234.0). */
+export const isPublicFile = (p: string) => /\.(svg|png|jpe?g|gif|webp|ico|webmanifest|txt|xml|woff2?)$/i.test(p);

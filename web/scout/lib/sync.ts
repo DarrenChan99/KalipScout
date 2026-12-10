@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { allEntries, applyRemotePick, importEntries, localPicks, setLocalChangeHandler, setPickRemoteHandler, type Entry } from './store';
 import { applyRemoteBoard, localBoards, setBoardRemoteHandler } from './board';
 import { loadTeam, type Member } from '../../lib/team-client';
-import { toSyncRole } from '../../lib/roles';
+import { pendingKey, resolveTeam, type Cached } from './syncKeys';
 
 export const syncConfigured = true;
 
@@ -25,7 +25,8 @@ export interface SyncState {
 
 type Doc = { kind: 'entry' | 'board' | 'pick'; id: string; at: number; data: object };
 
-const PENDING = 'kalipscout:pending', SEEDED = 'kalipscout:seeded';
+const SEEDED = 'kalipscout:seeded', LAST_TEAM = 'kalipscout:team';
+let PENDING = pendingKey(null); // per team once known (syncKeys.ts)
 let CURSOR = 'kalipscout:cursor'; // per team once known: a device that switches teams starts that team from 0
 const POLL_MS = 10_000;
 
@@ -40,7 +41,8 @@ export const useSync = () => useSyncExternalStore((f) => { subs.add(f); return (
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const put = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage full */ } };
 
-let pending: Record<string, Doc> = (() => { try { return JSON.parse(get(PENDING) || '{}'); } catch { return {}; } })();
+const readQueue = (k: string): Record<string, Doc> => { try { return JSON.parse(get(k) || '{}'); } catch { return {}; } };
+let pending: Record<string, Doc> = {};
 const savePending = () => { put(PENDING, JSON.stringify(pending)); set({ pending: Object.keys(pending).length }); };
 function queue(d: Doc) {
   pending[`${d.kind}:${d.id}`] = d;
@@ -112,10 +114,19 @@ export async function resumeSync() {
   const t = await loadTeam();
   if (t.status === 401) return set({ status: 'locked', error: "You've been signed out" });
   if (t.status === 403) return location.assign('/join');
-  if (t.team) CURSOR = `kalipscout:cursor:${t.team.id}`;
-  set({
-    team: t.team?.name ?? '', role: t.me ? toSyncRole(t.me.role) : 'lead', roster: t.members, me: t.me?.name ?? '',
-  });
+  const cached = (() => { try { return JSON.parse(get(LAST_TEAM) || 'null') as Cached | null; } catch { return null; } })();
+  const r = resolveTeam(t, cached);
+  if (r.cache) put(LAST_TEAM, JSON.stringify(r.cache));
+  if (r.teamId) CURSOR = `kalipscout:cursor:${r.teamId}`;
+  PENDING = pendingKey(r.teamId);
+  pending = readQueue(PENDING);
+  if (r.teamId && get(pendingKey(null))) {
+    // Queue saved before sign-in existed (one team per device then): hand it to this team once.
+    pending = { ...readQueue(pendingKey(null)), ...pending };
+    try { localStorage.removeItem(pendingKey(null)); } catch { /* ignore */ }
+    savePending();
+  }
+  set({ team: r.team, role: r.role, roster: t.members, me: r.me });
   setLocalChangeHandler((e: Entry) => queue({ kind: 'entry', id: e.id, at: e.at, data: e }));
   setBoardRemoteHandler((k, b) => queue({ kind: 'board', id: k, at: b.at, data: b }));
   setPickRemoteHandler((k, p) => queue({ kind: 'pick', id: k, at: p.at ?? Date.now(), data: p }));

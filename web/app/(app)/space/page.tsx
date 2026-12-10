@@ -1,8 +1,8 @@
 "use client";
-// Team screen: who's on, roles, kick/promote, the join code, sign out.
+// Team screen: who's on, roles (owner, admins, lead scouts, members), kick/promote, the join code, sign out.
 import { useState } from "react";
 import { PageTitle } from "@/components/ui";
-import { canKick, canSetRole } from "@/lib/roles";
+import { canKick, canSetRole, isAdmin, ROLE_LABEL } from "@/lib/roles";
 import { useTeam, type Member } from "@/lib/team-client";
 import { SignedOut } from "@/components/app/SignedOut";
 
@@ -30,7 +30,7 @@ export default function Space() {
       </>
     );
 
-  const me = t.me, lead = me.role !== "member";
+  const me = t.me, lead = isAdmin(me.role); // join code: owner and admins
   const act = async (body: object) => { setConfirm(""); setErr(await post(body)); await reload(); };
   const online = t.members.filter((m) => m.online).length;
 
@@ -49,7 +49,13 @@ export default function Space() {
                   <div className="label truncate">{m.online ? <span className="text-good">● Online</span> : `Seen ${ago(m.lastSeen)}`} · {m.email}</div>
                 </div>
                 <RolePill role={m.role} />
-                {canSetRole(me.role, m.role) && (
+                {/* Lead scouts make assignments and set up video; the owner and admins appoint them. */}
+                {(m.role === "member" || m.role === "lead") && canSetRole(me.role, m.role, m.role === "lead" ? "member" : "lead") && (
+                  <button className="pressable btn btn-secondary h-8 px-3 text-[12px]" onClick={() => act({ op: "role", userId: m.userId, role: m.role === "lead" ? "member" : "lead" })}>
+                    {m.role === "lead" ? "Remove lead scout" : "Make lead scout"}
+                  </button>
+                )}
+                {canSetRole(me.role, m.role, m.role === "admin" ? "member" : "admin") && (
                   <button className="pressable btn btn-secondary h-8 px-3 text-[12px]" onClick={() => act({ op: "role", userId: m.userId, role: m.role === "admin" ? "member" : "admin" })}>
                     {m.role === "admin" ? "Make member" : "Make admin"}
                   </button>
@@ -102,4 +108,4 @@ const Avatar = ({ m }: { m: Member }) =>
     : <span aria-hidden className="w-9 h-9 rounded-full shrink-0 bg-selected text-selected-text grid place-items-center font-medium">{m.name.slice(0, 1).toUpperCase()}</span>;
 
 const RolePill = ({ role }: { role: Member["role"] }) =>
-  <span className={`pill ${role === "member" ? "pill-queued" : "bg-processing-bg text-processing-text"}`}>{role[0].toUpperCase() + role.slice(1)}</span>;
+  <span className={`pill ${role === "member" ? "pill-queued" : role === "lead" ? "bg-selected text-selected-text" : "bg-processing-bg text-processing-text"}`}>{ROLE_LABEL[role]}</span>;

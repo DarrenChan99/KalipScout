@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   CODE_ALPHABET, canKick, canSetRole, checkClaims, formatCode, hashToken, isCreator, newJoinCode, newToken,
-  isPublicView, normalizeCode, sessionExpiry, SESSION_DAYS, toSyncRole,
+  isAdmin, isLeadScout, isPublicView, normalizeCode, sessionExpiry, SESSION_DAYS, toSyncRole,
 } from "../lib/authcore.ts";
 
 test("session token: random, hashed, 90-day expiry", () => {
@@ -39,7 +39,22 @@ test("role rules: who can kick and promote", () => {
   assert.equal(canKick("admin", "owner"), false);
   assert.equal(canSetRole("owner", "member"), true);
   assert.equal(canSetRole("owner", "owner"), false);
-  assert.equal(canSetRole("admin", "member"), false);
+  // lead scouts: the owner and admins appoint them; admins can't make admins; lead scouts can't change roles
+  assert.equal(canSetRole("owner", "member", "lead"), true);
+  assert.equal(canSetRole("owner", "lead", "admin"), true);
+  assert.equal(canSetRole("admin", "member", "lead"), true);
+  assert.equal(canSetRole("admin", "lead", "member"), true);
+  assert.equal(canSetRole("admin", "member", "admin"), false);
+  assert.equal(canSetRole("admin", "admin", "member"), false);
+  assert.equal(canSetRole("lead", "member", "lead"), false);
+  assert.equal(canSetRole("owner", "member", "owner"), false);
+  assert.equal(canKick("admin", "lead"), true);
+  assert.equal(canKick("lead", "member"), false);
+  assert.equal(toSyncRole("lead"), "lead");
+  assert.equal(toSyncRole("member"), "scout");
+  assert.ok(isLeadScout("lead") && isLeadScout("admin") && !isLeadScout("member"));
+  assert.ok(isAdmin("owner") && isAdmin("admin") && !isAdmin("lead"));
+  assert.equal(canSetRole("admin", "lead", "admin"), false); // admins appoint lead scouts, not admins
   assert.equal(toSyncRole("owner"), "lead");
   assert.equal(toSyncRole("admin"), "lead");
   assert.equal(toSyncRole("member"), "scout");

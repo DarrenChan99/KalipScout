@@ -119,7 +119,7 @@ export function Assignments({ model }: { model: Model }) {
 
   return (
     <>
-      {!canEdit && <Card><p className="muted">Only leads can change assignments. Yours are under <b>Match scouting</b>.</p></Card>}
+      {!canEdit && <Card><p className="muted">Only lead scouts and admins can change assignments. Yours are under <b>Match scouting</b>.</p></Card>}
       {canEdit && (
         <Card>
           <div className="card-head">

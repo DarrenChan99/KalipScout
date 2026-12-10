@@ -1,6 +1,6 @@
 import { sql } from "@/lib/db";
 import { authOn, getSession, requireMember } from "@/lib/auth";
-import { canKick, canSetRole, formatCode, isCreator, newJoinCode, normalizeCode, type Role } from "@/lib/authcore";
+import { canKick, canSetRole, formatCode, isAdmin, isCreator, newJoinCode, normalizeCode, type Role } from "@/lib/authcore";
 
 // Team roster and admin actions (specs/004-login-onboarding/contracts/team.md).
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
@@ -20,8 +20,8 @@ export async function GET() {
     select u.id as "userId", m.display_name as name, u.email, u.picture, m.role, m.joined_at as "joinedAt",
       u.last_seen_at as "lastSeen", u.last_seen_at > now() - interval '5 minutes' as online
     from membership m join app_user u on u.id = m.user_id where m.team_id = ${s.teamId}
-    order by (m.role = 'owner') desc, (m.role = 'admin') desc, m.display_name`;
-  const lead = s.role !== "member";
+    order by (m.role = 'owner') desc, (m.role = 'admin') desc, (m.role = 'lead') desc, m.display_name`;
+  const lead = isAdmin(s.role); // the join code is for the owner and admins
   return Response.json({
     me: { userId: s.userId, name: s.displayName, role: s.role, email: s.email, picture: s.picture },
     team: { id: team.id, name: team.name, ftcNumber: team.ftcNumber, joinCode: lead ? formatCode(team.joinCode) : undefined },
@@ -74,7 +74,7 @@ export async function POST(req: Request) {
     return Response.json({ ok: true });
   }
   if (b.op === "rotate") {
-    if (s.role === "member") return bad("Only the owner and admins can change the code.", 403);
+    if (!isAdmin(s.role)) return bad("Only the owner and admins can change the code.", 403);
     await sql`update team set join_code = ${newJoinCode()} where id = ${s.teamId}`;
     return Response.json({ ok: true });
   }
@@ -91,8 +91,10 @@ export async function POST(req: Request) {
       });
       return Response.json({ ok: true });
     }
-    if (!canSetRole(s.role, t.role) || (b.role !== "admin" && b.role !== "member")) return bad("Only the owner can change roles.", 403);
-    await sql`update membership set role = ${b.role} where team_id = ${s.teamId} and user_id = ${uid}`;
+    const to = b.role as Role;
+    if (to !== "admin" && to !== "lead" && to !== "member") return bad("Unknown role.");
+    if (!canSetRole(s.role, t.role, to)) return bad(s.role === "admin" ? "Admins can only make or unmake lead scouts." : "Only the owner and admins can change roles.", 403);
+    await sql`update membership set role = ${to} where team_id = ${s.teamId} and user_id = ${uid}`;
     return Response.json({ ok: true });
   }
   return bad("unknown op");

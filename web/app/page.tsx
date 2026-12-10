@@ -58,7 +58,7 @@ export default function Home() {
   const guest = t?.status === 401;
   const input = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { const id = setTimeout(() => setWord("KALIPSO"), 250); return () => clearTimeout(id); }, []);
+  useEffect(() => { const id = setTimeout(() => setWord("KALIPSCOUT"), 250); return () => clearTimeout(id); }, []);
 
   // Search as you type (debounced). Teams and events in parallel; either can fail on its own.
   useEffect(() => {
@@ -100,7 +100,7 @@ export default function Home() {
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(11_11_16/0.6),transparent_70%)]" />
       <div className="relative h-full flex flex-col items-center px-4 pt-[18vh] gap-7 overflow-y-auto pb-16">
         <div className="text-center">
-          <h1 className="num text-[clamp(40px,9vw,76px)] font-medium tracking-[0.18em] leading-none text-text min-h-[1em]" aria-label="Kalipso">
+          <h1 className="num text-[clamp(40px,9vw,76px)] font-medium tracking-[0.18em] leading-none text-text min-h-[1em]" aria-label="KalipScout">
             <Scramble text={word} ms={1100} />
           </h1>
           <p className="mt-3 label tracking-[0.3em] uppercase">Vision scouting for FTC</p>

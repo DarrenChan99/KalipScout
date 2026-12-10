@@ -31,7 +31,7 @@ export function AlienShip({ into, onSwallow, onSwallowed, onBump }: {
 
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    s.current.wait = 2500 + Math.random() * 4000; // first visit
+    s.current.wait = 400; // flies in right as the page opens; after that it comes back now and then
     let raf = 0, last = performance.now();
     const launch = () => {
       const k = s.current, vw = innerWidth, vh = innerHeight;

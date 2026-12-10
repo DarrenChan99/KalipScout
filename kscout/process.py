@@ -167,7 +167,8 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
             initial = robots.assign_ui(assign_frame, assign_boxes or {}, hints, team_of)
         assign_path.parent.mkdir(parents=True, exist_ok=True)
         assign_path.write_text(json.dumps({**initial, **({"_auto": True} if auto else {})}))
-    slot_tracks, flags = robots.bind_tracks(tracks, initial, hints)
+    slot_tracks, flags = robots.bind_tracks(tracks, initial, hints,
+                                           fill={t["slot"] for t in taps} if taps is not None else None)
     for slot in tap_missed:
         flags.append({"t": 0, "kind": "tap_unmatched", "slot": slot,
                       "msg": f"The {slot} tap wasn't on a detected robot at the start; {slot} may be missing or "

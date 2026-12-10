@@ -25,3 +25,4 @@ web/next-env.d.ts
 .superpowers/
 .rtk/
 calib/job-*
+.vercel

@@ -37,3 +37,12 @@ def test_step_failure_is_isolated_even_on_systemexit():
     ok, err = worker.attempt(boom)
     assert not ok and "no robots" in err
     assert worker.attempt(lambda: 7) == (True, 7)
+
+
+def test_untapped_slot_stays_empty():
+    box = lambda x: (x, 0, x + 50, 50)
+    tracks = {1: [(0.0, box(0)), (10.0, box(0))], 2: [(5.0, box(500)), (15.0, box(500))]}
+    out, flags = robots.bind_tracks(tracks, {1: "R1"}, {}, fill={"R1"})
+    assert out["R1"] and not any(out[s] for s in ("R2", "B1", "B2")) and not flags
+    out, flags = robots.bind_tracks(tracks, {1: "R1"}, {})  # CLI: no fill limit -> late fill
+    assert flags and flags[0]["kind"] == "late_fill"

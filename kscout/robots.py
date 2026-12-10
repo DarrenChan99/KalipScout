@@ -13,11 +13,12 @@ def _center(box):
     return (x1 + x2) / 2, (y1 + y2) / 2
 
 
-def bind_tracks(tracks: dict, initial: dict, hints: dict):
+def bind_tracks(tracks: dict, initial: dict, hints: dict, fill=None):
     """tracks {id: [(t, box)]}, initial {id: slot}, hints {id: 'red'|'blue'}.
 
     A track that starts after a slot's track was lost is bound to the nearest lost slot of the
     same alliance (if the hint knows it). Returns ({slot: [(t, box)]}, flags).
+    fill: slots allowed to late-fill (None = all); web jobs pass the tapped slots so an untapped slot stays empty.
     """
     # ponytail: nearest-same-alliance re-association; a Swap button in Match Review fixes misses
     bound = {tid: s for tid, s in initial.items() if tid in tracks}
@@ -37,7 +38,7 @@ def bind_tracks(tracks: dict, initial: dict, hints: dict):
         h = hints.get(tid)
         lost = [s for s, (te, _) in last.items() if te < t0]
         same = [s for s in lost if slot_alliance(s) == h] if h else lost
-        empty = [s for s in SLOTS if s not in last and (not h or slot_alliance(s) == h)]
+        empty = [s for s in SLOTS if s not in last and (fill is None or s in fill) and (not h or slot_alliance(s) == h)]
         lost = same or ([] if empty else lost)  # wrong-alliance rebind only if no same-alliance slot is free
         if not lost:  # nobody to re-attach to: maybe a robot that was never assigned at the start
             if empty and seq[-1][0] - t0 >= MIN_FILL_S:

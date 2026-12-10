@@ -103,3 +103,34 @@ export async function livestreamsByDay(season: number, code: string): Promise<{ 
     'query($s:Int!,$c:String!){ e: eventByCode(season:$s,code:$c){ livestreamsByDay{ day liveStreamURL } } }', { s: season, c: code }, 8000);
   return (d.e?.livestreamsByDay ?? []).filter((x) => x.liveStreamURL);
 }
+
+export type TeamHit = { number: number; name: string; location: { city: string | null; state: string | null; country: string | null } | null };
+
+/** Teams by number or name, for the home page search. */
+export async function searchTeams(q: string): Promise<TeamHit[]> {
+  const d = await gql<{ teamsSearch: TeamHit[] }>(
+    'query($q:String!){ teamsSearch(searchText:$q, limit:8){ number name location{ city state country } } }', { q }, 8000);
+  return d.teamsSearch ?? [];
+}
+
+export type TeamSeason = {
+  number: number; name: string; rookieYear: number | null; location: { city: string | null; state: string | null } | null;
+  stats: { opr: number; rank: number; of: number; auto: number; tele: number; eg: number } | null;
+  events: { code: string; name: string; start: string }[];
+};
+
+/** One team's season at a glance: exact OPR and parts, world rank, and the events it went to. */
+export async function teamSeason(n: number, season: number): Promise<TeamSeason | null> {
+  const d = await gql<{ t: { number: number; name: string; rookieYear: number | null; location: TeamSeason['location']; quickStats: QS; events: { eventCode: string; event: { name: string; start: string } | null }[] } | null }>(
+    `query($n:Int!,$s:Int!){ t: teamByNumber(number:$n){ number name rookieYear location{ city state }
+      quickStats(season:$s){ tot{ value rank } auto{ value } dc{ value } eg{ value } count } events(season:$s){ eventCode event{ name start } } } }`,
+    { n, s: season }, 10000);
+  const t = d.t;
+  if (!t) return null;
+  const q = t.quickStats;
+  return {
+    number: t.number, name: t.name, rookieYear: t.rookieYear, location: t.location,
+    stats: q?.tot.value != null ? { opr: q.tot.value, rank: q.tot.rank, of: q.count, auto: q.auto?.value ?? 0, tele: teleOnly(q) ?? 0, eg: q.eg?.value ?? 0 } : null,
+    events: t.events.map((e) => ({ code: e.eventCode, name: e.event?.name ?? e.eventCode, start: e.event?.start ?? '' })).sort((a, b) => a.start.localeCompare(b.start)),
+  };
+}

@@ -4,7 +4,7 @@ import type { Outlook } from '../lib/sim';
 import type { ScoutSummary } from '../lib/store';
 import { useBoard } from '../lib/board';
 import { Card, TeamNum } from '../components/ui';
-import { Gaussians, SplitBar, StackBar, StackLegend, TierPill } from '../components/charts';
+import { Gaussians, SplitBar, StackBar, StackLegend, EpaNum } from '../components/charts';
 import { allianceSurprise } from './MatchTable';
 import { SLOT_NAMES } from './Assign';
 import { usePlay, videoFor } from './Video';
@@ -106,8 +106,8 @@ export function MatchPage({ model, m, look, scout }: { model: Model; m: MatchRow
               return (
                 <li key={n}>
                   <div className="bringtop">
-                    <span className="chip"><span className="bar" style={{ background: `var(--${a})` }} /><TeamNum model={model} num={n} />{o && <TierPill tier={o.tier} />}</span>
-                    <span className="num">{fmt(e?.tot)}</span>
+                    <span className="chip"><span className="bar" style={{ background: `var(--${a})` }} /><TeamNum model={model} num={n} /></span>
+                    <span className="num"><EpaNum value={fmt(e?.tot)} pct={o?.pct} /></span>
                   </div>
                   {e && <StackBar auto={e.auto} tele={e.tele} eg={e.eg} max={max} height={6} />}
                 </li>

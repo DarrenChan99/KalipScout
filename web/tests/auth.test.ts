@@ -59,7 +59,7 @@ test("id_token claims and team creators", () => {
 });
 
 test("public views: events and matches open, scouting and writes need sign-in", () => {
-  for (const p of ["/events", "/events/2026", "/events/2026/USCANOSAQ", "/events/2026/USCANOSAQ/matches",
+  for (const p of ["/", "/events", "/events/2026", "/events/2026/USCANOSAQ", "/events/2026/USCANOSAQ/matches",
     "/events/2026/USCANOSAQ/match/Q12", "/events/2026/USCANOSAQ/team/23346", "/events/2026/USCANOSAQ/rankings"])
     assert.ok(isPublicView(p, "GET"), p);
   for (const p of ["/events/2026/USCANOSAQ/scout", "/events/2026/USCANOSAQ/picklist", "/events/2026/USCANOSAQ/data",
@@ -70,4 +70,5 @@ test("public views: events and matches open, scouting and writes need sign-in", 
   assert.ok(isPublicView("/api/norcal", "GET"));
   assert.ok(!isPublicView("/api/first", "POST"));
   assert.ok(!isPublicView("/events/2026/USCANOSAQ", "POST")); // server actions stay gated
+  assert.ok(!isPublicView("/", "POST"));
 });

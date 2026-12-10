@@ -1,6 +1,5 @@
 // Chart kit, ported from Darren's kscout dashboard (DESIGN.md "Charts"). Hand-drawn SVG/CSS.
 import type { ReactNode } from 'react';
-import type { Tier } from '../lib/sim';
 
 const pct0 = (p: number) => `${Math.round(p * 100)}%`;
 
@@ -76,26 +75,29 @@ export function Delta({ from, to }: { from: number | null; to: number }) {
   return d > 0 ? <span className="num delta good">▲{d}</span> : <span className="num delta bad">▼{-d}</span>;
 }
 
-const TIER_VAR: Record<Tier, string> = {
-  Elite: 'var(--tier-elite)', Strong: 'var(--tier-strong)', Average: 'var(--tier-average)', Developing: 'var(--tier-developing)',
-};
-const TIER_ICON: Record<Tier, ReactNode> = {
-  Elite: <path d="M3 8l4.5 4L12 4.5 16.5 12 21 8l-2 11H5Z" />,
-  Strong: <path d="M13.5 2 4 14h7l-1.5 8L19 10h-7Z" />,
-  Average: <circle cx="12" cy="12" r="5" />,
-  Developing: <path d="M12 21v-9M12 12C12 8 9 6 4 6c0 4 3 6 8 6M12 10c0-3 2.5-5 7-5 0 3.5-2.5 5-7 5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />,
-};
-/** Just the tier icon, tinted by the tier ramp. */
-export function TierIcon({ tier, size = 12 }: { tier: Tier; size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden fill="currentColor" style={{ color: TIER_VAR[tier], flex: 'none' }}>{TIER_ICON[tier]}</svg>;
+// EPA colour: where a team sits among the teams it is compared with, from red (bottom) through amber and
+// green to blue and purple (the very top). Light tints, so the number reads on the dark cards.
+const STOPS: [number, [number, number, number]][] = [
+  [0, [248, 113, 113]],   // red
+  [0.25, [251, 191, 36]], // amber
+  [0.5, [74, 222, 128]],  // green
+  [0.78, [96, 165, 250]], // blue
+  [1, [192, 132, 252]],   // purple
+];
+/** Colour for a percentile, 0 = worst, 100 = best. */
+export function epaColor(pct: number) {
+  const p = Math.min(1, Math.max(0, pct / 100));
+  let i = 1;
+  while (i < STOPS.length - 1 && p > STOPS[i][0]) i++;
+  const [p0, c0] = STOPS[i - 1], [p1, c1] = STOPS[i], k = (p - p0) / (p1 - p0 || 1);
+  return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * k)).join(' ')})`;
 }
-
-export function TierPill({ tier }: { tier: Tier }) {
-  return (
-    <span className="tier" data-tip={`${tier}: by EPA at this event (Elite top 5%, Strong top 25%, Average top 60%)`}>
-      <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden fill="currentColor" style={{ color: TIER_VAR[tier] }}>{TIER_ICON[tier]}</svg>{tier}
-    </span>
-  );
+const topWord = (pct: number) => `top ${Math.max(1, Math.round(100 - pct))}%`;
+/** A number highlighted in its EPA colour. `pct` 0–100; `of` says what it is ranked against, for the tooltip. */
+export function EpaNum({ value, pct, of = 'at this event', className = '' }: { value: ReactNode; pct?: number | null; of?: string; className?: string }) {
+  if (pct == null) return <span className={className}>{value}</span>;
+  const c = epaColor(pct);
+  return <span className={`epahl ${className}`} style={{ color: c, background: `color-mix(in oklab, ${c} 14%, transparent)` }} data-tip={`${topWord(pct)} ${of}`}>{value}</span>;
 }
 
 const pdf = (x: number, m: number, s: number) => Math.exp(-0.5 * ((x - m) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));

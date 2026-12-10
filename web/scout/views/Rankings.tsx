@@ -3,7 +3,7 @@ import { fmt, sosWord, type Model, type TeamRow } from '../lib/model';
 import type { Outlook } from '../lib/sim';
 import type { ScoutSummary } from '../lib/store';
 import { Empty, Spark, TeamNum } from '../components/ui';
-import { Delta, MiniCols, ProbBar, StackBar, StackLegend, TierPill } from '../components/charts';
+import { Delta, MiniCols, ProbBar, StackBar, StackLegend, EpaNum } from '../components/charts';
 
 type Key = 'place' | 'num' | 'epa' | 'auto' | 'tele' | 'eg' | 'opr' | 'rec' | 'sos' | 'other' | 'now' | 'pred' | 'top4';
 export type Source = 'match' | 'scout';
@@ -112,10 +112,9 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                         <span className="teamcell">
                           <TeamNum model={model} num={t.num} />
                           <span className="tname">{t.name}</span>
-                          {o && <TierPill tier={o.tier} />}
                         </span>
                       </td>
-                      <td className="r num epa">{fmt(e?.tot)}</td>
+                      <td className="r num epa"><EpaNum value={fmt(e?.tot)} pct={o?.pct} /></td>
                       {details ? <>
                         <td className="r num">{fmt(e?.auto)}</td>
                         <td className="r num">{fmt(e?.tele)}</td>
@@ -170,10 +169,10 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                   <a className="rowlink" href={`/events/${model.ev.season}/${model.ev.code}/team/${t.num}`}>
                     <span className="num label pos">{place.get(t.num) ?? '–'}</span>
                     <span className="who">
-                      <span className="whotop"><b className="num">{t.num}</b>{o && <TierPill tier={o.tier} />}</span>
+                      <span className="whotop"><b className="num">{t.num}</b></span>
                       <span className="tname">{t.name}</span>
                     </span>
-                    <span className="bignum"><b className="num">{fmt(e?.tot)}</b><span className="label">EPA</span></span>
+                    <span className="bignum"><b className="num"><EpaNum value={fmt(e?.tot)} pct={o?.pct} /></b><span className="label">EPA</span></span>
                   </a>
                   {e && <div className="indent"><StackBar auto={e.auto} tele={e.tele} eg={e.eg} max={maxEpa} height={6} /></div>}
                   {o && (
@@ -195,7 +194,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
       )}
       <p className="label pad foot">
         {left ? `Predicted rank and P(top 4) come from 2,000 simulations of the ${left} remaining quals (wins, then points). ` : ''}
-        For current events, each team starts from its season OPR, or a projection from past seasons if it has no results yet, so early matches move it less. Tiers are by EPA at this event. Hover a team number for its name; click a column to sort.
+        For current events, each team starts from its season OPR, or a projection from past seasons if it has no results yet, so early matches move it less. EPA colours go from red (bottom of this event) through amber and green to blue and purple (the top). Hover a team number for its name; click a column to sort.
       </p>
     </section>
   );

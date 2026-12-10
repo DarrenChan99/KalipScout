@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useTeam } from "@/lib/team-client";
 
 const I = {
+  home: <><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4-4" /></>,
   events: <path d="M4 7h16M4 7v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7M4 7l1-3h14l1 3M9 12h6" />,
   teams: <><circle cx="9" cy="9" r="3.2" /><circle cx="16.5" cy="10" r="2.5" /><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5M15 14.6c2.3-.3 4.4.9 5.3 3.4" /></>,
   record: <circle cx="12" cy="12" r="5" fill="currentColor" stroke="none" />,
@@ -12,11 +13,15 @@ const I = {
 type Key = keyof typeof I;
 
 const TABS: { key: Key; label: string; href: string; on: (p: string) => boolean }[] = [
+  { key: "home", label: "Home", href: "/", on: (p) => p === "/" },
   { key: "events", label: "Events", href: "/events", on: (p) => p.startsWith("/events") },
   { key: "teams", label: "Teams", href: "/teams", on: (p) => p.startsWith("/teams") },
   { key: "record", label: "Record", href: "/record", on: (p) => p.startsWith("/record") },
   { key: "team", label: "Team", href: "/space", on: (p) => p.startsWith("/space") },
 ];
+
+// Phone order keeps the round Record button in the middle.
+const PHONE: Key[] = ["home", "events", "record", "teams", "team"];
 
 const Icon = ({ k, size = 22 }: { k: Key; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7}
@@ -33,7 +38,7 @@ export function Sidebar() {
     <aside className="hidden md:flex relative z-20 w-[240px] shrink-0 sticky top-0 h-screen flex-col gap-6 p-4 bg-sidebar/80 backdrop-blur-md border-r border-hairline">
       <Brand />
       <nav className="flex flex-col gap-0.5">
-        {TABS.filter((x) => !guest || x.key === "events").map((t) => {
+        {TABS.filter((x) => !guest || x.key === "events" || x.key === "home").map((t) => {
           const on = t.on(p);
           return (
             <Link key={t.key} href={t.href} aria-current={on ? "page" : undefined}
@@ -64,14 +69,14 @@ export function Sidebar() {
 
 function Brand() {
   return (
-    <div className="flex items-center gap-2.5 px-2 pt-1">
+    <Link href="/" aria-label="KalipScout home" className="pressable flex items-center gap-2.5 px-2 pt-1">
       {/* eslint-disable-next-line @next/next/no-img-element -- static SVG, no optimisation needed */}
       <img src="/logo.svg" alt="" width={56} height={26} className="shrink-0" />
       <div className="leading-tight whitespace-nowrap">
         <div className="text-[15px] font-semibold display">KalipScout</div>
         <div className="label">Vision scouting for FTC</div>
       </div>
-    </div>
+    </Link>
   );
 }
 
@@ -81,7 +86,9 @@ export function TabBar() {
   if (t?.status === 401) // guest: Events, and a way in
     return (
       <nav className="md:hidden glass fixed bottom-0 inset-x-0 z-40 border-t border-hairline pb-[max(env(safe-area-inset-bottom),8px)]">
-        <ul className="grid grid-cols-2 h-[56px]">
+        <ul className="grid grid-cols-3 h-[56px]">
+          <li><Link href="/" className="pressable h-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-text-label">
+            <Icon k="home" />Home</Link></li>
           <li><Link href="/events" aria-current={p.startsWith("/events") ? "page" : undefined}
             className="pressable h-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-text">
             <span className="text-[#9D86FF]"><Icon k="events" /></span>Events</Link></li>
@@ -92,8 +99,8 @@ export function TabBar() {
     );
   return (
     <nav className="md:hidden glass fixed bottom-0 inset-x-0 z-40 border-t border-hairline pb-[max(env(safe-area-inset-bottom),8px)]">
-      <ul className="grid grid-cols-4 h-[56px]">
-        {TABS.map((t) => {
+      <ul className="grid grid-cols-5 h-[56px]">
+        {PHONE.map((k) => TABS.find((x) => x.key === k)!).map((t) => {
           const on = t.on(p);
           if (t.key === "record")
             return (

@@ -1,5 +1,6 @@
-// FTCScout GraphQL client. Docs: https://ftcscout.org/api
-const API = '/api/ftcscout'; // same-origin proxy with a shared server cache (web/app/api/ftcscout)
+// Event data from FIRST's FTC Events API, via the same-origin cached proxy (web/app/api/first).
+// Shapes match FTCScout's, which the screens were first built on.
+const API = '/api/first';
 
 export type Alliance = 'Red' | 'Blue';
 
@@ -61,60 +62,27 @@ export const SEASONS = [
   { year: 2023, label: '2023–24 CENTERSTAGE' },
   { year: 2022, label: '2022–23 POWERPLAY' },
 ];
-const YEARS = SEASONS.map((s) => s.year);
 
-// Endgame field differs by season. In 2024+ it is part of dcPoints; in 2022–23 it is separate.
-const EG: Record<number, string> = {
-  2022: 'egPoints',
-  2023: 'egPoints',
-  2024: 'dcParkPoints',
-  2025: 'dcBasePoints',
-  2026: 'dcParkPoints',
-};
-// Bonus ranking points, in the order shown as dots.
-const RP: Record<number, string[]> = {
-  2025: ['movementRp', 'goalRp', 'patternRp'],
-  2026: ['swarmRp', 'pollinator1Rp', 'pollinator2Rp'],
-};
+// Bonus ranking point names, in the order shown as dots (rpA, rpB, rpC).
 export const RP_NAMES: Record<number, string[]> = {
   2025: ['Movement', 'Goal', 'Pattern'],
   2026: ['Swarm', 'Pollinator 1', 'Pollinator 2'],
 };
 
-function allianceFields(y: number) {
-  const rp = (RP[y] ?? []).map((f, i) => `rp${'ABC'[i]}:${f}`).join(' ');
-  return `{ auto:autoPoints eg:${EG[y]} np:totalPointsNp total:totalPoints ${rp} }`;
-}
-
-const EVENT_QUERY = `query($season:Int!,$code:String!){ eventByCode(season:$season,code:$code){
-  season code name start end type timezone liveStreamURL livestreamsByDay{ day liveStreamURL } location{ venue city state }
-  teams{ teamNumber team{ name } stats{ ${YEARS.map((y) => `...on TeamEventStats${y}{ rank wins losses ties }`).join(' ')} } }
-  matches{ id matchNum series tournamentLevel description hasBeenPlayed scheduledStartTime actualStartTime
-    teams{ teamNumber alliance station noShow dq }
-    scores{ ${YEARS.map((y) => `...on MatchScores${y}{ red${allianceFields(y)} blue${allianceFields(y)} }`).join(' ')} } } } }`;
-
-export async function gql<T>(query: string, variables: object, onTick?: (sec: number) => void): Promise<T> {
+/** GET /api/first with a progress tick and plain-English errors. */
+export async function getJSON<T>(params: Record<string, string | number>, onTick?: (sec: number) => void): Promise<T> {
   const ctl = new AbortController();
   const t0 = Date.now();
   const tick = onTick ? setInterval(() => onTick(Math.round((Date.now() - t0) / 1000)), 1000) : undefined;
   const kill = setTimeout(() => ctl.abort(), 150_000);
   try {
-    const r = await fetch(API, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ query, variables }),
-      signal: ctl.signal,
-    });
-    if (!r.ok) throw new Error(`FTCScout answered ${r.status}. It may be overloaded; try again in a minute.`);
-    const j = await r.json();
-    if (j.errors?.length) {
-      const m = String(j.errors[0].message);
-      throw new Error(/too many clients|timeout|connection/i.test(m) ? 'FTCScout is busy right now. Try again in a minute.' : m);
-    }
-    return j.data as T;
+    const r = await fetch(`${API}?${new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]))}`, { signal: ctl.signal });
+    const j = await r.json().catch(() => null);
+    if (!r.ok) throw new Error(j?.error ?? `FIRST's API answered ${r.status}. Try again in a minute.`);
+    return j as T;
   } catch (e) {
-    if ((e as Error).name === 'AbortError') throw new Error('FTCScout took over 2.5 minutes to answer. Try again shortly.');
-    if (e instanceof TypeError) throw new Error('Could not reach FTCScout. Check your connection.');
+    if ((e as Error).name === 'AbortError') throw new Error('FIRST took over 2.5 minutes to answer. Try again shortly.');
+    if (e instanceof TypeError) throw new Error('Could not reach the server. Check your connection.');
     throw e;
   } finally {
     clearInterval(tick);
@@ -134,8 +102,7 @@ export function cachedEvent(season: number, code: string): { ev: RawEvent; at: n
 }
 
 export async function fetchEvent(season: number, code: string, onTick?: (s: number) => void): Promise<RawEvent | null> {
-  const d = await gql<{ eventByCode: RawEvent | null }>(EVENT_QUERY, { season, code }, onTick);
-  const ev = d.eventByCode;
+  const ev = await getJSON<RawEvent | null>({ kind: 'event', season, code }, onTick);
   if (ev) {
     try {
       localStorage.setItem(cacheKey(season, code), JSON.stringify({ ev, at: Date.now() }));
@@ -147,10 +114,5 @@ export async function fetchEvent(season: number, code: string, onTick?: (s: numb
 }
 
 export async function searchEvents(season: number, text: string, onTick?: (s: number) => void) {
-  const d = await gql<{ eventsSearch: EventHit[] }>(
-    'query($s:Int!,$q:String!){ eventsSearch(season:$s,searchText:$q,limit:12){ code name start type } }',
-    { s: season, q: text },
-    onTick,
-  );
-  return d.eventsSearch ?? [];
+  return getJSON<EventHit[]>({ kind: 'search', season, q: text }, onTick);
 }

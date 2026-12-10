@@ -1,4 +1,4 @@
-// A made-up event for trying the app when FTCScout is unreachable. Teams and scores are random.
+// A made-up event for trying the app when FIRST's API is unreachable. Teams and scores are random.
 import type { RawEvent, RawMatch } from './api';
 
 export const SAMPLE_CODE = 'SAMPLE';

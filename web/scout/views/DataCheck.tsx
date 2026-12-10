@@ -33,7 +33,7 @@ export function DataCheck({ model, entries }: { model: Model; entries: Entry[] }
     <Card>
       <div className="card-head">
         <h2>Data check</h2>
-        <p className="muted">Scouted alliance totals vs FTCScout (no penalties). Off by more than 25% (or 10 points) is flagged.</p>
+        <p className="muted">Scouted alliance totals vs FIRST's official scores (no penalties). Off by more than 25% (or 10 points) is flagged.</p>
       </div>
       <p className="small">
         {full.length} alliances fully scouted

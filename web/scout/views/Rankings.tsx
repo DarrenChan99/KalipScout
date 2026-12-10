@@ -63,7 +63,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
         <div className="headright">
           <StackLegend />
           <div className="seg" role="tablist" aria-label="EPA source">
-            <button role="tab" aria-selected={src === 'match'} onClick={() => pickSrc('match')} data-tip="From official match scores (FTCScout)">From matches</button>
+            <button role="tab" aria-selected={src === 'match'} onClick={() => pickSrc('match')} data-tip="From official match scores (FIRST)">From matches</button>
             <button role="tab" aria-selected={src === 'scout'} onClick={() => pickSrc('scout')} data-tip="From your scouts' entries, robot by robot">From scouting</button>
           </div>
         </div>

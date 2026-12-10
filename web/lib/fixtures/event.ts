@@ -1,6 +1,6 @@
-// Event model built from an FTCScout `eventByCode` response (live via lib/ftcscout.ts; tests use the
+// Event model built from an FTCScout-shaped event (live via lib/live.ts from FIRST; tests use the
 // frozen USCANOBEQ.raw.json snapshot of NorCal Berkeley QT, 2026-12-06).
-// ponytail: EPA stand-in = FTCScout event OPR, else season quickStats; OPR covers the whole event so a
+// ponytail: EPA stand-in = event OPR, else season quickStats (live: best season OPR from FIRST); OPR covers the whole event so a
 // `played` replay cut leaks later matches into "predicted", and after a team's first match event OPR is noisy.
 // Swap for Neon epa_team after the statcube port.
 import { redWinProb, scoreSigma, SEASON_PARAMS as P } from "../epa/winProbability.ts";
@@ -57,7 +57,7 @@ function tierOf(pct: number): Tier {
   return pct >= 95 ? "Elite" : pct >= 75 ? "Strong" : pct >= 40 ? "Average" : "Developing";
 }
 
-/** `played` (optional) replays the event cut after that qual; by default a match is played once FTCScout has scores. */
+/** `played` (optional) replays the event cut after that qual; by default a match is played once it has scores. */
 export function loadEvent(ev: RawEvent, code: string, played = Infinity): EventData {
   // ponytail: a team with no event OPR and no season stats counts as 0 EPA.
   const epa = new Map(ev.teams.map((t) => {

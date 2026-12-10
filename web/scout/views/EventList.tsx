@@ -32,8 +32,8 @@ export function EventList({ season, open }: { season: number; open: (season: num
   useEffect(() => {
     let live = true;
     setList(cachedList(season, region));
-    setStatus({ text: 'Loading events from FTCScout…' });
-    fetchList(season, region, (s) => live && setStatus({ text: `Loading events from FTCScout… ${s}s` }))
+    setStatus({ text: 'Loading events from FIRST…' });
+    fetchList(season, region, (s) => live && setStatus({ text: `Loading events from FIRST… ${s}s` }))
       .then((l) => { if (live) { setList(l); setStatus(null); } })
       .catch((e) => live && setStatus({ text: (e as Error).message, err: true }));
     return () => { live = false; };
@@ -110,11 +110,11 @@ export function EventList({ season, open }: { season: number; open: (season: num
         <input className="evfilter" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by name, city or team" />
         {list && <span className="label num">{shown} events</span>}
       </div>
-      {statErr && <p className="small bad">Couldn't load every team's strength from FTCScout. <button className="link" onClick={() => setTick((t) => t + 1)}>Try again</button></p>}
+      {statErr && <p className="small bad">Couldn't load every team's strength from FIRST. <button className="link" onClick={() => setTick((t) => t + 1)}>Try again</button></p>}
       {status && <p className={`small ${status.err ? 'bad' : 'muted'}`}>{status.text} {status.err && <button className="link" onClick={() => setTick((t) => t + 1)}>Try again</button>}</p>}
 
       {!list ? <div className="card sk-table skeleton" /> : !weeks.length ? (
-        <div className="card"><p className="empty">{q ? 'No events match that filter.' : all ? 'FTCScout lists no competitions for this region and season yet.' : 'No upcoming events. Turn off Upcoming only to see finished ones.'}</p></div>
+        <div className="card"><p className="empty">{q ? 'No events match that filter.' : all ? 'FIRST lists no competitions for this region and season yet.' : 'No upcoming events. Turn off Upcoming only to see finished ones.'}</p></div>
       ) : (
         <>
           <div className="weekbar glass">
@@ -151,7 +151,7 @@ export function EventList({ season, open }: { season: number; open: (season: num
               </ul>
             </section>
           ))}
-          <p className="label">Strength is each team's season-wide OPR from FTCScout, compared with all {list.active.toLocaleString()} active teams: Elite top 5%, Strong top 25%. Up to 4 of the strongest teams going are shown. Click an event to open it.</p>
+          <p className="label">Strength is each team's best single-event OPR this season (from FIRST's results), compared with all {list.active.toLocaleString()} active teams: Elite top 5%, Strong top 25%. Up to 4 of the strongest teams going are shown. Click an event to open it.</p>
         </>
       )}
     </section>

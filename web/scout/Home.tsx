@@ -34,7 +34,7 @@ export function Home() {
     <div className="home">
       <header className="pagehead row-end">
         <div>
-          <div className="label">FTC ratings and scouting · data from FTCScout</div>
+          <div className="label">FTC ratings and scouting · data from FIRST</div>
           <h1 className="display">Events</h1>
         </div>
         <label className="chipsel">
@@ -74,7 +74,7 @@ export function Home() {
             <li key={h.code}><button onClick={() => open(season, h.code)}><b>{h.name}</b><span>{h.code} · {h.start} · {h.type}</span></button></li>
           ))}</ul>
         )}
-        <p className="small">FTCScout down or no event handy? <a href={`/events/2026/${SAMPLE_CODE}`}>Open a sample event with made-up data</a>.</p>
+        <p className="small">Server down or no event handy? <a href={`/events/2026/${SAMPLE_CODE}`}>Open a sample event with made-up data</a>.</p>
       </Card>
     </div>
   );

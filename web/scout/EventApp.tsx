@@ -56,9 +56,9 @@ export function EventView({ route }: { route: Route }) {
 
   const refresh = useCallback(async () => {
     if (isSample) return;
-    setStatus({ text: 'Loading from FTCScout…' });
+    setStatus({ text: 'Loading from FIRST…' });
     try {
-      const fresh = await fetchEvent(season, code, (s) => setStatus({ text: `Loading from FTCScout… ${s}s (it can be slow at busy times)` }));
+      const fresh = await fetchEvent(season, code, (s) => setStatus({ text: `Loading from FIRST… ${s}s` }));
       if (!fresh) { setMissing(true); setStatus(null); return; }
       setEv(fresh);
       setCachedAt(Date.now());
@@ -81,7 +81,7 @@ export function EventView({ route }: { route: Route }) {
   const [playing, setPlaying] = useState<MatchRow | null>(null);
   const strength = useSeasonStrength(model);
 
-  if (missing && !ev) return <Card><Empty>No {season} event with code {code} on FTCScout. <a href="/events">Go back</a> and check the season and code.</Empty></Card>;
+  if (missing && !ev) return <Card><Empty>No {season} event with code {code} in FIRST's records. <a href="/events">Go back</a> and check the season and code.</Empty></Card>;
   if (!model) return <Skeleton text={status?.text} err={status?.err} retry={refresh} />;
 
   const base = `/events/${season}/${encodeURIComponent(code)}`;

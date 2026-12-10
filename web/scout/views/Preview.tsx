@@ -53,7 +53,7 @@ export function Preview({ model, s }: { model: Model; s: Strength }) {
   return (
     <section className="card flush">
       <div className="card-head pad"><h2>Teams going</h2><span className="label">Sorted by season results. EPA starts once matches are played.</span></div>
-      {s.err && <p className="small bad pad">Couldn't load every team's season results from FTCScout.</p>}
+      {s.err && <p className="small bad pad">Couldn't load every team's season results from FIRST.</p>}
       <div className="scroll">
         <table className="data rk">
           <thead><tr><th className="w-num">#</th><th className="l">Team</th><th className="r">Season OPR</th><th className="r">World rank</th><th className="l">Tier</th></tr></thead>
@@ -73,7 +73,7 @@ export function Preview({ model, s }: { model: Model; s: Strength }) {
           </tbody>
         </table>
       </div>
-      <p className="label pad foot">Season OPR is each team's best estimate across this season's events on FTCScout. Tiers compare with all {s.active?.toLocaleString() ?? '…'} active teams: Elite top 5%, Strong top 25%, Average top 60%.</p>
+      <p className="label pad foot">Season OPR is each team's best single-event OPR this season, computed from FIRST's official results (so it can differ a little from ftcscout.org). Tiers compare with all {s.active?.toLocaleString() ?? '…'} active teams: Elite top 5%, Strong top 25%, Average top 60%.</p>
     </section>
   );
 }

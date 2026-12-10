@@ -1,4 +1,4 @@
-// Match videos. FTCScout lists each event's livestream (per day) and when each match actually started.
+// Match videos. FIRST lists each event's livestream and when each match actually started.
 // Tell KalipScout where one match starts in the video, and every other match that day lines up from
 // the start times. Leads can also paste a link for a single match.
 import { createContext, useContext, useMemo, useState } from 'react';
@@ -57,7 +57,7 @@ export const showTime = (sec: number) => {
 
 const when = (m: MatchRow) => m.actual ?? m.sched;
 
-/** The day's stream link: the lead's override, else FTCScout's. */
+/** The day's stream link: the lead's override, else FIRST's. */
 export function streamFor(model: Model, board: Board, day: string) {
   return board.video.days[day]?.url || model.ev.livestreamsByDay?.find((d) => d.day === day)?.liveStreamURL || model.ev.liveStreamURL || '';
 }
@@ -153,9 +153,9 @@ export function VideoSetup({ model }: { model: Model }) {
     <Card>
       <details>
         <summary>Match videos <span className="muted small">· {withVideo} of {playedN} played matches line up</span></summary>
-        {!days.length ? <p className="muted">FTCScout has no match times for this event yet, so videos can't line up. You can still set a link per match from its ▶ button.</p> : (
+        {!days.length ? <p className="muted">FIRST has no match times for this event yet, so videos can't line up. You can still set a link per match from its ▶ button.</p> : (
           <>
-            <p className="muted">FTCScout gives the livestream and when each match started. Find any one match in the video, enter where it starts, and every other match that day lines up. Works for YouTube streams.{!canEdit && ' Only leads can change this.'}</p>
+            <p className="muted">FIRST gives the livestream and when each match started. Find any one match in the video, enter where it starts, and every other match that day lines up. Works for YouTube streams.{!canEdit && ' Only leads can change this.'}</p>
             {days.map(([day, ms]) => <DaySetup key={day} model={model} board={board} day={day} matches={ms} canEdit={canEdit} />)}
           </>
         )}

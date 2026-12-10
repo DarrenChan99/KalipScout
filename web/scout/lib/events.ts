@@ -1,5 +1,5 @@
-// Season event list for one region, with each event's registered teams and their season stats from FTCScout.
-import { gql } from './api';
+// Season event list for one region, with each event's registered teams and their season stats, from FIRST.
+import { getJSON } from './api';
 import { tierOf, type Tier } from './sim';
 
 export interface ListTeam { num: number; name: string }
@@ -10,19 +10,6 @@ export interface ListEvent {
 }
 export interface EventList { season: number; region: string; at: number; active: number; events: ListEvent[] }
 
-interface RawListEvent {
-  code: string; name: string; start: string; end: string; type: string;
-  location: { city?: string | null; state?: string | null } | null;
-  liveStreamURL: string | null;
-  teams: { teamNumber: number; team: { name: string } | null }[];
-}
-
-const Q = `query($s:Int!,$r:RegionOption!){
-  active: activeTeamsCount(season:$s)
-  eventsSearch(season:$s,region:$r,type:Competition,limit:1000){
-    code name start end type liveStreamURL location{ city state }
-    teams{ teamNumber team{ name } } } }`;
-
 const key = (season: number, region: string) => `ftcscout:events:${season}:${region}`;
 
 export function cachedList(season: number, region: string): EventList | null {
@@ -31,13 +18,13 @@ export function cachedList(season: number, region: string): EventList | null {
 
 const inflight = new Map<string, Promise<EventList>>();
 
-/** One request per region at a time; FTCScout turns away bursts of heavy queries, so retry once when it's busy. */
+/** One request per region at a time; retry once when FIRST is busy. */
 export function fetchList(season: number, region: string, onTick?: (s: number) => void): Promise<EventList> {
   const k = key(season, region);
   let p = inflight.get(k);
   if (!p) {
     p = load(season, region, onTick).catch(async (e) => {
-      if (!/busy/i.test((e as Error).message)) throw e;
+      if (!/answer/i.test((e as Error).message)) throw e;
       await new Promise((r) => setTimeout(r, 4000));
       return load(season, region, onTick);
     }).finally(() => inflight.delete(k));
@@ -47,13 +34,7 @@ export function fetchList(season: number, region: string, onTick?: (s: number) =
 }
 
 async function load(season: number, region: string, onTick?: (s: number) => void): Promise<EventList> {
-  const d = await gql<{ active: number; eventsSearch: RawListEvent[] }>(Q, { s: season, r: region }, onTick);
-  const active = d.active || 1;
-  const events = d.eventsSearch.map((e): ListEvent => ({
-    code: e.code, name: e.name, start: e.start, end: e.end, type: e.type,
-    city: [e.location?.city, e.location?.state].filter(Boolean).join(', '), stream: e.liveStreamURL || null,
-    teams: e.teams.map((t) => ({ num: t.teamNumber, name: t.team?.name ?? '' })),
-  }));
+  const { active, events } = await getJSON<{ active: number; events: ListEvent[] }>({ kind: 'region', season, region }, onTick);
   const list = { season, region, at: Date.now(), active, events };
   // Keep the cache small: big regions can be several hundred KB
   try { localStorage.setItem(key(season, region), JSON.stringify(list)); }
@@ -61,57 +42,49 @@ async function load(season: number, region: string, onTick?: (s: number) => void
   return list;
 }
 
-// Season stats come separately in small batches: asking for every team's stats inside the events query
-// runs FTCScout out of database connections ("too many clients").
-type Stat = [number | null, number | null]; // [season OPR, world rank]
-const statKey = (season: number) => `ftcscout:qs:${season}`;
+// Season OPR and world rank for every team, computed server-side from FIRST results (lib/first.ts seasonStats).
+type Stat = [number, number]; // [season OPR, world rank]
+type Season = { at: number; active: number; s: Record<number, Stat> };
+const statKey = (season: number) => `first:qs:${season}`;
 const FRESH = 6 * 3600_000;
 
-function readStats(season: number): { at: number; s: Record<number, Stat> } {
-  try { return JSON.parse(localStorage.getItem(statKey(season)) || 'null') ?? { at: 0, s: {} }; } catch { return { at: 0, s: {} }; }
+function readStats(season: number): Season | null {
+  try { return JSON.parse(localStorage.getItem(statKey(season)) || 'null'); } catch { return null; }
 }
 
-export function cachedStats(season: number, active: number) {
-  return toStats(readStats(season).s, active);
+export function cachedStats(season: number, active: number, nums: number[] = []) {
+  return toStats(readStats(season)?.s ?? {}, active, nums);
 }
 
-function toStats(raw: Record<number, Stat>, active: number) {
+/** Teams in `nums` with no results this season map to null ("no results yet"). */
+function toStats(raw: Record<number, Stat>, active: number, nums: number[]) {
   const m = new Map<number, TeamStat | null>();
-  for (const [n, [v, r]] of Object.entries(raw)) m.set(+n, v == null || r == null ? null : { opr: v, rank: r, tier: tierOf(100 * (1 - r / active)) });
+  for (const n of nums) m.set(n, null);
+  for (const [n, [v, r]] of Object.entries(raw)) m.set(+n, { opr: v, rank: r, tier: tierOf(100 * (1 - r / active)) });
   return m;
 }
 
-/** Season-wide OPR and world rank per team, filled in batch by batch through `onBatch`. */
-let queue: Promise<unknown> = Promise.resolve();
-export function loadStats(season: number, nums: number[], active: number, onBatch: (m: Map<number, TeamStat | null>) => void): Promise<void> {
-  // One loader at a time, so overlapping calls never hit FTCScout in parallel
-  const run = queue.then(() => loadStatsNow(season, nums, active, onBatch));
-  queue = run.catch(() => undefined);
-  return run;
+const inflightStats = new Map<number, Promise<Season>>();
+function seasonStats(season: number): Promise<Season> {
+  const c = readStats(season);
+  if (c && Date.now() - c.at < FRESH) return Promise.resolve(c);
+  let p = inflightStats.get(season);
+  if (p) return p;
+  p = getJSON<{ active: number; s: Record<number, Stat> }>({ kind: 'stats', season })
+    .then((d) => {
+      const v = { at: Date.now(), active: d.active || 1, s: d.s };
+      try { localStorage.setItem(statKey(season), JSON.stringify(v)); } catch { /* still usable this session */ }
+      return v;
+    })
+    .finally(() => inflightStats.delete(season));
+  inflightStats.set(season, p);
+  return p;
 }
 
-async function loadStatsNow(season: number, nums: number[], active: number, onBatch: (m: Map<number, TeamStat | null>) => void) {
-  const store = readStats(season);
-  if (Date.now() - store.at > FRESH) { store.s = {}; store.at = Date.now(); }
-  const need = [...new Set(nums)].filter((n) => !(n in store.s));
-  onBatch(toStats(store.s, active));
-  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  let failed = 0;
-  for (let i = 0; i < need.length; i += 25) {
-    const part = need.slice(i, i + 25);
-    const q = `{ ${part.map((n) => `t${n}: teamByNumber(number:${n}){ quickStats(season:${season}){ tot{ value rank } } }`).join(' ')} }`;
-    let d: Record<string, { quickStats: { tot: { value: number; rank: number } } | null } | null> | null = null;
-    for (const backoff of [0, 1500, 4000, 9000]) {
-      if (backoff) await wait(backoff);
-      try { d = await gql(q, {}); break; } catch { /* FTCScout busy: try again */ }
-    }
-    if (!d) { failed++; continue; }
-    for (const n of part) { const t = d[`t${n}`]?.quickStats?.tot; store.s[n] = t ? [t.value, t.rank] : [null, null]; }
-    try { localStorage.setItem(statKey(season), JSON.stringify(store)); } catch { /* still usable this session */ }
-    onBatch(toStats(store.s, active));
-    await wait(250);
-  }
-  if (failed) throw new Error(`${failed} batch${failed > 1 ? 'es' : ''} failed`);
+/** Season-wide OPR and world rank per team, handed to `onBatch` once loaded. */
+export async function loadStats(season: number, nums: number[], active: number, onBatch: (m: Map<number, TeamStat | null>) => void): Promise<void> {
+  const d = await seasonStats(season);
+  onBatch(toStats(d.s, active || d.active, nums));
 }
 
 /** Monday of the week that holds this date (YYYY-MM-DD, local). */
@@ -141,7 +114,7 @@ const OTHER: Record<string, string> = {
   SA: 'Saudi Arabia', TH: 'Thailand', TR: 'Turkey', TW: 'Taiwan', UA: 'Ukraine', VN: 'Vietnam', ZA: 'South Africa', CMPIC: 'World Championship',
 };
 
-/** Regions small enough to load in one go (whole-country lists time out on FTCScout). */
+/** Regions to pick from (FIRST region-code prefixes). */
 export const REGIONS: [string, string][] = [
   ...Object.entries(US).map(([k, v]) => [`US${k}`, `US · ${v}`] as [string, string]),
   ...Object.entries(CA).map(([k, v]) => [`CA${k}`, `Canada · ${v}`] as [string, string]),
@@ -154,11 +127,7 @@ export function regionFromCode(code: string) {
   return REGIONS.map(([k]) => k).filter((k) => c.startsWith(k)).sort((a, b) => b.length - a.length)[0] ?? null;
 }
 
-/** Active team count for a season (the base for season-wide tiers), cached for a day. */
+/** Teams with results this season (the base for season-wide tiers). */
 export async function activeTeams(season: number): Promise<number> {
-  const k = `ftcscout:active:${season}`;
-  try { const c = JSON.parse(localStorage.getItem(k) || 'null'); if (c && Date.now() - c.at < 24 * 3600_000) return c.n; } catch { /* refetch */ }
-  const d = await gql<{ n: number }>('query($s:Int!){ n: activeTeamsCount(season:$s) }', { s: season });
-  try { localStorage.setItem(k, JSON.stringify({ n: d.n, at: Date.now() })); } catch { /* ignore */ }
-  return d.n || 1;
+  return (await seasonStats(season)).active;
 }

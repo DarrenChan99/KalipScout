@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 
 /** Where a day's livestream is, and one match whose start time in the video is known (to line up the rest). */
 export interface VideoDay {
-  url?: string; // overrides FTCScout's stream link for that day
+  url?: string; // overrides FIRST's stream link for that day
   ref?: { match: string; at: number }; // `match` starts `at` seconds into the video
 }
 export interface VideoCfg {

@@ -45,7 +45,7 @@ export interface MatchRow {
   npRed: number | null; // scores without penalties
   npBlue: number | null;
   sched: number | null; // scheduled start (ms)
-  actual: number | null; // actual start (ms), when FTCScout has it
+  actual: number | null; // actual start (ms), when FIRST has it
   raw: RawMatch;
 }
 
@@ -164,7 +164,7 @@ export function computeModel(ev: RawEvent): Model {
   const rows = [...teams.values()];
   const quals = played.filter((m) => m.tournamentLevel === 'Quals');
 
-  // W-L-T fallback when FTCScout has no official stats
+  // W-L-T fallback when FIRST has no rankings yet
   for (const t of rows) {
     if (t.w >= 0) continue;
     t.w = 0;
@@ -225,7 +225,7 @@ export function computeModel(ev: RawEvent): Model {
   };
 }
 
-function solve(A: Float64Array[], b: Float64Array) {
+export function solve(A: Float64Array[], b: Float64Array) {
   const n = b.length;
   const M = A.map((r, i) => [...r, b[i]]);
   for (let c = 0; c < n; c++) {

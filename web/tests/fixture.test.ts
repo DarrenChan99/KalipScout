@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadEvent } from "../lib/fixtures/event.ts";
-import { mergeEvents } from "../lib/first.ts";
 import raw from "../lib/fixtures/USCANOBEQ.raw.json" with { type: "json" };
 
 const ev = raw.data.eventByCode;
@@ -28,15 +27,4 @@ test("live states: finished event and pre-event (no stats, no schedule)", () => 
   assert.equal(pre.teams[0].epa, 49); // season quickStats stand in for event OPR
   assert.equal(pre.teams.at(-1)!.epa, 0); // no data at all
   assert.ok(pre.teams.every((t) => t.rankNow === null && Number.isFinite(t.predRank)));
-});
-
-test("merge: FIRST schedule/scores win, FTCScout supplies stats", () => {
-  const first = { ...ev, teams: ev.teams.map((t) => ({ ...t, stats: null, team: { name: "FIRST " + t.teamNumber } })),
-    matches: ev.matches.slice(0, 2) };
-  const m = mergeEvents(ev, first)!;
-  assert.equal(m.matches.length, 2);
-  assert.equal(m.teams[0].team.name, "FIRST " + ev.teams[0].teamNumber);
-  assert.deepEqual(m.teams[0].stats, ev.teams[0].stats);
-  assert.equal(mergeEvents(ev, null), ev);
-  assert.equal(mergeEvents(null, { ...first, teams: [] })!.teams.length, 0);
 });

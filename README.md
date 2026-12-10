@@ -41,7 +41,7 @@ kscout frame data/matches/<event>/Q1.mp4 --camera stands-left   # then calibrate
 kscout process data/matches/<event>/Q12.mp4 --camera stands-left --teams 1234,5678,9012,3456
 #   first run opens a window: click each robot, press 1-4 (R1 R2 B1 B2), Enter
 kscout sync                                                   # out/**.json -> DB
-(cd web && npm run dev)                                       # http://localhost:3000, video plays here
+(cd web && npm run dev)                                       # http://localhost:3100, video plays here
 kscout score out/<event>/Q12.json gt/Q12.json                 # optional: accuracy vs hand count
 ```
 
@@ -52,7 +52,7 @@ kscout score out/<event>/Q12.json gt/Q12.json                 # optional: accura
 2. Project → **Storage → Create Database → Neon** (free) → connect to all environments.
    This injects `DATABASE_URL` (pooled) automatically.
 3. Project → **Settings → Environment Variables** → add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `TEAM_CREATORS`
-   (Google sign-in; setup in `specs/004-login-onboarding/quickstart.md`).
+   (Google sign-in; step-by-step setup in [`docs/google-sign-in.md`](docs/google-sign-in.md)).
    Do **not** set `KSCOUT_ROOT`: Vercel has no video files, so Match Review shows data without video.
 4. **Deploy.** The build runs `scripts/migrate.mjs`, which creates the tables (idempotent, every deploy).
    Pushes to `main` redeploy production; other branches get preview URLs.

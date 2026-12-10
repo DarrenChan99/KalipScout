@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "ascii.rest": "^0.4.0",
     "next": "16.5.1",
     "postgres": "^3.4.7",
     "qr-scanner": "^1.4.2",

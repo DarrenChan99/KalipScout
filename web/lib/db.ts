@@ -229,3 +229,48 @@ export async function setPinned(event: string, match: string, pinned: boolean) {
   const r = await sql`update vision_match set pinned = ${pinned} where event = ${event} and match = ${match}`;
   return r.count === 1;
 }
+
+// Deletes (Record page, Match Review, team page). Blob URLs come back so the route can del() them;
+// a del() that fails leaves an orphan the worker's sweep removes (kscout/worker.py sweep_uploads).
+
+/** Same rule as canDeleteJob (lib/jobs.ts), in SQL so a worker claim racing the delete wins. */
+export async function deleteJob(team: string | null, id: string) {
+  return sql.begin(async (tx) => {
+    const [j] = await tx<{ camera: string; source: string; url: string | null }[]>`
+      delete from vision_job where id = ${id} and team_id is not distinct from ${team}
+        and (status not in ('fetching', 'processing')
+             or greatest(coalesce(worker_at, 'epoch'), status_at) < now() - interval '2 minutes')
+      returning camera, source, url`;
+    if (!j) return null;
+    await tx`delete from camera where id = ${j.camera}`;
+    return { upload: j.source === "upload" ? j.url : null };
+  });
+}
+
+/** All vision output for one match: stats for every team, shot flags, and the 480p video. */
+export async function deleteMatch(event: string, match: string) {
+  return sql.begin(async (tx) => {
+    await tx`delete from vision_shot_flag where event = ${event} and match = ${match}`;
+    await tx`delete from vision_robot_match where event = ${event} and match = ${match}`;
+    const [m] = await tx<{ video_url: string | null }[]>`
+      delete from vision_match where event = ${event} and match = ${match} returning video_url`;
+    return m ? { video: m.video_url } : null;
+  });
+}
+
+/** Drops just the video (stats stay). Returns the blob URL that was there, or null. */
+export async function dropVideo(event: string, match: string) {
+  const [m] = await sql<{ video_url: string | null }[]>`
+    update vision_match n set video_url = null from vision_match o
+    where n.event = o.event and n.match = o.match and n.event = ${event} and n.match = ${match}
+    returning o.video_url`;
+  return m ? m.video_url : undefined;
+}
+
+/** A team's per-match stats: one match (event + match) or all of them. Match Review data is untouched. */
+export async function clearTeam(team: number, event?: string, match?: string) {
+  const r = event && match
+    ? await sql`delete from vision_robot_match where team = ${team} and event = ${event} and match = ${match}`
+    : await sql`delete from vision_robot_match where team = ${team}`;
+  return r.count;
+}

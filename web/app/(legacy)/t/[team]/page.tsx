@@ -2,6 +2,8 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTeam, hasDb } from "@/lib/db";
+import { isLead } from "@/lib/auth";
+import { DeleteButton } from "@/components/DeleteButton";
 import { Card, NoDb, yesNo } from "@/components/ui";
 import { Field } from "@/components/Field";
 import { pct } from "@/lib/game";
@@ -22,6 +24,7 @@ export default async function TeamPage({ params }: PageProps<"/t/[team]">) {
   const n = Number((await params).team);
   if (!Number.isInteger(n)) notFound();
   const rows = await getTeam(n);
+  const admin = await isLead();
   const k = rows.length;
   const sum = (f: (r: (typeof rows)[number]) => number) => rows.reduce((a, r) => a + f(r), 0);
   const avg = (f: (r: (typeof rows)[number]) => number) => (k ? (sum(f) / k).toFixed(1) : "[—]");
@@ -39,6 +42,8 @@ export default async function TeamPage({ params }: PageProps<"/t/[team]">) {
         <Link href="/teams" className="text-link text-[12px]">← Teams</Link>
         <h1 className="num text-[28px] font-medium">{n}</h1>
         <p className="text-text-secondary">{k} matches with vision data</p>
+        {admin && k > 0 && <div className="-ml-2 mt-1"><DeleteButton api={`/api/vision/team/${n}`} label="Clear all vision data"
+          confirm={`Removes ${n}'s stats from all ${k} matches. Match Review stays.`} /></div>}
       </header>
       {k === 0 ? (
         <div className="card p-5 text-text-body">No processed matches for this team yet.</div>
@@ -65,7 +70,7 @@ export default async function TeamPage({ params }: PageProps<"/t/[team]">) {
             <div className="card overflow-x-auto flex-[999_1_560px] min-w-0">
               <table className="data">
                 <thead>
-                  <tr><th>Match</th><th>Launched P / N</th><th>Scored P / N</th><th>Accuracy</th><th>Leave</th><th>Park</th><th>Alliance tips A / T</th><th>Tracked</th></tr>
+                  <tr><th>Match</th><th>Launched P / N</th><th>Scored P / N</th><th>Accuracy</th><th>Leave</th><th>Park</th><th>Alliance tips A / T</th><th>Tracked</th>{admin && <th />}</tr>
                 </thead>
                 <tbody>
                   {rows.map((r) => (
@@ -79,6 +84,8 @@ export default async function TeamPage({ params }: PageProps<"/t/[team]">) {
                       <td>{yesNo(r.teleop_park)}</td>
                       <td className="num">{r.tips_alliance_auto} / {r.tips_alliance_teleop}</td>
                       <td className="num">{r.tracked_pct == null ? "[—]" : pct(r.tracked_pct, 1)}</td>
+                      {admin && <td><DeleteButton small label="×" confirm={`Drop ${r.match}?`}
+                        api={`/api/vision/team/${n}?event=${encodeURIComponent(r.event)}&match=${encodeURIComponent(r.match)}`} /></td>}
                     </tr>
                   ))}
                 </tbody>

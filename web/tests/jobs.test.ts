@@ -67,3 +67,12 @@ test("workerState: offline / busy elsewhere / on this job / idle", () => {
   assert.equal(workerState({ seen_at: ago(500), job_id: null, poll_s: 600 }, "a", now), "idle", "idle backoff isn't offline");
   assert.equal(workerState({ seen_at: ago(631), job_id: null, poll_s: 600 }, "a", now), "offline", "missed its idle poll");
 });
+
+test("jobs delete unless the worker is on them", async () => {
+  const { canDeleteJob } = await import("../lib/jobs.ts");
+  const now = Date.parse("2026-12-09T12:00:00Z"), fresh = "2026-12-09T11:59:30Z", stale = "2026-12-09T11:50:00Z";
+  for (const s of ["uploading", "queued", "needs-input", "done", "failed"] as const) assert.ok(canDeleteJob(s, null, fresh, now), s);
+  assert.ok(!canDeleteJob("processing", fresh, stale, now), "worker heartbeat is fresh");
+  assert.ok(!canDeleteJob("fetching", null, fresh, now), "just claimed");
+  assert.ok(canDeleteJob("processing", stale, stale, now), "worker went away");
+});

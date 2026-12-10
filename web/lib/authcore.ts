@@ -1,7 +1,7 @@
 // Pure auth rules, no Next or DB imports, so node --test can load it directly (tests/auth.test.ts).
 import { createHash, randomBytes, randomInt } from "node:crypto";
 
-export { canKick, canSetRole, toSyncRole, type Role } from "./roles.ts";
+export { canKick, canSetRole, isAdmin, isLeadScout, ROLE_LABEL, toSyncRole, type Role } from "./roles.ts";
 export const SESSION_COOKIE = "ks_session";
 export const OAUTH_COOKIE = "ks_oauth";
 export const SESSION_DAYS = 90;

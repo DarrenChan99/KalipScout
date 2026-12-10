@@ -48,7 +48,7 @@ export async function requireMember(min: Role = "member"): Promise<{ open: true 
   if (!s.teamId) return Response.json({ error: "no team" }, { status: 403 });
   // Session's team, but no membership: kicked. Kick deletes sessions too; this covers a race.
   if (!s.role) return Response.json({ error: "signed out" }, { status: 401 });
-  const rank = { member: 0, admin: 1, owner: 2 };
+  const rank = { member: 0, lead: 1, admin: 2, owner: 3 };
   if (rank[s.role] < rank[min]) return Response.json({ error: "not allowed" }, { status: 403 });
   return { open: false, s: s as Member };
 }
@@ -68,5 +68,5 @@ export const sessionCookie = (token: string, secure: boolean) => ({
 export async function isLead() {
   if (!authOn()) return true;
   const s = await getSession();
-  return s?.role === "admin" || s?.role === "owner";
+  return s?.role === "admin" || s?.role === "owner" || s?.role === "lead"; // lead scouts too: video and match calls are scouting work
 }

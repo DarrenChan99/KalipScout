@@ -639,3 +639,37 @@ td.basis { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflo
 }
 .linkbtn { background: none; border: 0; padding: 0; color: var(--link); cursor: pointer; font: inherit; }
 .histlink { color: var(--link); white-space: nowrap; }
+
+/* /scout start page (views/ScoutStart.tsx) */
+.scoutstart { display: grid; gap: 6px; }
+.scoutstart h2.big { font-size: 24px; }
+.scoutgo { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 14px 0 6px; }
+.primary.scoutbig { white-space: normal; justify-items: start; justify-content: stretch; height: auto; min-height: 84px; display: grid; align-content: center; gap: 4px; text-align: left; padding: 16px 20px; border-radius: var(--r-panel); }
+.primary.scoutbig b { font-size: 17px; }
+.primary.scoutbig span { font-size: 13px; font-weight: 400; opacity: .8; }
+.primary.scoutbig.alt { background: var(--selected); color: var(--selected-text); box-shadow: inset 0 0 0 1px var(--action); }
+.scoutstart a:not(.primary), .scoutother a { color: var(--link); }
+.scoutother { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
+.scoutother li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 10px 14px; border-radius: var(--r-control); background: var(--card); box-shadow: 0 0 0 1px var(--hairline); }
+.scoutother li a:first-child { color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.myassign { margin: 10px 0 6px; display: grid; gap: 8px; }
+.myassign ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.myassign li a { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--r-control); background: var(--inset); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--text); }
+.myassign li a:hover { box-shadow: inset 0 0 0 1px var(--action); }
+.myassign li a.next { background: var(--selected); box-shadow: inset 0 0 0 1px var(--action); }
+.myassign li a b { min-width: 44px; }
+.myassign .red { color: var(--red); font-weight: 500; } .myassign .blue { color: var(--blue); font-weight: 500; }
+.myassign .go { margin-left: auto; color: var(--link); font-size: 13px; white-space: nowrap; }
+.myassign-note { margin: 8px 0 0; }
+@media (max-width: 640px) { .myassign li a { flex-wrap: wrap; row-gap: 2px; } .myassign .muted.small { order: 5; width: 100%; } }
+
+/* Team history predictions */
+.th-pred { text-align: center; color: var(--text-secondary); white-space: nowrap; }
+.th-pred .muted { margin: 0 3px; }
+.th-pred .red { color: color-mix(in oklab, var(--red) 70%, var(--text-secondary)); } .th-pred .blue { color: color-mix(in oklab, var(--blue) 70%, var(--text-secondary)); }
+.th-win { text-align: center; }
+.th-pwin { display: inline-block; min-width: 46px; padding: 2px 6px; border-radius: 6px; font-size: 12px; font-weight: 600;
+  color: var(--text); background: linear-gradient(90deg, color-mix(in oklab, var(--good) 28%, transparent) var(--p), color-mix(in oklab, var(--bad) 16%, transparent) var(--p)); }
+.th-upset { font-size: 10px; margin-right: 6px; color: var(--warn, #e0a64b); }
+.stats.th-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 640px) { .stats.th-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

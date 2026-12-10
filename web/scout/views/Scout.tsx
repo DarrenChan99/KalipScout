@@ -16,7 +16,8 @@ import { Select } from '../components/Select';
 type Sub = 'match' | 'pit' | 'assign';
 
 export function Scout({ model }: { model: Model }) {
-  const [sub, setSub] = useState<Sub>('match');
+  // ?sub=pit or ?sub=assign (from the Scout button's Pit shortcut) opens that form first
+  const [sub, setSub] = useState<Sub>(() => { const q = new URLSearchParams(location.search).get('sub'); return q === 'pit' || q === 'assign' ? q : 'match'; });
   const { scout } = useScout();
   const { roster, me } = useSync();
   // Signed in: scouting as yourself by default; a shared tablet switches to any teammate in one tap.
@@ -65,8 +66,10 @@ function blankMatch(model: Model, scout: string): MatchEntry {
 function MatchForm({ model }: { model: Model }) {
   const game = gameFor(model.ev.season);
   const { scout, entries } = useScout();
-  const [slot, setSlot] = useState(() => Number(localStorage.getItem('ftcscout:slot') ?? 0));
-  const [e, setE] = useState<MatchEntry>(() => blankMatch(model, scout));
+  // ?match=Q12&slot=2 (an assignment from the Scout page) opens the form on that match and robot
+  const url = typeof location === 'undefined' ? null : new URLSearchParams(location.search);
+  const [slot, setSlot] = useState(() => { const q = Number(url?.get('slot')); return url?.get('slot') && q >= 0 && q < 4 ? q : Number(localStorage.getItem('ftcscout:slot') ?? 0); });
+  const [e, setE] = useState<MatchEntry>(() => ({ ...blankMatch(model, scout), ...(url?.get('match') ? { match: url.get('match')! } : {}) }));
   const [saved, setSaved] = useState<MatchEntry | null>(null);
   const quals = model.matches.filter((m) => m.quals || m.red.length);
   const match = quals.find((m) => m.short === e.match);

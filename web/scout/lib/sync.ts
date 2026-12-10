@@ -1,5 +1,5 @@
 // Team sync through the app's Neon database (web /api/scout/sync), scoped to the signed-in member's team.
-// Owner/admins are 'lead' (assignments, video plan), members 'scout'. Sign-in off (scouting laptop): everyone 'lead'. Local-first: every change is saved on the device, queued, and sent when
+// Owner, admins and lead scouts are 'lead' (assignments, video plan; the server enforces it), members 'scout'. Sign-in off (scouting laptop): everyone 'lead'. Local-first: every change is saved on the device, queued, and sent when
 // online; the device polls for everyone else's changes every 10 s while the tab is visible.
 import { useSyncExternalStore } from 'react';
 import { allEntries, applyRemotePick, importEntries, localPicks, setLocalChangeHandler, setPickRemoteHandler, type Entry } from './store';

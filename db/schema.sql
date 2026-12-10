@@ -90,7 +90,7 @@ create table if not exists team (
 create table if not exists membership (
   team_id       uuid not null references team (id) on delete cascade,
   user_id       uuid not null references app_user (id) on delete cascade,
-  role          text not null check (role in ('owner', 'admin', 'member')),
+  role          text not null check (role in ('owner', 'admin', 'lead', 'member')),
   display_name  text not null,
   joined_at     timestamptz not null default now(),
   primary key (team_id, user_id)
@@ -156,3 +156,17 @@ alter table vision_worker add column if not exists poll_s int not null default 5
 -- 480p copy in Blob for Match Review. Only the worker writes it (never `sync`), so prune can't be undone by a re-sync.
 alter table vision_match add column if not exists video_url text;
 alter table vision_match add column if not exists pinned boolean not null default false;
+
+-- Lead scouts (role 'lead'): run assignments and the video plan without admin powers. Widen the role check on
+-- databases made before it existed; a fresh one already has it from create table above.
+do $$ declare c record; begin
+  for c in select conname from pg_constraint
+           where conrelid = 'membership'::regclass and contype = 'c'
+             and pg_get_constraintdef(oid) like '%role%' and pg_get_constraintdef(oid) not like '%lead%' loop
+    execute format('alter table membership drop constraint %I', c.conname);
+  end loop;
+  if not exists (select 1 from pg_constraint where conrelid = 'membership'::regclass and contype = 'c'
+                 and pg_get_constraintdef(oid) like '%lead%') then
+    alter table membership add constraint membership_role_check check (role in ('owner', 'admin', 'lead', 'member'));
+  end if;
+end $$;

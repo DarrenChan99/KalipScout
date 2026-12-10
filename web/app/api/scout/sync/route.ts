@@ -1,12 +1,18 @@
 import postgres from "postgres";
 import { hasDb, sql } from "@/lib/db";
 import { requireMember } from "@/lib/auth";
+import { isLeadScout } from "@/lib/authcore";
 
 // Team scouting sync. Devices POST changed docs and GET everything after their cursor.
 // Scoped to the signed-in member's team; with sign-in off (scouting laptop) to team null.
 const teamOf = async () => {
   const g = await requireMember();
   return g instanceof Response ? g : g.open ? null : g.s.teamId;
+};
+/** Boards (assignments, video plan) are written by lead scouts, admins and the owner; sign-in off = everyone. */
+const canWriteBoard = async () => {
+  const g = await requireMember();
+  return !(g instanceof Response) && (g.open || isLeadScout(g.s.role));
 };
 type Doc = { kind: "entry" | "board" | "pick"; id: string; at: number; data: Record<string, unknown> };
 const KINDS = new Set(["entry", "board", "pick"]);
@@ -35,11 +41,13 @@ export async function POST(req: Request) {
   const team = await teamOf();
   if (team instanceof Response) return team;
   const body = (await req.json().catch(() => null)) as { docs?: unknown[] } | null;
-  const docs = Array.isArray(body?.docs) ? body.docs.slice(0, 500).filter(valid) : [];
+  const all = Array.isArray(body?.docs) ? body.docs.slice(0, 500).filter(valid) : [];
+  const board = all.some((d) => d.kind === "board") && (await canWriteBoard());
+  const docs = all.filter((d) => d.kind !== "board" || board); // a scout's board edits are dropped, not an error: the rest still syncs
   for (const d of docs)
     await sql`
       insert into scout_doc (team_id, kind, id, at, data) values (${team}, ${d.kind}, ${d.id}, ${d.at}, ${sql.json(d.data as postgres.JSONValue)})
       on conflict (team_id, kind, id) do update set at = excluded.at, data = excluded.data, seq = nextval('scout_doc_seq_seq')
       where scout_doc.at < excluded.at`;
-  return Response.json({ ok: docs.length });
+  return Response.json({ ok: docs.length, dropped: all.length - docs.length });
 }

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   CODE_ALPHABET, canKick, canSetRole, checkClaims, formatCode, hashToken, isCreator, newJoinCode, newToken,
-  isPublicView, normalizeCode, sessionExpiry, SESSION_DAYS, toSyncRole,
+  isAdmin, isLeadScout, isPublicView, normalizeCode, sessionExpiry, SESSION_DAYS, toSyncRole,
 } from "../lib/authcore.ts";
 
 test("session token: random, hashed, 90-day expiry", () => {
@@ -39,7 +39,22 @@ test("role rules: who can kick and promote", () => {
   assert.equal(canKick("admin", "owner"), false);
   assert.equal(canSetRole("owner", "member"), true);
   assert.equal(canSetRole("owner", "owner"), false);
-  assert.equal(canSetRole("admin", "member"), false);
+  // lead scouts: the owner and admins appoint them; admins can't make admins; lead scouts can't change roles
+  assert.equal(canSetRole("owner", "member", "lead"), true);
+  assert.equal(canSetRole("owner", "lead", "admin"), true);
+  assert.equal(canSetRole("admin", "member", "lead"), true);
+  assert.equal(canSetRole("admin", "lead", "member"), true);
+  assert.equal(canSetRole("admin", "member", "admin"), false);
+  assert.equal(canSetRole("admin", "admin", "member"), false);
+  assert.equal(canSetRole("lead", "member", "lead"), false);
+  assert.equal(canSetRole("owner", "member", "owner"), false);
+  assert.equal(canKick("admin", "lead"), true);
+  assert.equal(canKick("lead", "member"), false);
+  assert.equal(toSyncRole("lead"), "lead");
+  assert.equal(toSyncRole("member"), "scout");
+  assert.ok(isLeadScout("lead") && isLeadScout("admin") && !isLeadScout("member"));
+  assert.ok(isAdmin("owner") && isAdmin("admin") && !isAdmin("lead"));
+  assert.equal(canSetRole("admin", "lead", "admin"), false); // admins appoint lead scouts, not admins
   assert.equal(toSyncRole("owner"), "lead");
   assert.equal(toSyncRole("admin"), "lead");
   assert.equal(toSyncRole("member"), "scout");
@@ -64,7 +79,7 @@ test("public views: events and matches open, scouting and writes need sign-in", 
     assert.ok(isPublicView(p, "GET"), p);
   for (const p of ["/events/2026/USCANOSAQ/scout", "/events/2026/USCANOSAQ/picklist", "/events/2026/USCANOSAQ/data",
     "/events/2026/USCANOSAQ/sync", "/events/2026/X/Scout", "/events/2026/X/%73cout", "/events/2026/X/%E0%A4%A",
-    "/events/../space", "/space", "/teams", "/record", "/api/scout/sync", "/api/team", "/eventsx", "/teams/abc", "/teams/23346/x", "/teams/../space", "/teams/"])
+    "/events/../space", "/space", "/teams", "/record", "/api/scout/sync", "/api/team", "/eventsx", "/scout", "/teams/abc", "/teams/23346/x", "/teams/../space", "/teams/"])
     assert.ok(!isPublicView(p, "GET"), p);
   assert.ok(isPublicView("/api/first", "GET"));
   assert.ok(isPublicView("/api/norcal", "GET"));

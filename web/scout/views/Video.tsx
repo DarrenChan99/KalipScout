@@ -156,7 +156,7 @@ export function VideoSetup({ model }: { model: Model }) {
         <summary>Match videos <span className="muted small">· {withVideo} of {playedN} played matches line up</span></summary>
         {!days.length ? <p className="muted">FIRST has no match times for this event yet, so videos can't line up. You can still set a link per match from its ▶ button.</p> : (
           <>
-            <p className="muted">FIRST gives the livestream and when each match started. Find any one match in the video, enter where it starts, and every other match that day lines up. Works for YouTube streams.{!canEdit && ' Only leads can change this.'}</p>
+            <p className="muted">FIRST gives the livestream and when each match started. Find any one match in the video, enter where it starts, and every other match that day lines up. Works for YouTube streams.{!canEdit && ' Only lead scouts and admins can change this.'}</p>
             {days.map(([day, ms]) => <DaySetup key={day} model={model} board={board} day={day} matches={ms} canEdit={canEdit} />)}
           </>
         )}

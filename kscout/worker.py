@@ -175,8 +175,8 @@ def claim():
                                where status = 'queued' or (status in ('fetching', 'processing')
                                      and (worker_at is null or worker_at < now() - interval '{STALE}'))
                                order by created_at for update skip locked limit 1)
-                 returning j.id, j.status, j.source, j.url, j.event, j.camera""")
-    return dict(zip(("id", "status", "source", "url", "event", "camera"), rows[0])) if rows else None
+                 returning j.id, j.status, j.source, j.url, j.event, j.camera, j.rerun""")
+    return dict(zip(("id", "status", "source", "url", "event", "camera", "rerun"), rows[0])) if rows else None
 
 
 def _matches(job_id, status=None):
@@ -272,9 +272,12 @@ def process_job(job, model: Path):
     ms = _matches(jid, "pending")
     for i, m in enumerate(ms, 1):
         cut = vid.DATA / "matches" / job["event"] / f"{m['match']}.mp4"
-        teams = [str(t) if t else None for t in m["teams"]]
+        teams = [str(t) if t > 0 else None for t in m["teams"]]  # 0 = no robot, -1 = robot without a team number
         of = f" ({i} of {len(ms)})" if len(ms) > 1 else ""
         print(f"  {m['match']}: processing")
+        if not cut.exists():  # a re-run (Match Review) needs the full-res cut this Mac made the first time
+            _fail_match(jid, m["match"], f"this Mac no longer has the match video ({cut}), so it can't be re-run")
+            continue
         step(jid, f"{m['match']}: loading the model{of}")
         track = lambda f, name=m["match"]: step(jid, f"{name}: tracking robots and balls{of}", f)
         ok, res = attempt(process.run, cut, job["camera"], teams, job["event"], m["match"], model, taps=m["taps"] or [],
@@ -287,6 +290,8 @@ def process_job(job, model: Path):
             continue
         q("update vision_job_match set status = 'done', error = null, assign_jpeg = null where job_id = %s and match = %s",
           (jid, m["match"]))
+        if job.get("rerun"):  # same video as the first run; re-uploading would undo "Delete video, keep data"
+            continue
         ok, err = attempt(_publish_video, job["event"], m["match"], cut, lambda text: step(jid, text + of))
         if not ok:
             print(f"  {m['match']}: video upload failed (stats are synced): {err}")

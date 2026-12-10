@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isBlobUrl, isOffline, isYoutube, parseJob, parseTaps, workerState } from "../lib/jobs.ts";
+import { isBlobUrl, isOffline, isYoutube, parseJob, parseTaps, practiceSlug, workerState } from "../lib/jobs.ts";
 
 const m = (over = {}) => ({ match: "Q12", start_s: 61.5, teams: [1, 2, 3, 4], ...over });
 
@@ -75,4 +75,12 @@ test("jobs delete unless the worker is on them", async () => {
   assert.ok(!canDeleteJob("processing", fresh, stale, now), "worker heartbeat is fresh");
   assert.ok(!canDeleteJob("fetching", null, fresh, now), "just claimed");
   assert.ok(canDeleteJob("processing", stale, stale, now), "worker went away");
+});
+
+test("practice: -1 = robot without a team number, 1-4 robots, PRACTICE event", () => {
+  const p = parseJob({ source: "upload", event: "practice", matches: [m({ match: "p1210-1532", teams: [-1, 12808, 0, 0] })] });
+  assert.ok(p.ok && p.job.event === "PRACTICE" && p.job.matches[0].teams[0] === -1);
+  assert.ok(!parseJob({ source: "upload", event: "PRACTICE", matches: [m({ teams: [0, 0, 0, 0] })] }).ok);
+  assert.ok(!parseJob({ source: "upload", event: "PRACTICE", matches: [m({ teams: [-2, 0, 0, 0] })] }).ok);
+  assert.match(practiceSlug(new Date(2026, 11, 10, 9, 5)), /^p1210-0905$/);
 });

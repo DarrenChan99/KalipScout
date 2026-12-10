@@ -52,6 +52,9 @@ Counting past wins of the same award did about as well at naming the exact winne
 
 ## How it works
 
+> Superseded by `specs/009-award-joint-model` (sequential fit, JSR, uncertainty, what-if). The steps below describe
+> the original 008 model.
+
 1. **History.** A 1st place counts 1, 2nd counts 0.5, 3rd counts 0.25. Each season back counts half as much.
 2. **Rating.** Per team and award, a weighted sum of: past results in that award, in all judged awards, and in Inspire
    (each as log(1 + total)); judged results per event attended; judged results this season; and whether the team is new.

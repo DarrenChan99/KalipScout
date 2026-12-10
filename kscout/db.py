@@ -73,10 +73,12 @@ def robot_rows(m: dict) -> list[tuple]:
     return rows
 
 
-def sync(out_dir: Path = Path("out")) -> None:
+def sync(out_dir: Path = Path("out"), only: Path | None = None) -> None:
+    """Upsert match JSON to the DB: every out/**.json, or just `only` (the web worker's one match).
+    Never writes vision_match.video_url / pinned: the worker owns those."""
     from psycopg.types.json import Jsonb
 
-    files = [p for p in sorted(out_dir.rglob("*.json")) if not p.name.endswith(".assign.json")]
+    files = [only] if only else [p for p in sorted(out_dir.rglob("*.json")) if not p.name.endswith(".assign.json")]
     with _conn() or _need() as c:
         for p in files:
             m = json.loads(p.read_text())

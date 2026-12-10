@@ -13,11 +13,12 @@ def _center(box):
     return (x1 + x2) / 2, (y1 + y2) / 2
 
 
-def bind_tracks(tracks: dict, initial: dict, hints: dict):
+def bind_tracks(tracks: dict, initial: dict, hints: dict, fill=None):
     """tracks {id: [(t, box)]}, initial {id: slot}, hints {id: 'red'|'blue'}.
 
     A track that starts after a slot's track was lost is bound to the nearest lost slot of the
     same alliance (if the hint knows it). Returns ({slot: [(t, box)]}, flags).
+    fill: slots allowed to late-fill (None = all); web jobs pass the tapped slots so an untapped slot stays empty.
     """
     # ponytail: nearest-same-alliance re-association; a Swap button in Match Review fixes misses
     bound = {tid: s for tid, s in initial.items() if tid in tracks}
@@ -37,7 +38,7 @@ def bind_tracks(tracks: dict, initial: dict, hints: dict):
         h = hints.get(tid)
         lost = [s for s, (te, _) in last.items() if te < t0]
         same = [s for s in lost if slot_alliance(s) == h] if h else lost
-        empty = [s for s in SLOTS if s not in last and (not h or slot_alliance(s) == h)]
+        empty = [s for s in SLOTS if s not in last and (fill is None or s in fill) and (not h or slot_alliance(s) == h)]
         lost = same or ([] if empty else lost)  # wrong-alliance rebind only if no same-alliance slot is free
         if not lost:  # nobody to re-attach to: maybe a robot that was never assigned at the start
             if empty and seq[-1][0] - t0 >= MIN_FILL_S:
@@ -59,6 +60,30 @@ def bind_tracks(tracks: dict, initial: dict, hints: dict):
     for tid, s in bound.items():
         out[s] += tracks[tid]
     return {s: sorted(v, key=lambda p: p[0]) for s, v in out.items()}, flags
+
+
+TAP_START_S = 1.0  # a tap targets a track seen within this long after AUTO start (robots are still)
+TAP_GROW_PX = 40   # a tap this far outside a box still counts (fingers on a phone)
+
+
+def assign_taps(tracks: dict, taps: list) -> tuple[dict, list]:
+    """Web job taps [{slot, x, y}] on the t=0 frame -> ({track_id: slot}, [unmatched slots]).
+    Each tap takes the nearest-centred free track whose earliest box (t <= TAP_START_S) contains it, grown by TAP_GROW_PX."""
+    start = {}
+    for tid, seq in tracks.items():
+        early = [(abs(t), b) for t, b in seq if t <= TAP_START_S]
+        if early:
+            start[tid] = min(early)[1]
+    initial, unmatched = {}, []
+    for tap in taps:
+        x, y, g = tap["x"], tap["y"], TAP_GROW_PX
+        hits = [tid for tid, (x1, y1, x2, y2) in start.items()
+                if tid not in initial and x1 - g <= x <= x2 + g and y1 - g <= y <= y2 + g]
+        if hits:
+            initial[min(hits, key=lambda k: np.hypot(*np.subtract(_center(start[k]), (x, y))))] = tap["slot"]
+        else:
+            unmatched.append(tap["slot"])
+    return initial, unmatched
 
 
 def auto_assign(boxes: dict, hints: dict) -> dict:

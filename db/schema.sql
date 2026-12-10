@@ -114,3 +114,35 @@ do $$ begin
     alter table scout_doc drop constraint scout_doc_pkey;
   end if;
 end $$;
+
+-- Analyze video (005): Record page jobs. The browser creates them; `kscout worker` on the Mac claims and runs them.
+create table if not exists vision_job (
+  id          uuid primary key default gen_random_uuid(),
+  team_id     uuid references team (id) on delete cascade,   -- null = auth-off laptop mode
+  created_by  uuid references app_user (id) on delete set null,
+  source      text not null check (source in ('youtube', 'upload')),
+  url         text,                                          -- YouTube URL, or the blob URL once uploaded
+  event       text not null,
+  camera      text not null,                                 -- 'job-<id8>', a row in camera
+  status      text not null default 'queued' check (status in
+                ('uploading', 'queued', 'fetching', 'needs-input', 'processing', 'done', 'failed')),
+  error       text,
+  worker_at   timestamptz,                                   -- heartbeat while fetching/processing
+  status_at   timestamptz not null default now(),            -- last status change (offline detection)
+  created_at  timestamptz not null default now()
+);
+create index if not exists vision_job_team on vision_job (team_id, created_at desc);
+create table if not exists vision_job_match (
+  job_id       uuid not null references vision_job (id) on delete cascade,
+  match        text not null check (match ~ '^[A-Za-z0-9-]{1,16}$'),
+  start_s      real not null check (start_s >= 0),           -- AUTO start in the source
+  teams        int[] not null check (cardinality(teams) = 4), -- R1,R2,B1,B2; 0 = no robot
+  assign_jpeg  bytea,                                        -- t=0 frame for tapping; nulled once processed
+  taps         jsonb,                                        -- [{slot, x, y}] in frame pixels
+  status       text not null default 'pending' check (status in ('pending', 'done', 'failed')),
+  error        text,
+  primary key (job_id, match)
+);
+-- 480p copy in Blob for Match Review. Only the worker writes it (never `sync`), so prune can't be undone by a re-sync.
+alter table vision_match add column if not exists video_url text;
+alter table vision_match add column if not exists pinned boolean not null default false;

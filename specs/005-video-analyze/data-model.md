@@ -32,6 +32,9 @@ vision_job_match(
 vision_match + video_url text, + pinned boolean not null default false
 ```
 
+`video_url` lives only in this column (not the match JSON): the worker sets it after `db.sync(path)` and prune nulls
+it; `sync`'s upsert never writes `video_url`/`pinned`, so re-syncs can't resurrect a pruned blob.
+
 ## Validation (API)
 - `source='youtube'`: `url` host is `youtube.com`, `www.youtube.com`, `m.youtube.com` or `youtu.be`.
 - 1-20 matches per job; `match` unique per job; `teams` 4 ints ≥ 0.

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { DeepSpace } from "@/components/ascii/Ascii";
 import { Scramble } from "@/components/ascii/Loader";
 import { AlienShip } from "@/components/AlienShip";
+import { Arrival, depart } from "@/components/ascii/Space";
 
 const ERRORS: Record<string, string> = {
   cancelled: "Sign-in was cancelled. Try again when you're ready.",
@@ -38,11 +39,12 @@ export default function Login() {
           </a>
           {error && <p role="alert" className="mt-3 text-[13px] text-review-text">{error}</p>}
         </div>
-        <a href="/events" className="pressable text-[13px] text-text-secondary hover:text-text underline-offset-4 hover:underline">
+        <a href="/events" onClick={depart} className="pressable text-[13px] text-text-secondary hover:text-text underline-offset-4 hover:underline">
           Just looking? Browse events and matches without signing in
         </a>
       </div>
       <AlienShip />
+      <Arrival />
     </main>
   );
 }

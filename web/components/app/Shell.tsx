@@ -30,7 +30,7 @@ export function Sidebar() {
   const guest = t?.status === 401; // signed out: events and matches only
   const team = t?.team ?? (t && !t.me && !guest ? { name: "BIOBUZZ", ftcNumber: 23346 } : null);
   return (
-    <aside className="hidden md:flex w-[240px] shrink-0 sticky top-0 h-screen flex-col gap-6 p-4 bg-sidebar border-r border-hairline">
+    <aside className="hidden md:flex relative z-20 w-[240px] shrink-0 sticky top-0 h-screen flex-col gap-6 p-4 bg-sidebar/80 backdrop-blur-md border-r border-hairline">
       <Brand />
       <nav className="flex flex-col gap-0.5">
         {TABS.filter((x) => !guest || x.key === "events").map((t) => {

@@ -723,7 +723,7 @@ button.aw-row:hover { background: var(--row-hover); }
 .aw-team { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .aw-likely { display: flex; flex-wrap: wrap; gap: 6px; }
 .aw-lab { display: none; }
-.aw-past { padding: 0 20px 14px !important; margin: 0; font-size: 13px; color: var(--text-secondary); display: grid; gap: 4px; }
+.aw-past { padding: 8px 20px 14px !important; margin: 0; font-size: 13px; color: var(--text-secondary); display: grid; gap: 4px; }
 .aw-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; }
 .aw-title { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .aw-top { display: grid; gap: 10px; }

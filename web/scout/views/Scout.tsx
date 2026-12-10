@@ -12,6 +12,8 @@ import { TeamAccess } from './Team';
 import { Assignments, MyMatches, useMyAssignments } from './Assign';
 import { syncName, useSync } from '../lib/sync';
 import { Select } from '../components/Select';
+import { Icon, type IconName } from '@/components/Icon';
+import { fieldKeys, useKeys } from '../lib/keys';
 
 type Sub = 'match' | 'pit' | 'assign';
 
@@ -29,8 +31,8 @@ export function Scout({ model }: { model: Model }) {
       <Card>
         <div className="card-head">
           <div className="seg" role="tablist">
-            {([['match', 'Match'], ['pit', 'Pit'], ['assign', 'Assignments']] as const).map(([k, l]) => (
-              <button key={k} role="tab" aria-selected={sub === k} onClick={() => setSub(k)}>{l}</button>
+            {([['match', 'Match', 'match'], ['pit', 'Pit', 'robot'], ['assign', 'Assignments', 'people']] as const).map(([k, l, tone]) => (
+              <button key={k} role="tab" className={`tone-${tone}`} aria-selected={sub === k} onClick={() => setSub(k)}><Icon k={k} size={16} />{l}</button>
             ))}
           </div>
           {roster.length ? (
@@ -53,7 +55,11 @@ export function Scout({ model }: { model: Model }) {
   );
 }
 
-const PHASES: [Phase, string][] = [['auto', 'Autonomous'], ['tele', 'Teleop'], ['eg', 'Endgame']];
+const PHASES: [Phase, string, IconName][] = [['auto', 'Autonomous', 'auto'], ['tele', 'Teleop', 'tele'], ['eg', 'Endgame', 'end']];
+/** A keyboard shortcut, printed on the control it presses. Hidden on touch screens (scout.css). */
+const Key = ({ k }: { k?: string }) => (k ? <kbd aria-hidden>{k.toUpperCase()}</kbd> : null);
+const isMac = typeof navigator !== 'undefined' && /Mac|iP(hone|ad)/.test(navigator.platform);
+const SAVE_KEY = isMac ? '⌘↵' : 'Ctrl ↵';
 const SLOTS = [['Red', 0], ['Red', 1], ['Blue', 0], ['Blue', 1]] as const;
 
 function blankMatch(model: Model, scout: string): MatchEntry {
@@ -119,6 +125,25 @@ function MatchForm({ model }: { model: Model }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Keyboard: a key per field (auto, teleop, endgame = the three letter rows), Shift takes one back.
+  const keys = fieldKeys(game.fields);
+  const notes = useRef<HTMLTextAreaElement>(null);
+  const foul = (id: 'minor' | 'major') => (shift: boolean) => setE((x) => ({ ...x, [id]: Math.max(0, x[id] + (shift ? -1 : 1)) }));
+  const rate = (id: 'driving' | 'defense', n: number) => () => setE((x) => ({ ...x, [id]: x[id] === n ? 0 : n }));
+  useKeys({
+    ...Object.fromEntries(game.fields.filter((f) => keys[f.id]).map((f) => [keys[f.id], (shift: boolean) => {
+      if (f.kind === 'count') return bump(f.id, shift ? -1 : 1);
+      const n = f.kind === 'bool' ? 2 : f.choices!.length;
+      setE((x) => ({ ...x, v: { ...x.v, [f.id]: ((x.v[f.id] ?? 0) + (shift ? n - 1 : 1)) % n } }));
+    }])),
+    ...Object.fromEntries([1, 2, 3, 4, 5].flatMap((n) => [[String(n), rate('driving', n)], [String((n + 5) % 10), rate('defense', n)]])),
+    n: () => setE((x) => ({ ...x, noShow: !x.noShow })),
+    b: () => setE((x) => ({ ...x, broke: !x.broke })),
+    j: foul('minor'), k: foul('major'),
+    '/': () => notes.current?.focus(),
+    save: submit,
+  });
+
   if (!quals.length) return <Card><Empty>The match schedule isn't posted yet. Pit scouting works now.</Empty></Card>;
 
   return (
@@ -144,85 +169,86 @@ function MatchForm({ model }: { model: Model }) {
           </div>
         </div>
 
-        {PHASES.map(([ph, title]) => {
+        <p className="muted small kbhint">Keyboard: press a key to count one, <kbd>Shift</kbd> + key to take one back.</p>
+        {PHASES.map(([ph, title, icon]) => {
           const fs = game.fields.filter((f) => f.phase === ph);
           if (!fs.length) return null;
           return (
             <fieldset key={ph}>
-              <legend>{title} <span className="muted">{pts[ph]} pts</span></legend>
-              <div className="fields">{fs.map((f) => <FieldInput key={f.id} f={f} v={e.v[f.id] ?? 0} set={set} bump={bump} />)}</div>
+              <legend><Icon k={icon} />{title} <span className="muted">{pts[ph]} pts</span></legend>
+              <div className="fields">{fs.map((f) => <FieldInput key={f.id} f={f} v={e.v[f.id] ?? 0} set={set} bump={bump} k={keys[f.id]} />)}</div>
             </fieldset>
           );
         })}
         {game.note && <p className="muted small">{game.note}</p>}
 
         <fieldset>
-          <legend>How did they play?</legend>
+          <legend><Icon k="gauge" />How did they play?</legend>
           <div className="fields">
-            <Rating label="Driving" v={e.driving} set={(v) => setE((x) => ({ ...x, driving: v }))} />
-            <Rating label="Defense" v={e.defense} set={(v) => setE((x) => ({ ...x, defense: v }))} />
-            <Toggle label="No-show" on={e.noShow} set={(v) => setE((x) => ({ ...x, noShow: v }))} />
-            <Toggle label="Broke down / died" on={e.broke} set={(v) => setE((x) => ({ ...x, broke: v }))} />
-            <Counter label="Minor fouls" v={e.minor} add={(d) => setE((x) => ({ ...x, minor: Math.max(0, x.minor + d) }))} />
-            <Counter label="Major fouls" v={e.major} add={(d) => setE((x) => ({ ...x, major: Math.max(0, x.major + d) }))} />
+            <Rating label="Driving" keys="12345" v={e.driving} set={(v) => setE((x) => ({ ...x, driving: v }))} />
+            <Rating label="Defense" keys="67890" v={e.defense} set={(v) => setE((x) => ({ ...x, defense: v }))} />
+            <Toggle k="n" label="No-show" on={e.noShow} set={(v) => setE((x) => ({ ...x, noShow: v }))} />
+            <Toggle k="b" label="Broke down / died" on={e.broke} set={(v) => setE((x) => ({ ...x, broke: v }))} />
+            <Counter k="j" label="Minor fouls" v={e.minor} add={(d) => setE((x) => ({ ...x, minor: Math.max(0, x.minor + d) }))} />
+            <Counter k="k" label="Major fouls" v={e.major} add={(d) => setE((x) => ({ ...x, major: Math.max(0, x.major + d) }))} />
           </div>
-          <label>Notes
-            <textarea rows={3} value={e.notes} onChange={(ev) => setE((x) => ({ ...x, notes: ev.target.value }))}
+          <label><span>Notes <Key k="/" /></span>
+            <textarea ref={notes} rows={3} value={e.notes} onChange={(ev) => setE((x) => ({ ...x, notes: ev.target.value }))}
               placeholder="What stood out? Strategy, strengths, problems" />
           </label>
         </fieldset>
 
         <div className="submitbar">
           <span><b>{pts.tot}</b> points from this robot</span>
-          <button className="primary" disabled={!e.team || !e.match} onClick={submit}>Save {e.match} · {e.team || '?'}</button>
+          <button className="primary" disabled={!e.team || !e.match} onClick={submit}><Icon k="save" size={18} />Save {e.match} · {e.team || '?'}<Key k={SAVE_KEY} /></button>
         </div>
       </Card>
     </>
   );
 }
 
-function FieldInput({ f, v, set, bump }: { f: Field; v: number; set: (id: string, v: number) => void; bump: (id: string, d: number) => void }) {
+function FieldInput({ f, v, set, bump, k }: { f: Field; v: number; k?: string; set: (id: string, v: number) => void; bump: (id: string, d: number) => void }) {
   const tip = f.hint ? `${f.hint}${f.points ? ` · ${f.points} pts` : ''}` : f.points ? `${f.points} pts each` : undefined;
-  if (f.kind === 'bool') return <Toggle label={f.label} on={!!v} set={(b) => set(f.id, b ? 1 : 0)} tip={tip} />;
+  if (f.kind === 'bool') return <Toggle k={k} label={f.label} on={!!v} set={(b) => set(f.id, b ? 1 : 0)} tip={tip} />;
   if (f.kind === 'choice')
     return (
       <div className="field" data-tip={tip}>
-        <span>{f.label}</span>
+        <span>{f.label} <Key k={k} /></span>
         <div className="seg small">
           {f.choices!.map((c, i) => <button key={c.label} aria-pressed={v === i} onClick={() => set(f.id, i)}>{c.label}{c.points ? ` ${c.points}` : ''}</button>)}
         </div>
       </div>
     );
-  return <Counter label={f.label} v={v} add={(d) => bump(f.id, d)} tip={tip} sub={f.points ? `${fieldPoints(f, v)} pts` : undefined} />;
+  return <Counter k={k} label={f.label} v={v} add={(d) => bump(f.id, d)} tip={tip} sub={f.points ? `${fieldPoints(f, v)} pts` : undefined} />;
 }
 
-function Counter({ label, v, add, tip, sub }: { label: string; v: number; add: (d: number) => void; tip?: string; sub?: string }) {
+function Counter({ label, v, add, tip, sub, k }: { k?: string; label: string; v: number; add: (d: number) => void; tip?: string; sub?: string }) {
   return (
     <div className="field counter" data-tip={tip}>
       <span>{label}{sub && <small> · {sub}</small>}</span>
       <div className="ctr">
-        <button aria-label={`Less ${label}`} onClick={() => add(-1)}>−</button>
+        <button aria-label={`Less ${label}`} onClick={() => add(-1)}>−{k && <kbd aria-hidden>⇧{k.toUpperCase()}</kbd>}</button>
         <b>{v}</b>
-        <button aria-label={`More ${label}`} className="plus" onClick={() => add(1)}>+</button>
+        <button aria-label={`More ${label}`} className="plus" onClick={() => add(1)}>+<Key k={k} /></button>
       </div>
     </div>
   );
 }
 
-function Toggle({ label, on, set, tip }: { label: string; on: boolean; set: (v: boolean) => void; tip?: string }) {
+function Toggle({ label, on, set, tip, k }: { k?: string; label: string; on: boolean; set: (v: boolean) => void; tip?: string }) {
   return (
     <button className={`field toggle ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => set(!on)} data-tip={tip}>
-      <span>{label}</span><i>{on ? 'Yes' : 'No'}</i>
+      <span>{label} <Key k={k} /></span><i>{on ? 'Yes' : 'No'}</i>
     </button>
   );
 }
 
-function Rating({ label, v, set }: { label: string; v: number; set: (v: number) => void }) {
+function Rating({ label, v, set, keys }: { label: string; keys: string; v: number; set: (v: number) => void }) {
   return (
     <div className="field">
       <span>{label}</span>
-      <div className="seg small">
-        {[1, 2, 3, 4, 5].map((n) => <button key={n} aria-pressed={v === n} onClick={() => set(v === n ? 0 : n)}>{n}</button>)}
+      <div className="seg small rating">
+        {[1, 2, 3, 4, 5].map((n) => <button key={n} aria-pressed={v === n} onClick={() => set(v === n ? 0 : n)}>{n}<Key k={keys[n - 1]} /></button>)}
       </div>
     </div>
   );
@@ -275,8 +301,22 @@ function PitForm({ model }: { model: Model }) {
   };
   const [p, setP] = useState<PitEntry>(() => blank(teams.find((t) => !pitted.has(t.num))?.num ?? teams[0]?.num ?? 0));
   const [saved, setSaved] = useState<PitEntry | null>(null);
-  if (!teams.length) return <Card><Empty>No teams are listed for this event yet.</Empty></Card>;
   const toggle = (c: string) => setP((x) => ({ ...x, caps: x.caps.includes(c) ? x.caps.filter((y) => y !== c) : [...x.caps, c] }));
+  const save = () => {
+    if (!p.team) return;
+    const d = { ...p, scout, at: Date.now() };
+    upsert(d); setSaved(d); window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const DRIVES = ['Mecanum', 'Tank', 'Swerve', 'Other'];
+  const CAP_KEYS = 'qwertyuiop';
+  const notes = useRef<HTMLTextAreaElement>(null);
+  useKeys({
+    ...Object.fromEntries(DRIVES.map((d, i) => [String(i + 1), () => setP((x) => ({ ...x, drive: d }))])),
+    ...Object.fromEntries(game.capabilities.slice(0, CAP_KEYS.length).map((c, i) => [CAP_KEYS[i], () => toggle(c)])),
+    '/': () => notes.current?.focus(),
+    save,
+  });
+  if (!teams.length) return <Card><Empty>No teams are listed for this event yet.</Empty></Card>;
   return (
     <>
       {saved && <SavedBanner entry={saved} onClose={() => setSaved(null)} />}
@@ -290,19 +330,19 @@ function PitForm({ model }: { model: Model }) {
         <div className="field">
           <span>Drivetrain</span>
           <div className="seg small">
-            {['Mecanum', 'Tank', 'Swerve', 'Other'].map((d) => <button key={d} aria-pressed={p.drive === d} onClick={() => setP((x) => ({ ...x, drive: d }))}>{d}</button>)}
+            {DRIVES.map((d, i) => <button key={d} aria-pressed={p.drive === d} onClick={() => setP((x) => ({ ...x, drive: d }))}>{d}<Key k={String(i + 1)} /></button>)}
           </div>
         </div>
         <div className="field">
           <span>What can it do?</span>
-          <div className="chips pick">{game.capabilities.map((c) => <button key={c} aria-pressed={p.caps.includes(c)} onClick={() => toggle(c)}>{c}</button>)}</div>
+          <div className="chips pick">{game.capabilities.map((c, i) => <button key={c} aria-pressed={p.caps.includes(c)} onClick={() => toggle(c)}>{c}<Key k={CAP_KEYS[i]} /></button>)}</div>
         </div>
         <label>Auto routines<input value={p.autos} onChange={(e) => setP((x) => ({ ...x, autos: e.target.value }))} placeholder="Which autos, from which side, how many points" /></label>
         <label>Cycle time (seconds)<input type="number" inputMode="numeric" min={0} value={p.cycle ?? ''} onChange={(e) => setP((x) => ({ ...x, cycle: e.target.value === '' ? null : +e.target.value }))} /></label>
-        <label>Notes<textarea rows={3} value={p.notes} onChange={(e) => setP((x) => ({ ...x, notes: e.target.value }))} placeholder="Strengths, worries, what they want in a partner" /></label>
+        <label><span>Notes <Key k="/" /></span><textarea ref={notes} rows={3} value={p.notes} onChange={(e) => setP((x) => ({ ...x, notes: e.target.value }))} placeholder="Strengths, worries, what they want in a partner" /></label>
         <div className="submitbar">
           <span>{model.teams.get(p.team)?.name}</span>
-          <button className="primary" onClick={() => { const d = { ...p, scout, at: Date.now() }; upsert(d); setSaved(d); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Save pit report · {p.team}</button>
+          <button className="primary" onClick={save}><Icon k="save" size={18} />Save pit report · {p.team}<Key k={SAVE_KEY} /></button>
         </div>
       </Card>
     </>
@@ -337,10 +377,10 @@ export function Sync({ model }: { model: Model }) {
         <div className="card-head"><h2>Share without internet</h2><p className="muted">{mine.length} entries for this event on this device</p></div>
         <p className="muted small">You don't need this when you're online: everything you save goes to your team by itself. Use QR codes or a file only at a venue with no internet.</p>
         <div className="btnrow">
-          <button className="primary" disabled={!mine.length} onClick={() => setPage(0)}>Show QR codes ({pages.length})</button>
+          <button className="primary" disabled={!mine.length} onClick={() => setPage(0)}><Icon k="qr" size={18} />Show QR codes ({pages.length})</button>
           <Scanner onScan={onScan} />
-          <button className="ghost" disabled={!mine.length} onClick={() => download(`${model.ev.code}-scouting.json`, JSON.stringify(mine), 'application/json')}>Download backup (.json)</button>
-          <label className="ghost filebtn">Import file
+          <button className="ghost" disabled={!mine.length} onClick={() => download(`${model.ev.code}-scouting.json`, JSON.stringify(mine), 'application/json')}><Icon k="down" size={18} />Download backup (.json)</button>
+          <label className="ghost filebtn"><Icon k="up" size={18} />Import file
             <input type="file" accept=".json,application/json" onChange={async (e) => {
               const f = e.target.files?.[0];
               if (!f) return;
@@ -348,7 +388,7 @@ export function Sync({ model }: { model: Model }) {
               e.target.value = '';
             }} />
           </label>
-          <button className="ghost" disabled={!mine.some((e) => e.kind === 'match')} onClick={csv}>Export CSV</button>
+          <button className="ghost" disabled={!mine.some((e) => e.kind === 'match')} onClick={csv}><Icon k="down" size={18} />Export CSV</button>
         </div>
         {msg && <p className="ok">{msg}</p>}
         {page != null && pages[page] && (
@@ -372,7 +412,7 @@ export function Sync({ model }: { model: Model }) {
               <tbody>
                 {mine.map((e) => (
                   <tr key={e.id}>
-                    <td className="l">{e.kind === 'match' ? 'Match' : 'Pit'}</td>
+                    <td className="l"><span className={`pill tone-${e.kind === 'match' ? 'match' : 'robot'}`}><Icon k={e.kind} size={16} />{e.kind === 'match' ? 'Match' : 'Pit'}</span></td>
                     <td>{e.team}</td>
                     <td className="l">{e.kind === 'match' ? (e as MatchEntry).match : '–'}</td>
                     <td className="l">{e.scout || '–'}</td>
@@ -394,7 +434,7 @@ function DeleteBtn({ onYes }: { onYes: () => void }) {
   const [ask, setAsk] = useState(false);
   return ask ? (
     <span className="confirm"><button className="danger" onClick={onYes}>Delete</button><button className="ghost" onClick={() => setAsk(false)}>Keep</button></span>
-  ) : <button className="ghost small" onClick={() => setAsk(true)}>Delete</button>;
+  ) : <button className="ghost small" onClick={() => setAsk(true)}><Icon k="trash" size={16} />Delete</button>;
 }
 
 function Scanner({ onScan }: { onScan: (added: number) => void }) {
@@ -415,7 +455,7 @@ function Scanner({ onScan }: { onScan: (added: number) => void }) {
   }, [on, onScan]);
   return (
     <>
-      <button className="ghost" onClick={() => { setErr(''); setOn(!on); }}>{on ? 'Stop scanning' : 'Scan codes'}</button>
+      <button className="ghost" onClick={() => { setErr(''); setOn(!on); }}><Icon k="scan" size={18} />{on ? 'Stop scanning' : 'Scan codes'}</button>
       {on && (
         <div className="scanner">
           <video ref={video} muted playsInline />

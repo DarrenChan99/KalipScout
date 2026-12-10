@@ -17,6 +17,7 @@ Tokens live in `web/app/globals.css` (`@theme static`). This file is the why; th
 | Action | violet `#6E50FF` | Buttons, links, selection. Interactive only. |
 | Data ink | `data #8E75FF`, `lavender #C9BFFF` | Non-semantic series (auto/teleop, magnitude bars, sparklines). Same violet family as action but lighter; never on a control. |
 | Tiers | `tier-elite #A7F3CB` · `strong #5BE3A1` · `average #2FA36B` · `developing #1F6B47` | One green ordinal ramp by **season-wide** EPA percentile (Elite top 5%, Strong ≥75, Average ≥40, Developing). Always shown with the tier name. (Mockups use event-relative percentiles until EPA is ported.) |
+| Kind of work or award | `robot #62D0D6` · `people #F29BD0` · `honor #F0DC9A` · `silver #C9CBD6` | Cyan: the robot (pit scouting; Think, Design, Innovate, Control). Pink: people (assignments; Connect, Reach, Sustain, Motivate, Promote, Dean's List, Compass). Pale gold: Inspire and Winning Alliance. Silver: the rest. Match scouting is violet. Always next to an icon and a label. Pale gold sits near the review amber: never on a status pill. |
 
 Validated with the dataviz validator against card `#131319` in dark mode:
 - alliance pair: all checks pass (CVD ΔE 24.3, normal-vision ΔE 33.0)
@@ -34,6 +35,11 @@ Geist for UI and Geist Mono for every number (`.num`: tabular figures). Hierarch
 - Body: 14/400; label: 12/400 `text-label`
 - Hero number: 40–56/600 mono
 
+## Icons
+`web/components/Icon.tsx`: 24px grid, 1.7 stroke, round joins, `currentColor`. Decorative, so always beside a text label. Award icons are picked in `web/scout/lib/awards.ts`.
+
+Keyboard shortcuts print on the control they press (`<kbd>`), only on devices with a mouse. Form fields get keys by phase: auto Q W E, teleop A S D, endgame Z X C (`web/scout/lib/keys.ts`).
+
 ## Charts (hand-drawn SVG, no chart library)
 Thin marks, 2px lines, 4px rounded bar ends at the baseline, 2px surface gap between stacked segments. Values in text ink, never series color.
 - **Win-prob split bar:** red left, blue right, percentages at both ends.
@@ -41,6 +47,7 @@ Thin marks, 2px lines, 4px rounded bar ends at the baseline, 2px surface gap bet
 - **Score distribution:** two gaussians N(EPA sum, a·EPA^p), mean marked and labeled ±σ.
 - **Mini columns:** a team's alliance scores in played matches.
 - **Probability bar:** a thin magnitude bar plus the number.
+- **Award chances:** whole percentages with a probability bar, or "Too close to call" where history can't tell teams apart.
 - **Field heatmap / auto path:** `web/components/Field.tsx`.
 
 Every chart gets a `<title>`/aria-label; hover tooltips come with the working build.

@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/Icon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -196,7 +197,7 @@ export function Recorder({ tag }: { tag: MatchTag }) {
             <input type="file" accept="video/*" capture="environment" className="sr-only" onChange={(ev) => pickFile(ev.target.files?.[0])} />
           </label>
           <label className="pressable btn btn-secondary h-14 px-5 rounded-full cursor-pointer">
-            Choose video
+            <Icon k="up" size={18} />Choose video
             <input type="file" accept="video/*" className="sr-only" onChange={(ev) => pickFile(ev.target.files?.[0])} />
           </label>
         </div>

@@ -5,6 +5,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SEASONS } from '../lib/api';
 import { teamInfo, teamHistorySeason, type HistEvent, type HistMatch, type HistSeason, type TeamInfo } from '../lib/ftcscout';
+import { Icon } from '@/components/Icon';
+import { AwardLine } from './Awards';
+import { awardLook } from '../lib/awards';
 import { EpaNum, epaColor, Stat } from '../components/charts';
 import { eventPredictionsCached, type EventPred, type MatchPred } from '../lib/teamPred';
 
@@ -134,7 +137,11 @@ function SeasonView({ h, n, of }: { h: HistSeason; n: number; of: number | null 
       {h.awards.length > 0 && (
         <section className="card">
           <div className="card-head"><h2>Awards</h2><span className="muted small">{h.awards.length}</span></div>
-          <ul className="th-awards">{h.awards.map((a, i) => <li key={i}><b>{a.name}</b> <span className="muted">· {a.event}</span></li>)}</ul>
+          <p className="legend label awlegend">{[['honor', 'Top honor'], ['robot', 'Engineering'], ['people', 'Team and people'], ['silver', 'Other']].map(([t, l]) => <span key={t} className={`tone-${t}`}><i className="sq" />{l}</span>)}</p>
+          <ul className="th-awards">{h.awards.map((a, i) => {
+            const { icon, tone } = awardLook(a.type);
+            return <li key={i} className={`tone-${tone}`}><span className="icontile"><Icon k={icon} size={22} /></span><span><b>{a.name}</b><span className="muted small">{a.event}</span></span></li>;
+          })}</ul>
         </section>
       )}
 
@@ -152,6 +159,7 @@ function EventBlock({ e, n, season, pred }: { e: HistEvent; n: number; season: n
         <div className="th-evtitle">
           <h2><a href={`/events/${season}/${encodeURIComponent(e.code)}/team/${n}`}>{e.name}</a></h2>
           <p className="muted small">{[span(e.start, e.end), e.where, e.code].filter(Boolean).join(' · ')}</p>
+          <AwardLine season={season} code={e.code} team={n} />
         </div>
         <div className="th-evstats">
           {e.rank != null && <span><span className="label">Rank</span> <b className="num">{e.rank}</b></span>}
@@ -161,7 +169,7 @@ function EventBlock({ e, n, season, pred }: { e: HistEvent; n: number; season: n
           {e.opr && <span data-tip={`Auto ${f1(e.opr.auto)} · TeleOp with endgame ${f1(e.opr.tot - e.opr.auto)}`}><span className="label">OPR</span> <b className="num">{f1(e.opr.tot)}</b></span>}
         </div>
       </div>
-      {e.awards.length > 0 && <p className="pad th-evawards">{e.awards.map((a) => <span key={a} className="pill">{a}</span>)}</p>}
+      {e.awards.length > 0 && <p className="pad th-evawards">{e.awards.map((a, i) => <span key={i} className={`pill tone-${awardLook(a.type).tone}`}><Icon k={awardLook(a.type).icon} size={16} />{a.name}</span>)}</p>}
       {e.matches.length === 0 ? <p className="pad muted small th-none">{played ? '' : 'No match results yet.'}</p> : (
         <div className="scroll">
           <table className="data th-matches">

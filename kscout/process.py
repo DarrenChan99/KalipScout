@@ -183,12 +183,7 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
     tip_list = {s: tips.detect(hive_t, hive_crops[s]) for s in hive_crops}
     idx = _BoxIndex(slot_tracks)
 
-    def up_cells(t):
-        return {s: cal["hives"][s]["cells"][tips.up_cell(tip_list[s], t)] for s in tip_list}
-
-    shot_list = [s for s in (shots.classify(a, idx.at, up_cells) for a in arcs.finish())
-                 if s and 0 <= s.t <= game.MATCH_END + 1]
-    shot_list.sort(key=lambda s: s.t)
+    shot_list = [s for s in shots.find(arcs.finish(), idx.at, cal["hives"]) if 0 <= s.t <= game.MATCH_END + 1]
 
     robots_out = []
     for slot in game.SLOTS:

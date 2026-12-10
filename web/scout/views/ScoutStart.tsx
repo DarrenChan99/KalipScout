@@ -13,6 +13,7 @@ import { SAMPLE_CODE, sampleEvent } from '../lib/sample';
 import { sameName, useBoard } from '../lib/board';
 import { useScout, type MatchEntry } from '../lib/store';
 import { resumeSync, useSync } from '../lib/sync';
+import { Icon } from '@/components/Icon';
 import { SLOT_NAMES, teamAt } from './Assign';
 
 type Ev = { season: number; code: string; name: string; when?: string };
@@ -66,11 +67,11 @@ export function ScoutStart() {
             <h2 className="big">{pick.name}</h2>
             <p className="muted small num">{pick.code}</p>
             <div className="scoutgo">
-              <a className="primary scoutbig" href={href(pick)}><b>Match scouting</b><span>One robot, one match at a time</span></a>
-              <a className="primary scoutbig alt" href={href(pick, 'pit')}><b>Pit scouting</b><span>Robot, drivetrain, what it can do</span></a>
+              <a className="scoutbig pressable tone-match" href={href(pick)}><span className="icontile"><Icon k="match" size={26} /></span><span><b>Match scouting</b><small>One robot, one match at a time</small></span><Icon k="next" /></a>
+              <a className="scoutbig pressable tone-robot" href={href(pick, 'pit')}><span className="icontile"><Icon k="pit" size={26} /></span><span><b>Pit scouting</b><small>Robot, drivetrain, what it can do</small></span><Icon k="next" /></a>
             </div>
             <MyAssignments ev={pick} />
-            <p className="small"><a href={href(pick, 'assign')}>Scouting assignments</a> · <a href={`/events/${pick.season}/${encodeURIComponent(pick.code)}`}>Event rankings</a></p>
+            <p className="small"><a className="icolink tone-people" href={href(pick, 'assign')}><Icon k="assign" size={16} />Scouting assignments</a> <a className="icolink" href={`/events/${pick.season}/${encodeURIComponent(pick.code)}`}><Icon k="rank" size={16} />Event rankings</a></p>
           </section>
         )}
       {others.length > 0 && (
@@ -78,7 +79,7 @@ export function ScoutStart() {
           <div className="label">Other events</div>
           <ul className="scoutother">
             {others.map((e) => (
-              <li key={`${e.season}/${e.code}`}><a href={href(e)}><b>{e.name}</b> <span className="muted small num">{e.code}{e.when ? ` · ${day(e.when)}` : ''}</span></a> <a className="small" href={href(e, 'pit')}>Pit</a></li>
+              <li key={`${e.season}/${e.code}`}><a href={href(e)}><b>{e.name}</b> <span className="muted small num">{e.code}{e.when ? ` · ${day(e.when)}` : ''}</span></a> <a className="icolink small tone-robot" href={href(e, 'pit')}><Icon k="pit" size={16} />Pit</a></li>
             ))}
           </ul>
         </section>

@@ -64,7 +64,7 @@ This is the screen people see when they click **Continue with Google**.
    | **Application home page** | leave empty |
    | **Application privacy policy link** | leave empty |
    | **Application terms of service link** | leave empty |
-   | **Authorized domains** → **+ Add domain** | `kalip-scout.vercel.app` (no `https://`, no path). `vercel.app` is a public suffix, so this counts as its own domain. Don't add `localhost`. |
+   | **Authorized domains** → **+ Add domain** | `kalip-scout.vercel.app` (no `https://`, no path). `vercel.app` is a public suffix, so this counts as its own domain. Don't add `localhost`. If Google refuses to save it, delete the row and save with Authorized domains empty. Sign-in still works. |
    | **Developer contact information → Email addresses** | your Gmail |
 
    Click **Save**. If Google shows a "Verify branding" prompt, ignore it. Verification is only needed if you want the KalipScout name and logo on the consent screen. Without it, the consent screen says *"Sign in to continue to **kalip-scout.vercel.app**"*. That is expected and works fine.
@@ -75,7 +75,7 @@ This is the screen people see when they click **Continue with Google**.
 
 4. **Audience** (left menu). **Publishing status** starts as **Testing**. Pick one:
    - **Publish (recommended):** click **Publish app**. A **Push to production?** dialog opens; click **Confirm**. The status becomes **In production**, and anyone with a Google account can sign in. The team join code still controls who gets into the team. There's no review and no wait, because the app uses only basic scopes.
-   - **Stay in Testing:** under **Test users**, click **+ Add users**, paste teammates' Gmail addresses (one per line, up to 100), and click **Save**.
+   - **Stay in Testing:** Google says that apps asking only for name, email and profile (this app) don't need a test-user list. If anyone still sees *Access blocked*, add them under **Test users → + Add users** (up to 100) and click **Save**.
 
 ## 3. Create the OAuth client (this gives you the ID and secret)
 

@@ -16,6 +16,8 @@ const EventView = dynamic(() => import('./EventApp').then((m) => {
   };
 }), { ssr: false });
 
+const TeamHistory = dynamic(() => import('./views/TeamHistory').then((m) => m.TeamHistory), { ssr: false });
+
 function Ks({ children }: { children: ReactNode }) {
   const router = useRouter();
   useEffect(() => setNav((h) => router.push(h)), [router]);
@@ -45,4 +47,12 @@ export function ScoutEvent() {
   }, [old, season, code, router]);
   if (old || !code) return null;
   return <Ks><EventView path={path} /></Ks>;
+}
+
+/** /teams/1234: a team's history across seasons. */
+export function ScoutTeam() {
+  const path = usePathname();
+  const n = Number(path.split('/').filter(Boolean)[1]);
+  if (!Number.isInteger(n) || n <= 0) return <Ks><div className="card"><p className="muted">That's not a team number.</p></div></Ks>;
+  return <Ks><TeamHistory key={n} number={n} /></Ks>;
 }

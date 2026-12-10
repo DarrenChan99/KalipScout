@@ -11,6 +11,7 @@ import { Card, Empty } from '../components/ui';
 import { TeamAccess } from './Team';
 import { Assignments, MyMatches, useMyAssignments } from './Assign';
 import { syncName, useSync } from '../lib/sync';
+import { Select } from '../components/Select';
 
 type Sub = 'match' | 'pit' | 'assign';
 
@@ -33,9 +34,9 @@ export function Scout({ model }: { model: Model }) {
           </div>
           {roster.length ? (
             <label className="inline">Scouting as
-              <select value={scout} onChange={(e) => setScoutName(e.target.value)}>
+              <Select value={scout} onChange={(e) => setScoutName(e.target.value)}>
                 {roster.map((m) => <option key={m.userId} value={m.name}>{m.name}{m.name === me ? ' (you)' : ''}</option>)}
-              </select>
+              </Select>
             </label>
           ) : (
             <label className="inline">Scout name
@@ -124,14 +125,14 @@ function MatchForm({ model }: { model: Model }) {
       <Card className="form">
         <div className="row3">
           <label>Match
-            <select value={e.match} onChange={(ev) => setE((x) => ({ ...x, match: ev.target.value }))}>
+            <Select value={e.match} onChange={(ev) => setE((x) => ({ ...x, match: ev.target.value }))}>
               {quals.map((m) => <option key={m.key} value={m.short}>{m.label}{m.played ? ' (played)' : ''}</option>)}
-            </select>
+            </Select>
           </label>
           <label>Robot position
-            <select value={slot} onChange={(ev) => { setSlot(+ev.target.value); localStorage.setItem('ftcscout:slot', ev.target.value); }}>
+            <Select value={slot} onChange={(ev) => { setSlot(+ev.target.value); localStorage.setItem('ftcscout:slot', ev.target.value); }}>
               {SLOTS.map(([a, i], k) => <option key={k} value={k}>{a} {i + 1}</option>)}
-            </select>
+            </Select>
           </label>
           <div className={`teambadge ${e.alliance.toLowerCase()}`}>
             <span>Scouting</span>
@@ -268,9 +269,9 @@ function PitForm({ model }: { model: Model }) {
       <Card className="form">
         <p className="muted">{pitted.size} of {teams.length} teams pit-scouted</p>
         <label>Team
-          <select value={p.team} onChange={(e) => setP(blank(+e.target.value))}>
+          <Select value={p.team} onChange={(e) => setP(blank(+e.target.value))}>
             {teams.map((t) => <option key={t.num} value={t.num}>{pitted.has(t.num) ? '✓ ' : ''}{t.num} {t.name}</option>)}
-          </select>
+          </Select>
         </label>
         <div className="field">
           <span>Drivetrain</span>

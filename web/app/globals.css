@@ -141,3 +141,37 @@ body.voyage-leave main { transition: opacity .45s ease-in, filter .45s ease-in; 
 .ufo-blink { animation: ufo-blink .9s steps(1) infinite; }
 .ufo-blink-b { animation-delay: .45s; }
 @media (prefers-reduced-motion: reduce) { .ufo-blink { animation: none; } }
+
+/* Themed dropdown list (scout/components/Select.tsx). Rendered in a portal, so it lives here, not in scout.css. */
+.selpop { position: fixed; z-index: 70; padding: 6px; border-radius: var(--radius-card); background: rgb(24 24 33 / .97);
+  backdrop-filter: saturate(1.5) blur(18px); -webkit-backdrop-filter: saturate(1.5) blur(18px);
+  box-shadow: 0 0 0 1px var(--color-control-border), 0 18px 50px rgb(0 0 0 / .6); animation: selpop-in .14s ease-out; font-size: 14px; color: var(--color-text-body); }
+@keyframes selpop-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+.selpop ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; outline: none; overscroll-behavior: contain; }
+.selpop li { border-radius: var(--radius-control); cursor: pointer; }
+.selpop .selopt { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
+.selpop li.hi { background: var(--color-selected); color: var(--color-text); }
+.selpop li[aria-selected='true'] { color: var(--color-selected-text); font-weight: 500; }
+.selpop .selcheck { flex: none; opacity: 0; color: var(--color-lavender); }
+.selpop li[aria-selected='true'] .selcheck { opacity: 1; }
+.selpop li.dis { opacity: .4; cursor: default; }
+.selpop .selgroup { display: block; padding: 8px 10px 2px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--color-text-label); }
+.selpop .selnone { padding: 10px; color: var(--color-text-label); cursor: default; }
+.selpop .selfilter { width: 100%; height: 36px; margin-bottom: 6px; padding: 0 10px; border: 0; border-radius: var(--radius-control); background: var(--color-inset);
+  color: var(--color-text); font: inherit; font-size: 14px; box-shadow: inset 0 0 0 1px var(--color-control-border); outline: none; }
+.selpop .selfilter:focus { box-shadow: inset 0 0 0 1px var(--color-action), 0 0 0 3px rgb(110 80 255 / .25); }
+@media (prefers-reduced-motion: reduce) { .selpop { animation: none; } }
+@media (prefers-reduced-transparency: reduce) { .selpop { background: var(--color-raised); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+
+/* Home UFO easter egg: the search bar gulps the alien, then shakes while the ASCII glitch runs */
+@keyframes ufo-gulp { 0% { transform: scale(1); } 40% { transform: scale(1.035); box-shadow: 0 0 0 1px #8e75ff, 0 0 60px rgb(142 117 255 / .55); } 100% { transform: scale(.985); } }
+@keyframes ufo-shake {
+  0%, 100% { transform: none; box-shadow: 0 0 0 1px var(--color-hairline); }
+  20% { transform: translate(-3px, 1px) skewX(-4deg); box-shadow: -4px 0 0 #7d62ff, 4px 0 0 #4fb3bf; }
+  40% { transform: translate(4px, -1px); box-shadow: 3px 0 0 #7d62ff, -3px 0 0 #4fb3bf; }
+  60% { transform: translate(-2px, 0) skewX(3deg); box-shadow: -2px 1px 0 #c9bfff, 2px -1px 0 #4fb3bf; }
+  80% { transform: translate(2px, 1px); box-shadow: 4px 0 0 #7d62ff, -4px 0 0 #4fb3bf; }
+}
+.ufo-gulp { animation: ufo-gulp .5s ease-in-out; }
+.ufo-shake { animation: ufo-shake .22s steps(2) infinite; }
+@media (prefers-reduced-motion: reduce) { .ufo-gulp, .ufo-shake { animation: none; } }

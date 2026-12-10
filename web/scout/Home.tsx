@@ -17,6 +17,7 @@ import { TeamPage } from './views/TeamPage';
 import { Scout, Sync } from './views/Scout';
 import { Picklist } from './views/Picklist';
 import { DataCheck } from './views/DataCheck';
+import { Select } from './components/Select';
 
 
 export function Home() {
@@ -38,9 +39,9 @@ export function Home() {
           <h1 className="display">Events</h1>
         </div>
         <label className="chipsel">
-          <select value={season} onChange={(e) => { setSeason(+e.target.value); localStorage.setItem('ftcscout:season', e.target.value); }} aria-label="Season">
+          <Select value={season} onChange={(e) => { setSeason(+e.target.value); localStorage.setItem('ftcscout:season', e.target.value); }} aria-label="Season">
             {SEASONS.map((s) => <option key={s.year} value={s.year}>{s.label}</option>)}
-          </select>
+          </Select>
         </label>
       </header>
       {recent.length > 0 && (

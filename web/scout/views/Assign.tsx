@@ -6,6 +6,7 @@ import { useScout, type MatchEntry } from '../lib/store';
 import { syncConfigured, useSync } from '../lib/sync';
 import { Card, Empty } from '../components/ui';
 import { useCanEdit } from './Video';
+import { Select } from '../components/Select';
 
 export const SLOT_NAMES = ['Red 1', 'Red 2', 'Blue 1', 'Blue 2'];
 export const teamAt = (m: MatchRow, i: number) => (i < 2 ? m.red[i] : m.blue[i - 2]) ?? 0;
@@ -152,9 +153,9 @@ export function Assignments({ model }: { model: Model }) {
           </div>
           <div className="row">
             <label>Starting at
-              <select value={from} onChange={(e) => setFrom(+e.target.value)}>
+              <Select value={from} onChange={(e) => setFrom(+e.target.value)}>
                 {ms.map((m, i) => <option key={m.key} value={i}>{m.label}{m.played ? ' (played)' : ''}{m.sched ? ` · ${clock(m.sched)}` : ''}</option>)}
-              </select>
+              </Select>
             </label>
             <button className="primary" disabled={!chosen.length} onClick={() => {
               const plan = autoAssign(ms.map((m) => m.short), chosen, from);
@@ -189,14 +190,14 @@ export function Assignments({ model }: { model: Model }) {
                       <td key={i} className="l">
                         <span className={`tn ${i < 2 ? 'red' : 'blue'}`}>{teamAt(m, i) || '–'}</span>{' '}
                         {canEdit ? (
-                          <select className={`slotpick ${sameName(row[i] ?? '', scout) ? 'me' : ''}`} value={names.find((n) => sameName(n, row[i] ?? '')) ?? ''} onChange={(e) => save((a) => {
+                          <Select className={`slotpick ${sameName(row[i] ?? '', scout) ? 'me' : ''}`} value={names.find((n) => sameName(n, row[i] ?? '')) ?? ''} onChange={(e) => save((a) => {
                             const r = [...(a[m.short] ?? ['', '', '', ''])];
                             r[i] = e.target.value;
                             return { ...a, [m.short]: r };
                           })}>
                             <option value="">Nobody</option>
                             {names.map((n) => <option key={n} value={n}>{n}</option>)}
-                          </select>
+                          </Select>
                         ) : <span className={sameName(row[i] ?? '', scout) ? 'me' : 'muted'}>{row[i] || '–'}</span>}
                       </td>
                     ))}

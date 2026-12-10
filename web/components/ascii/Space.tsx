@@ -92,6 +92,12 @@ export function Voyage({ children }: { children: ReactNode }) {
 }
 
 /** For a link out of the sign-in screen (outside the app layout): fade the page out, then go. */
+/** Same fade-out, for code that navigates on its own (search results, keyboard). */
+export function voyageTo(href: string) {
+  if (reduced()) { location.assign(href); return; }
+  document.body.classList.add("voyage-leave");
+  setTimeout(() => location.assign(href), 450);
+}
 export function leaveTo(e: MouseEvent<HTMLAnchorElement>) {
   if (reduced() || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
   e.preventDefault();

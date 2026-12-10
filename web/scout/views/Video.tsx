@@ -6,6 +6,7 @@ import type { MatchRow, Model } from '../lib/model';
 import { saveBoard, useBoard, type Board } from '../lib/board';
 import { syncConfigured, useSync } from '../lib/sync';
 import { Card } from '../components/ui';
+import { Select } from '../components/Select';
 
 export interface Video {
   url: string; // opens in a new tab
@@ -189,7 +190,7 @@ function DaySetup({ model, board, day, matches, canEdit }: { model: Model; board
       {canEdit && !!timed.length && (
         <form className="row" onSubmit={(e) => { e.preventDefault(); if (sec != null) save(day, { ref: { match, at: sec } }); }}>
           <label>Match
-            <select value={match} onChange={(e) => setMatch(e.target.value)}>{timed.map((m) => <option key={m.key} value={m.short}>{m.label}</option>)}</select>
+            <Select value={match} onChange={(e) => setMatch(e.target.value)}>{timed.map((m) => <option key={m.key} value={m.short}>{m.label}</option>)}</Select>
           </label>
           <label className="grow">starts in the video at
             <input value={at} onChange={(e) => setAt(e.target.value)} placeholder="h:mm:ss, or a YouTube link with the time" />

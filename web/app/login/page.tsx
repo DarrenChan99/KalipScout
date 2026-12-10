@@ -17,7 +17,7 @@ export default function Login() {
   const [going, setGoing] = useState(false);
   useEffect(() => {
     setError(ERRORS[new URLSearchParams(location.search).get("error") ?? ""] ?? "");
-    const id = setTimeout(() => setWord("KALIPSO"), 250);
+    const id = setTimeout(() => setWord("KALIPSCOUT"), 250);
     return () => clearTimeout(id);
   }, []);
 
@@ -27,7 +27,7 @@ export default function Login() {
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(11_11_16/0.55),transparent_70%)]" />
       <div className="relative h-full flex flex-col items-center justify-center gap-8 px-4">
         <div className="text-center">
-          <h1 className="num text-[clamp(40px,9vw,76px)] font-medium tracking-[0.18em] leading-none text-text min-h-[1em]" aria-label="Kalipso">
+          <h1 className="num text-[clamp(40px,9vw,76px)] font-medium tracking-[0.18em] leading-none text-text min-h-[1em]" aria-label="KalipScout">
             <Scramble text={word} ms={1100} />
           </h1>
           <p className="mt-3 label tracking-[0.3em] uppercase">Vision scouting for FTC</p>

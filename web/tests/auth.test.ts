@@ -60,15 +60,16 @@ test("id_token claims and team creators", () => {
 
 test("public views: events and matches open, scouting and writes need sign-in", () => {
   for (const p of ["/", "/events", "/events/2026", "/events/2026/USCANOSAQ", "/events/2026/USCANOSAQ/matches",
-    "/events/2026/USCANOSAQ/match/Q12", "/events/2026/USCANOSAQ/team/23346", "/events/2026/USCANOSAQ/rankings"])
+    "/events/2026/USCANOSAQ/match/Q12", "/events/2026/USCANOSAQ/team/23346", "/events/2026/USCANOSAQ/rankings", "/teams/23346", "/teams/6165"])
     assert.ok(isPublicView(p, "GET"), p);
   for (const p of ["/events/2026/USCANOSAQ/scout", "/events/2026/USCANOSAQ/picklist", "/events/2026/USCANOSAQ/data",
     "/events/2026/USCANOSAQ/sync", "/events/2026/X/Scout", "/events/2026/X/%73cout", "/events/2026/X/%E0%A4%A",
-    "/events/../space", "/space", "/teams", "/record", "/api/scout/sync", "/api/team", "/eventsx"])
+    "/events/../space", "/space", "/teams", "/record", "/api/scout/sync", "/api/team", "/eventsx", "/teams/abc", "/teams/23346/x", "/teams/../space", "/teams/"])
     assert.ok(!isPublicView(p, "GET"), p);
   assert.ok(isPublicView("/api/first", "GET"));
   assert.ok(isPublicView("/api/norcal", "GET"));
   assert.ok(!isPublicView("/api/first", "POST"));
   assert.ok(!isPublicView("/events/2026/USCANOSAQ", "POST")); // server actions stay gated
   assert.ok(!isPublicView("/", "POST"));
+  assert.ok(!isPublicView("/teams/23346", "POST"));
 });

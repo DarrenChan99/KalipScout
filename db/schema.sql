@@ -170,3 +170,56 @@ do $$ declare c record; begin
     alter table membership add constraint membership_role_check check (role in ('owner', 'admin', 'lead', 'member'));
   end if;
 end $$;
+
+-- Runs (010): every processing of a video is kept. vision_match is the session (one video): name, notes, and the run
+-- it shows (data is a copy of that run's data, so older readers keep working). processed_at dedupes re-syncs of one output.
+create table if not exists vision_run (
+  id           uuid primary key default gen_random_uuid(),
+  event        text not null,
+  match        text not null,
+  processed_at text not null,
+  model        text,
+  data         jsonb not null,
+  name         text,
+  comment      text,
+  created_at   timestamptz not null default now(),
+  unique (event, match, processed_at)
+);
+alter table vision_match add column if not exists name text;
+alter table vision_match add column if not exists notes text;
+alter table vision_match add column if not exists run_id uuid;
+alter table vision_job add column if not exists rerun boolean not null default false; -- re-process: no download, no video upload
+-- Matches from before runs: one run each, keyed exactly as kscout/db.py sync keys new ones.
+insert into vision_run (event, match, processed_at, model, data, created_at)
+  select event, match, coalesce(data->>'processed_at', updated_at::text), data->>'model', data, updated_at
+  from vision_match where run_id is null
+  on conflict (event, match, processed_at) do nothing;
+update vision_match m set run_id = r.id from vision_run r
+  where m.run_id is null and r.event = m.event and r.match = m.match
+    and r.processed_at = coalesce(m.data->>'processed_at', m.updated_at::text);
+-- Shot flags are per run (shot ids are array indexes, so they only mean something within one run).
+alter table vision_shot_flag add column if not exists run_id uuid;
+update vision_shot_flag f set run_id = m.run_id from vision_match m
+  where f.run_id is null and m.event = f.event and m.match = f.match;
+delete from vision_shot_flag where run_id is null; -- flags of matches that no longer exist
+alter table vision_shot_flag alter column run_id set not null;
+do $$ begin
+  if exists (select 1 from pg_constraint where conrelid = 'vision_shot_flag'::regclass and contype = 'p'
+             and pg_get_constraintdef(oid) not like '%run_id%') then
+    alter table vision_shot_flag drop constraint vision_shot_flag_pkey;
+    alter table vision_shot_flag add primary key (run_id, shot_id);
+  end if;
+end $$;
+
+-- Ground truth (010): a person's taps of each shot on a video (match time), to score every run against.
+create table if not exists vision_truth (
+  id          bigserial primary key,
+  event       text not null,
+  match       text not null,
+  t           real not null,
+  kind        text not null check (kind in ('scored', 'missed')),
+  slot        text check (slot in ('R1', 'R2', 'B1', 'B2')),
+  created_by  uuid references app_user (id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists vision_truth_match on vision_truth (event, match);

@@ -77,20 +77,33 @@ def robot_rows(m: dict) -> list[tuple]:
 
 def sync(out_dir: Path = Path("out"), only: Path | None = None) -> None:
     """Upsert match JSON to the DB: every out/**.json, or just `only` (the web worker's one match).
+    Each output is a run (vision_run, keyed by processed_at). A new run becomes the session's current one. A run
+    already there (re-sync, or `swap` edited it in place) has its data refreshed, and the session follows only if
+    that run is current, so a bulk re-sync never undoes "Make current" in Match Review.
     Never writes vision_match.video_url / pinned: the worker owns those."""
     from psycopg.types.json import Jsonb
 
     files = [only] if only else [p for p in sorted(out_dir.rglob("*.json")) if not p.name.endswith(".assign.json")]
+    shown = 0
     with _conn() or _need() as c:
         for p in files:
             m = json.loads(p.read_text())
-            c.execute("""insert into vision_match (event, match, camera, data) values (%s, %s, %s, %s)
+            key = m.get("processed_at") or p.stat().st_mtime_ns  # every process.run output has processed_at
+            run_id, new = c.execute("""insert into vision_run (event, match, processed_at, model, data) values (%s, %s, %s, %s, %s)
+                         on conflict (event, match, processed_at) do update set data = excluded.data, model = excluded.model
+                         returning id, xmax = 0""", (m["event"], m["match"], str(key), m.get("model"), Jsonb(m))).fetchone()
+            cur = c.execute("select run_id from vision_match where event = %s and match = %s", (m["event"], m["match"])).fetchone()
+            if not new and cur and cur[0] != run_id:
+                continue  # an older run re-synced: keep the run the session shows
+            shown += 1
+            c.execute("""insert into vision_match (event, match, camera, data, run_id) values (%s, %s, %s, %s, %s)
                          on conflict (event, match) do update set camera = excluded.camera, data = excluded.data,
-                         updated_at = now()""", (m["event"], m["match"], m.get("camera"), Jsonb(m)))
+                         run_id = excluded.run_id, updated_at = now()""",
+                      (m["event"], m["match"], m.get("camera"), Jsonb(m), run_id))
             c.execute("delete from vision_robot_match where event = %s and match = %s", (m["event"], m["match"]))
             for row in robot_rows(m):
                 c.execute("""insert into vision_robot_match (event, match, team, alliance, slot, leave, auto_park,
                              teleop_park, launched_pollen, launched_nectar, scored_pollen, scored_nectar,
                              auto_launched, auto_scored, tips_alliance_auto, tips_alliance_teleop, tracked_pct,
                              auto_path, est_points) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s)""", row)
-    print(f"synced {len(files)} matches")
+    print(f"synced {len(files)} outputs, {shown} shown in Match Review")

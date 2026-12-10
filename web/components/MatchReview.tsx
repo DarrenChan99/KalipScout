@@ -3,6 +3,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MatchData, Robot, Sample, Shot } from "@/lib/types";
 import { boxAt } from "@/lib/overlay";
+import type { RunRow, TruthTap } from "@/lib/db";
+import { RunsBar } from "./RunsBar";
+import { TruthPanel } from "./TruthPanel";
 import { AUTO_END, FLOWER_UNLOCK, MATCH_END, TELEOP_START, fmtT, pct } from "@/lib/game";
 import { Field } from "./Field";
 import { Card, Team, yesNo } from "./ui";
@@ -26,7 +29,14 @@ function nearest<T extends number[]>(arr: T[], t: number, maxGap: number): T | n
 const posAt = (r: Robot, t: number) => nearest<Sample>(r.samples, t, 1.0);
 
 /** `pinned` is set when the video is the worker's cloud copy (Record jobs): pinned copies survive pruning. `admin` shows deletes. */
-export function MatchReview({ data, flagged, videoUrl, pinned, admin, canDeleteAll }: { data: MatchData; flagged: number[]; videoUrl: string | null; pinned?: boolean; admin?: boolean; canDeleteAll?: boolean }) {
+export type Session = { name: string | null; notes: string | null; runs: RunRow[]; runId: string | null; currentRunId: string | null };
+
+export function MatchReview({ data, flagged, videoUrl, pinned, admin, canDeleteAll, session }: { data: MatchData; flagged: number[]; videoUrl: string | null; pinned?: boolean; admin?: boolean; canDeleteAll?: boolean; session: Session }) {
+  const truthApi = `/api/truth/${encodeURIComponent(data.event)}/${encodeURIComponent(data.match)}`;
+  const [taps, setTaps] = useState<TruthTap[]>([]);
+  useEffect(() => {
+    fetch(truthApi).then((r) => (r.ok ? r.json() : { taps: [] })).then((d) => setTaps(d.taps)).catch(() => {});
+  }, [truthApi]);
   const [pin, setPin] = useState(pinned);
   async function togglePin() {
     const r = await fetch(`/api/pin/${encodeURIComponent(data.event)}/${encodeURIComponent(data.match)}`, {
@@ -117,7 +127,7 @@ export function MatchReview({ data, flagged, videoUrl, pinned, admin, canDeleteA
     const on = !flags.has(id);
     const res = await fetch("/api/flag", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ event: data.event, match: data.match, shot_id: id, on }),
+      body: JSON.stringify({ run_id: session.runId, shot_id: id, on }),
     });
     if (!res.ok) return;
     const next = new Set(flags);
@@ -145,14 +155,19 @@ export function MatchReview({ data, flagged, videoUrl, pinned, admin, canDeleteA
       <header className="mb-6 flex flex-wrap items-end gap-x-6 gap-y-2">
         <div>
           <Link href="/" className="text-link text-[12px]">← Matches</Link>
-          <h1 className="num text-[28px] font-medium">{data.match}</h1>
-          <p className="text-text-label text-[12px]">{data.event} · camera {data.camera} · {data.model}</p>
+          <h1 className="num text-[28px] font-medium">{session.name ?? data.match}</h1>
+          <p className="text-text-label text-[12px]">{data.event}{session.name ? ` · ${data.match}` : ""} · camera {data.camera} · {data.model}</p>
         </div>
         <div className="flex gap-4 text-[14px] pb-1">
           <span className="space-x-3"><Team n={data.teams.R1} alliance="red" /><Team n={data.teams.R2} alliance="red" /></span>
           <span className="space-x-3"><Team n={data.teams.B1} alliance="blue" /><Team n={data.teams.B2} alliance="blue" /></span>
         </div>
       </header>
+
+      <div className="mb-5">
+        <RunsBar event={data.event} match={data.match} name={session.name} notes={session.notes} runs={session.runs}
+          runId={session.runId} currentRunId={session.currentRunId} canEdit={!!admin} />
+      </div>
 
       <div className="flex flex-wrap gap-5">
         <div className="flex-[999_1_560px] min-w-0 space-y-5">
@@ -198,8 +213,9 @@ export function MatchReview({ data, flagged, videoUrl, pinned, admin, canDeleteA
               {canDeleteAll && <DeleteButton api={`/api/vision/match/${encodeURIComponent(data.event)}/${encodeURIComponent(data.match)}`} then="/teams" label="Delete match results" confirm={`Removes ${data.match} stats for all 4 teams and its video.`} small />}
             </div>
           )}
-          <Timeline data={data} t={t} onSeek={seek} flagged={flags} />
+          <Timeline data={data} t={t} onSeek={seek} flagged={flags} taps={taps} />
           <RobotTable data={data} shotsBy={shotsBy} />
+          <TruthPanel api={truthApi} t={t} seek={seek} runs={session.runs} runId={session.runId} taps={taps} setTaps={setTaps} setRate={setRate} />
         </div>
 
         <div className="flex-[1_1_320px] max-w-[380px] space-y-5">
@@ -242,7 +258,7 @@ export function MatchReview({ data, flagged, videoUrl, pinned, admin, canDeleteA
   );
 }
 
-function Timeline({ data, t, onSeek, flagged }: { data: MatchData; t: number; onSeek: (t: number) => void; flagged: Set<number> }) {
+function Timeline({ data, t, onSeek, flagged, taps }: { data: MatchData; t: number; onSeek: (t: number) => void; flagged: Set<number>; taps: TruthTap[] }) {
   const W = 1000, X = (s: number) => (s / MATCH_END) * W;
   return (
     <div className="card p-4">
@@ -262,10 +278,15 @@ function Timeline({ data, t, onSeek, flagged }: { data: MatchData; t: number; on
           <circle key={s.id} cx={X(s.t)} cy={28} r={2.6} fill={s.scored ? BALL_HEX[s.kind] : "none"}
             stroke={flagged.has(s.id) ? "var(--color-review)" : BALL_HEX[s.kind]} strokeWidth={1} />
         ))}
+        {taps.map((p) => (
+          <line key={`tap${p.id}`} x1={X(p.t)} x2={X(p.t)} y1={18} y2={22} stroke={p.kind === "scored" ? "var(--color-done-text)" : "var(--color-text-secondary)"} strokeWidth={2}>
+            <title>{`truth ${fmtT(p.t)} ${p.kind}${p.slot ? ` ${p.slot}` : ""}`}</title>
+          </line>
+        ))}
         <line x1={X(t)} x2={X(t)} y1={0} y2={56} stroke="var(--color-text)" strokeWidth={2} />
       </svg>
       <div className="flex justify-between text-[12px] text-text-label mt-1">
-        <span>Auto</span><span>Teleop · red tips above, blue below · 1:00 flower unlock line</span><span className="num">2:38</span>
+        <span>Auto</span><span>Teleop · red tips above, blue below · truth taps as ticks · 1:00 flower unlock line</span><span className="num">2:38</span>
       </div>
     </div>
   );

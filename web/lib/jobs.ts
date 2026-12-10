@@ -86,3 +86,11 @@ export function workerState(w: WorkerRow | null, jobId: string, now = Date.now()
 /** A job can be deleted unless the Mac worker is on it right now (a stale fetching/processing job counts as abandoned). */
 export const canDeleteJob = (status: JobStatus, workerAt: string | null, statusAt: string, now = Date.now()) =>
   !["fetching", "processing"].includes(status) || isOffline(status, workerAt, statusAt, now);
+
+/** Optional free text from a request body: undefined = not sent (leave as is), null = cleared, else trimmed to `max`. */
+export function text(v: unknown, max = 2000): string | null | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v !== "string") return null;
+  const s = v.trim().slice(0, max);
+  return s || null;
+}

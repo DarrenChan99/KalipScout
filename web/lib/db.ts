@@ -1,6 +1,7 @@
 import postgres from "postgres";
 import type { Calib, MatchData } from "./types";
 import type { JobIn, JobStatus, Tap, WorkerRow } from "./jobs";
+import { robotRows, type RunData } from "./runs";
 
 // One pooled client per server instance. Works with Neon and with a local Postgres.
 const g = globalThis as unknown as { _sql?: postgres.Sql };
@@ -40,13 +41,83 @@ export async function listMatches(): Promise<MatchRow[]> {
     order by m.event, length(m.match), m.match`;
 }
 
-export async function getMatch(event: string, match: string) {
-  const [row] = await sql<{ data: MatchData; video_url: string | null; pinned: boolean }[]>`
-    select data, video_url, pinned from vision_match where event = ${event} and match = ${match}`;
+/** One processing of a video (vision_run). `shots` without their flight points: enough to score against truth taps. */
+export type RunRow = {
+  id: string; name: string | null; comment: string | null; model: string | null; created_at: string;
+  shots: { id: number; t: number; slot: string | null; kind: string; scored: boolean }[];
+};
+
+/** A session (one video) showing `runId`, or its current run. */
+export async function getMatch(event: string, match: string, runId?: string) {
+  const [row] = await sql<{ data: MatchData; video_url: string | null; pinned: boolean; name: string | null; notes: string | null; run_id: string | null }[]>`
+    select data, video_url, pinned, name, notes, run_id from vision_match where event = ${event} and match = ${match}`;
   if (!row) return null;
+  const runs = await sql<RunRow[]>`
+    select id, name, comment, model, created_at,
+      coalesce((select jsonb_agg(s - 'pts') from jsonb_array_elements(data->'shots') s), '[]') as shots
+    from vision_run where event = ${event} and match = ${match} order by created_at desc`;
+  const sel = runId && runs.some((r) => r.id === runId) ? runId : row.run_id;
+  let data = row.data;
+  if (sel && sel !== row.run_id) [{ data }] = await sql<{ data: MatchData }[]>`select data from vision_run where id = ${sel}`;
   const flagged = await sql<{ shot_id: number; note: string | null }[]>`
-    select shot_id, note from vision_shot_flag where event = ${event} and match = ${match}`;
-  return { data: row.data, flagged, videoUrl: row.video_url, pinned: row.pinned };
+    select shot_id, note from vision_shot_flag where run_id = ${sel}`;
+  return { data, flagged, videoUrl: row.video_url, pinned: row.pinned, name: row.name, notes: row.notes,
+    runs, runId: sel, currentRunId: row.run_id };
+}
+
+export async function updateSession(event: string, match: string, f: { name?: string | null; notes?: string | null }) {
+  const r = await sql`update vision_match set
+      name = ${f.name === undefined ? sql`name` : f.name}, notes = ${f.notes === undefined ? sql`notes` : f.notes}
+    where event = ${event} and match = ${match}`;
+  return r.count === 1;
+}
+
+export async function updateRun(id: string, f: { name?: string | null; comment?: string | null }) {
+  const r = await sql`update vision_run set
+      name = ${f.name === undefined ? sql`name` : f.name}, comment = ${f.comment === undefined ? sql`comment` : f.comment}
+    where id = ${id}`;
+  return r.count === 1;
+}
+
+/** Show this run in Match Review and use it for the match's team stats (rows built as kscout/db.py sync does). */
+export async function makeCurrent(id: string) {
+  return sql.begin(async (tx) => {
+    const [run] = await tx<{ event: string; match: string; data: RunData & MatchData }[]>`
+      select event, match, data from vision_run where id = ${id}`;
+    if (!run) return false;
+    await tx`update vision_match set data = ${tx.json(run.data as unknown as postgres.JSONValue)}, run_id = ${id}, updated_at = now()
+             where event = ${run.event} and match = ${run.match}`;
+    await tx`delete from vision_robot_match where event = ${run.event} and match = ${run.match}`;
+    for (const r of robotRows(run.data))
+      await tx`insert into vision_robot_match (event, match, team, alliance, slot, leave, auto_park, teleop_park, launched_pollen,
+          launched_nectar, scored_pollen, scored_nectar, auto_launched, auto_scored, tips_alliance_auto, tips_alliance_teleop,
+          tracked_pct, auto_path, est_points)
+        values (${r[0]}, ${r[1]}, ${r[2]}, ${r[3]}, ${r[4]}, ${r[5]}, ${r[6]}, ${r[7]}, ${r[8]}, ${r[9]}, ${r[10]}, ${r[11]},
+          ${r[12]}, ${r[13]}, ${r[14]}, ${r[15]}, ${r[16]}, ${r[17]}::jsonb, ${r[18]})`;
+    return true;
+  });
+}
+
+/** Queue the newest finished job for this match again: same calibration (copied, so deleting either job keeps the
+ *  other's) and taps, straight to processing. The worker neither downloads nor re-uploads the video for it. */
+export async function rerun(team: string | null, user: string | null, event: string, match: string) {
+  return sql.begin(async (tx) => {
+    const [src] = await tx<{ source: string; url: string | null; camera: string; start_s: number; teams: number[]; taps: unknown }[]>`
+      select j.source, j.url, j.camera, m.start_s, m.teams, m.taps from vision_job_match m join vision_job j on j.id = m.job_id
+      where j.event = ${event} and m.match = ${match} and m.status = 'done' and m.taps is not null
+        and j.team_id is not distinct from ${team}
+      order by j.created_at desc limit 1`;
+    if (!src) return { error: "No finished Record job for this match to re-run (it was deleted or made on the command line)." };
+    const id = crypto.randomUUID(), camera = "job-" + id.slice(0, 8);
+    const cam = await tx`insert into camera (id, width, height, calib) select ${camera}, width, height, calib from camera
+                         where id = ${src.camera} and calib is not null`;
+    if (cam.count !== 1) return { error: "This match's calibration is gone, so it can't be re-run." };
+    await tx`insert into vision_job (id, team_id, created_by, source, url, event, camera, status, rerun)
+             values (${id}, ${team}, ${user}, ${src.source}, ${src.url}, ${event}, ${camera}, 'processing', true)`;
+    await tx`insert into vision_job_match (job_id, match, start_s, teams, taps)
+             values (${id}, ${match}, ${src.start_s}, ${src.teams}, ${tx.json(src.taps as postgres.JSONValue)})`;
+    return { id };
+  });
 }
 
 export type TeamMatchRow = {
@@ -127,11 +198,33 @@ export async function saveCalib(id: string, calib: Calib) {
             where id = ${id}`;
 }
 
-export async function setShotFlag(event: string, match: string, shotId: number, on: boolean, note?: string) {
+/** Shot ids are indexes into one run's shots, so a flag belongs to that run. */
+export async function setShotFlag(runId: string, shotId: number, on: boolean, note?: string) {
   if (on)
-    await sql`insert into vision_shot_flag (event, match, shot_id, note) values (${event}, ${match}, ${shotId}, ${note ?? null})
-              on conflict (event, match, shot_id) do update set note = excluded.note`;
-  else await sql`delete from vision_shot_flag where event = ${event} and match = ${match} and shot_id = ${shotId}`;
+    await sql`insert into vision_shot_flag (event, match, run_id, shot_id, note)
+              select event, match, id, ${shotId}, ${note ?? null} from vision_run where id = ${runId}
+              on conflict (run_id, shot_id) do update set note = excluded.note`;
+  else await sql`delete from vision_shot_flag where run_id = ${runId} and shot_id = ${shotId}`;
+}
+
+export type TruthTap = { id: number; t: number; kind: "scored" | "missed"; slot: string | null };
+
+export async function listTruth(event: string, match: string) {
+  return sql<TruthTap[]>`select id::int as id, t, kind, slot from vision_truth where event = ${event} and match = ${match} order by t`;
+}
+
+export async function addTruth(event: string, match: string, tap: Omit<TruthTap, "id">, user: string | null) {
+  const [row] = await sql<{ id: number }[]>`
+    insert into vision_truth (event, match, t, kind, slot, created_by)
+    select ${event}, ${match}, ${tap.t}, ${tap.kind}, ${tap.slot}, ${user} where exists
+      (select 1 from vision_match where event = ${event} and match = ${match})
+    returning id::int as id`;
+  return row?.id ?? null;
+}
+
+export async function deleteTruth(event: string, match: string, id: number) {
+  const r = await sql`delete from vision_truth where event = ${event} and match = ${match} and id = ${id}`;
+  return r.count === 1;
 }
 
 // Record-page jobs (005). Team-scoped: team null = auth-off laptop mode. `kscout worker` moves the worker-side states.
@@ -262,6 +355,8 @@ export async function deleteMatch(event: string, match: string) {
   return sql.begin(async (tx) => {
     await tx`delete from vision_shot_flag where event = ${event} and match = ${match}`;
     await tx`delete from vision_robot_match where event = ${event} and match = ${match}`;
+    await tx`delete from vision_run where event = ${event} and match = ${match}`;
+    await tx`delete from vision_truth where event = ${event} and match = ${match}`;
     const [m] = await tx<{ video_url: string | null }[]>`
       delete from vision_match where event = ${event} and match = ${match} returning video_url`;
     return m ? { video: m.video_url } : null;

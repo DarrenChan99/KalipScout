@@ -19,6 +19,7 @@ import { Scout, Sync } from './views/Scout';
 import { Picklist } from './views/Picklist';
 import { DataCheck } from './views/DataCheck';
 import { resumeSync, useSync } from './lib/sync';
+import { useTeam } from '@/lib/team-client';
 import { SignedOut } from '../components/app/SignedOut';
 
 
@@ -37,18 +38,30 @@ export function parseRoute(path: string): Route | null {
 }
 
 const TABS = [['rankings', 'Rankings'], ['matches', 'Matches'], ['scout', 'Scout'], ['picklist', 'Picklist'], ['data', 'Data check'], ['sync', 'Team']] as const;
-function EventTabs({ base, tab }: { base: string; tab: string }) {
+// Rankings and Matches are open to anyone; the rest is the team's own scouting, behind sign-in.
+const GUEST_TABS = new Set(['rankings', 'matches']);
+function EventTabs({ base, tab, guest }: { base: string; tab: string; guest: boolean }) {
   const on = tab === 'team' ? 'rankings' : tab === 'match' ? 'matches' : tab;
   return (
     <nav className="seg evtabs" aria-label="Event sections">
-      {TABS.map(([k, l]) => <a key={k} href={k === 'rankings' ? base : `${base}/${k}`} role="tab" aria-selected={on === k} className="pressable">{l}</a>)}
+      {TABS.map(([k, l]) => guest && !GUEST_TABS.has(k)
+        ? <a key={k} href="/login" className="pressable locked" data-tip="Sign in with your team to scout">{l}<LockIcon /></a>
+        : <a key={k} href={k === 'rankings' ? base : `${base}/${k}`} role="tab" aria-selected={on === k} className="pressable">{l}</a>)}
+      {guest && <a href="/login" className="pressable signin">Sign in</a>}
     </nav>
   );
 }
+const LockIcon = () => (
+  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+    <rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </svg>
+);
 
 export function EventView({ route }: { route: Route }) {
   const onName = useCallback((_n: string) => {}, []);
-  useEffect(() => { void resumeSync(); }, []);
+  const [team] = useTeam();
+  const guest = team?.status === 401; // signed out, with sign-in turned on
+  useEffect(() => { if (team && !guest) void resumeSync(); }, [team, guest]);
   const { season, code } = route;
   const isSample = code === SAMPLE_CODE;
   const [ev, setEv] = useState<RawEvent | null>(() => (isSample ? sampleEvent() : cachedEvent(season, code)?.ev ?? null));
@@ -125,7 +138,7 @@ export function EventView({ route }: { route: Route }) {
 
   return (
     <PlayContext.Provider value={setPlaying}>
-      <EventTabs base={base} tab={tab} />
+      <EventTabs base={base} tab={tab} guest={guest} />
       {sync.status === 'locked' && <SignedOut />}
       {tab === 'rankings' ? <EventHeader model={model} look={look} status={statusLine} strength={strength} />
         : tab === 'team' || tab === 'match' ? null
@@ -139,6 +152,7 @@ export function EventView({ route }: { route: Route }) {
       {route.team ? <TeamPage model={model} num={route.team} scout={scout.get(route.team)} all={scout} />
         : tab === 'match' ? (match ? <MatchPage model={model} m={match} look={look} scout={scout} /> : <Card><Empty>No match {route.match} at this event. <a href={`${base}/matches`}>All matches</a></Empty></Card>)
         : tab === 'matches' ? <MatchesTab model={model} scout={scout} />
+        : guest && ['scout', 'sync', 'picklist', 'data'].includes(tab) ? <Card><Empty>Scouting is for team members. <a href="/login">Sign in</a> to scout, or keep browsing <a href={base}>rankings</a> and <a href={`${base}/matches`}>matches</a>.</Empty></Card>
         : tab === 'scout' ? <Scout model={model} />
         : tab === 'sync' ? <Sync model={model} />
         : tab === 'picklist' ? <Picklist model={model} scout={scout} />

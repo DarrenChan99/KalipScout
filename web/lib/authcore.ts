@@ -42,3 +42,17 @@ export const isCreator = (email: string, list: string | undefined) =>
 
 /** Static files in public/ that skip sign-in. An explicit list: dynamic route segments can contain dots (/t/1234.0). */
 export const isPublicFile = (p: string) => /\.(svg|png|jpe?g|gif|webp|ico|webmanifest|txt|xml|woff2?)$/i.test(p);
+
+// Anyone can look at events, rankings, matches and team pages without an account. Scouting data
+// (Scout, Picklist, Data check, Team tabs) and every write stay behind sign-in.
+const MEMBER_TABS = new Set(["scout", "picklist", "data", "sync"]);
+export function isPublicView(path: string, method: string): boolean {
+  let p: string;
+  try { p = decodeURIComponent(path).toLowerCase(); } catch { return false; }
+  if (p === "/api/first" || p === "/api/norcal") return method === "GET"; // read-only, cached event data
+  if (method !== "GET" && method !== "HEAD") return false;
+  if (p !== "/events" && !p.startsWith("/events/")) return false;
+  const seg = p.split("/").filter(Boolean); // events / season / code / tab / …
+  if (seg.some((s) => s === "." || s === "..")) return false;
+  return !seg[3] || !MEMBER_TABS.has(seg[3]);
+}

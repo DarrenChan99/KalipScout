@@ -574,4 +574,8 @@ p a:not(.btn):not(.tn):hover, .empty a:hover { text-decoration: underline; }
 .tchip.proj { border-style: dashed; opacity: .85; }
 .projtag { font-size: 10px; letter-spacing: .02em; }
 td.basis { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.evtabs a.locked { color: var(--text-label); gap: 5px; }
+.evtabs a.locked:hover { color: var(--text-secondary); }
+.evtabs a.signin { margin-left: 6px; color: #fff; background: var(--violet-action, #6e50ff); }
+.evtabs a.signin:hover { color: #fff; filter: brightness(1.1); }
 }

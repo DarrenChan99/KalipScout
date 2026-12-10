@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sql } from "@/lib/db";
-import { SESSION_COOKIE, hashToken, isPublicFile } from "@/lib/authcore";
+import { SESSION_COOKIE, hashToken, isPublicFile, isPublicView } from "@/lib/authcore";
 
 // Sign-in gate for every page and API route (proxy runs on Node, so it can ask the DB).
 // GOOGLE_CLIENT_ID unset (the scouting laptop) = open. Routes read who it is with lib/auth.ts.
@@ -12,6 +12,7 @@ export async function proxy(req: NextRequest) {
   const p = req.nextUrl.pathname;
   const api = p.startsWith("/api/");
   if (OPEN(p) || (!api && isPublicFile(p))) return NextResponse.next(); // public/ files (/logo.svg)
+  if (isPublicView(p, req.method)) return NextResponse.next(); // events and matches: no account needed
 
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   const [s] = token

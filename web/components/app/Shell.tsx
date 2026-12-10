@@ -27,12 +27,13 @@ export function Sidebar() {
   const p = usePathname();
   const [t] = useTeam();
   // Sign-in off (scouting laptop): no team record, so the home team.
-  const team = t?.team ?? (t && !t.me ? { name: "BIOBUZZ", ftcNumber: 23346 } : null);
+  const guest = t?.status === 401; // signed out: events and matches only
+  const team = t?.team ?? (t && !t.me && !guest ? { name: "BIOBUZZ", ftcNumber: 23346 } : null);
   return (
     <aside className="hidden md:flex w-[240px] shrink-0 sticky top-0 h-screen flex-col gap-6 p-4 bg-sidebar border-r border-hairline">
       <Brand />
       <nav className="flex flex-col gap-0.5">
-        {TABS.map((t) => {
+        {TABS.filter((x) => !guest || x.key === "events").map((t) => {
           const on = t.on(p);
           return (
             <Link key={t.key} href={t.href} aria-current={on ? "page" : undefined}
@@ -44,11 +45,19 @@ export function Sidebar() {
           );
         })}
       </nav>
+      {guest ? (
+        <div className="mt-auto card p-3 text-[12px]">
+          <div className="label">Browsing as a guest</div>
+          <p className="mt-1 text-text-secondary">Events, rankings and matches are open to everyone. Sign in with your team to scout.</p>
+          <a href="/login" className="pressable mt-2 h-8 rounded-[var(--radius-control)] bg-action text-white grid place-items-center font-medium">Sign in</a>
+        </div>
+      ) : (
       <div className="mt-auto card p-3 text-[12px]">
         <div className="label">Your team</div>
         <div className="mt-1 font-medium min-h-[20px]">{team?.name} <span className="num text-text-secondary">{team?.ftcNumber}</span></div>
         <div className="mt-2 flex items-center gap-2 text-text-secondary"><span className="w-1.5 h-1.5 rounded-full bg-good" />Worker online · Mac</div>
       </div>
+      )}
     </aside>
   );
 }
@@ -68,6 +77,19 @@ function Brand() {
 
 export function TabBar() {
   const p = usePathname();
+  const [t] = useTeam();
+  if (t?.status === 401) // guest: Events, and a way in
+    return (
+      <nav className="md:hidden glass fixed bottom-0 inset-x-0 z-40 border-t border-hairline pb-[max(env(safe-area-inset-bottom),8px)]">
+        <ul className="grid grid-cols-2 h-[56px]">
+          <li><Link href="/events" aria-current={p.startsWith("/events") ? "page" : undefined}
+            className="pressable h-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-text">
+            <span className="text-[#9D86FF]"><Icon k="events" /></span>Events</Link></li>
+          <li><a href="/login" className="pressable h-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-text-label">
+            <Icon k="team" />Sign in</a></li>
+        </ul>
+      </nav>
+    );
   return (
     <nav className="md:hidden glass fixed bottom-0 inset-x-0 z-40 border-t border-hairline pb-[max(env(safe-area-inset-bottom),8px)]">
       <ul className="grid grid-cols-4 h-[56px]">

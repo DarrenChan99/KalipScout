@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   CODE_ALPHABET, canKick, canSetRole, checkClaims, formatCode, hashToken, isCreator, newJoinCode, newToken,
-  normalizeCode, sessionExpiry, SESSION_DAYS, toSyncRole,
+  isPublicView, normalizeCode, sessionExpiry, SESSION_DAYS, toSyncRole,
 } from "../lib/authcore.ts";
 
 test("session token: random, hashed, 90-day expiry", () => {
@@ -56,4 +56,18 @@ test("id_token claims and team creators", () => {
   assert.equal(isCreator("A@B.c", " x@y.z, a@b.c "), true);
   assert.equal(isCreator("q@b.c", "a@b.c"), false);
   assert.equal(isCreator("a@b.c", undefined), false);
+});
+
+test("public views: events and matches open, scouting and writes need sign-in", () => {
+  for (const p of ["/events", "/events/2026", "/events/2026/USCANOSAQ", "/events/2026/USCANOSAQ/matches",
+    "/events/2026/USCANOSAQ/match/Q12", "/events/2026/USCANOSAQ/team/23346", "/events/2026/USCANOSAQ/rankings"])
+    assert.ok(isPublicView(p, "GET"), p);
+  for (const p of ["/events/2026/USCANOSAQ/scout", "/events/2026/USCANOSAQ/picklist", "/events/2026/USCANOSAQ/data",
+    "/events/2026/USCANOSAQ/sync", "/events/2026/X/Scout", "/events/2026/X/%73cout", "/events/2026/X/%E0%A4%A",
+    "/events/../space", "/space", "/teams", "/record", "/api/scout/sync", "/api/team", "/eventsx"])
+    assert.ok(!isPublicView(p, "GET"), p);
+  assert.ok(isPublicView("/api/first", "GET"));
+  assert.ok(isPublicView("/api/norcal", "GET"));
+  assert.ok(!isPublicView("/api/first", "POST"));
+  assert.ok(!isPublicView("/events/2026/USCANOSAQ", "POST")); // server actions stay gated
 });

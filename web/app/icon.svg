@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="28" fill="#0B0B10"/>
+  <svg x="8" y="8" width="112" height="112" viewBox="-5 -21 276 126">
+    <g fill="#866FCF" transform="rotate(-9 133 42)">
+      <rect x="0" y="13" width="22" height="54" rx="3.5"/>
+      <rect x="28" y="13" width="22" height="54" rx="3.5"/>
+      <rect x="55" y="13" width="22" height="54" rx="3.5"/>
+      <rect x="83" y="13" width="26" height="54" rx="3.5"/>
+      <rect x="190" y="16" width="22" height="49" rx="3.5"/>
+      <rect x="217" y="16" width="22" height="49" rx="3.5"/>
+      <rect x="244" y="16" width="22" height="49" rx="3.5"/>
+      <path fill-rule="evenodd" d="M100 42a42 42 0 1 0 84 0a42 42 0 1 0-84 0Z
+        M111.5 23.2a13 13 0 1 0 26 0a13 13 0 1 0-26 0Z
+        M149.2 23.1a7.9 7.9 0 1 0 15.8 0a7.9 7.9 0 1 0-15.8 0Z
+        M119.2 59.4a10.6 10.6 0 1 0 21.2 0a10.6 10.6 0 1 0-21.2 0Z
+        M151.7 56.9a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0Z"/>
+    </g>
+  </svg>
+</svg>

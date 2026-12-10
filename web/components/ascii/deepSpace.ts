@@ -9,26 +9,19 @@ const P = [
   "#2a2838", "#4a4760", "#8d89a3", "#cfccdb", // 0-3 stars: dim → bright (text-label/body tokens)
   "#171127", "#21173d", "#2c1f52",            // 4-6 nebula violet
   "#0c2226", "#11343a",                       // 7-8 nebula teal
-  "#ffd27a", "#ffa94d", "#ff6f7d", "#e0459f", "#b24cd6", "#8e75ff", "#6e50ff", // 9-15 disk: amber → magenta → violet (--color-action)
+  "#fff0a0", "#ffd84a", "#ffb52e", "#ff8f1f", "#ec6a12", "#a8430c", "#4a1e06", // 9-15 disk: yellow → orange → ember black
   "#fff3d1", "#ffe08a",                       // 16-17 photon ring
   "#1c1b26", "#363447", "#5f5c75", "#a29ebb", // 18-21 moon: shadow → lit
   "#c9f6ff", "#5ad1e6",                       // 22-23 comet
   "#2fa36b", "#3dd68c", "#5be3d1",            // 24-26 aurora (--color-good family)
-  "#8e75ff", "#c2b6ff", "#f4f3f8",            // 27-29 Blip body, antenna, eyes
+  "#c99ad8", "#8d64a6", "#ecd0f2", "#241329", // 27-30 blob: body, shadow, highlight, face
 ] as const;
 const GROUND = "#0B0B10";
 const TAU = Math.PI * 2;
 const DISK = " .:-=+*%#@";
 const MOON = " .:-=+*#";
 
-// Blip: an original little robot-blob. 7×5 cells. Colour per glyph below.
-const BLIP = {
-  idle: ["   •   ", "   │   ", " ▄███▄ ", "██●█●██", " ▀███▀ "],
-  blink: ["   •   ", "   │   ", " ▄███▄ ", "██─█─██", " ▀███▀ "],
-  squash: ["       ", "   •   ", "   │   ", "▄█●█●█▄", "▀█████▀"],
-  stretch: ["   •   ", "   │   ", "  ▄█▄  ", " ▐●█●▌ ", "  ▀█▀  "],
-};
-const BLIP_COLOR: Record<string, number> = { "•": 17, "│": 28, "●": 29, "─": 29 };
+const JELLY = ".:-=+*#%@"; // blob shading, edge → core
 
 export type Perch = { x0: number; x1: number; y: number }; // a ledge in cells: Blip can sit on its top edge
 export type SceneOptions = { compact?: boolean; perch?: () => Perch | null };
@@ -39,7 +32,7 @@ export function deepSpace(cols: number, rows: number, o: SceneOptions = {}): Pie
   // Black hole and moon placement, in cells. Distances use y*2 so circles stay round (cells are 1:2).
   const bh = compact ? { x: cols / 2, y: rows * 0.42, r: short * 0.13 } : { x: cols * 0.76, y: rows * 0.34, r: short * 0.1 };
   const moon = compact ? null : { x: cols * 0.15, y: rows * 0.74, r: short * 0.075 };
-  const floorY = compact ? Math.min(rows - 6, Math.round(bh.y + bh.r * 1.6) + 1) : rows - 6; // Blip's top row on the floor
+  const floorY = compact ? Math.min(rows - 6, Math.round(bh.y + bh.r * 1.6) + 1) : rows - 6; // blob's top row on the floor
 
   const frame = (t: number, env?: { color?: Uint8Array }) => {
     const ch = new Array<string>(cols * rows).fill(" ");
@@ -166,7 +159,7 @@ export function deepSpace(cols: number, rows: number, o: SceneOptions = {}): Pie
       }
     }
 
-    // Blip: bounces with gravity, squashes on landing, blinks; wanders, and on the login page hops onto the card.
+    // Blob: bounces with gravity, squashes on landing, blinks; wanders, and on the login page hops onto the card.
     {
       const P_ = 1.05, H = compact ? 3 : 4;
       const floorX = (tt: number) => {
@@ -190,18 +183,27 @@ export function deepSpace(cols: number, rows: number, o: SceneOptions = {}): Pie
         } else { x = px; ground = py; }
       }
       const u = (t % P_) / P_, bounce = H * 4 * u * (1 - u);
-      const air = lift > 0 ? "stretch" : u < 0.1 || u > 0.93 ? "squash" : u < 0.3 || u > 0.72 ? "stretch" : "idle";
-      const blinking = air === "idle" && (t % 3.7) < 0.18;
-      const sprite = BLIP[blinking ? "blink" : air];
-      const top = ground - (lift > 0 ? lift : bounce);
-      sprite.forEach((line, sy) => {
-        for (let sx = 0; sx < line.length; sx++) {
-          const c = line[sx];
-          if (c === " ") continue;
-          const k = c === "•" ? (Math.sin(t * 5) > 0 ? 17 : 16) : BLIP_COLOR[c] ?? 27;
-          put(x + sx, top + sy, c, k);
+      // Ditto-ish: a wide, flat, melty lilac blob (~19×6 cells) with a spread base, a nub on each side,
+      // a softly lumpy top, two tiny dark eyes set wide and a long thin smile. Squashes on landing,
+      // stretches in the air. Bottom row stays on the ground.
+      const sq = lift > 0 ? -0.2 : Math.max(0, 1 - Math.min(u, 1 - u) / 0.12) * 0.35 - 0.15 * (bounce / H);
+      const hw = 8.5 * (1 + 0.3 * sq), hh = 5.6 * (1 - 0.3 * sq);
+      const cx = x + 3, yb = Math.round(ground + 4 - (lift > 0 ? lift : bounce));
+      for (let y = yb - Math.ceil(hh); y <= yb; y++)
+        for (let gx = Math.floor(cx - hw * 1.6); gx <= cx + hw * 1.6; gx++) {
+          const ny = (yb + 0.5 - y) / hh, nx = (gx - cx) / hw;
+          const flare = 1 + 0.35 * (1 - ny) ** 3;                                   // base melts outward
+          const d = (nx / flare) ** 2 + (ny * 1.05) ** 2;
+          const nub = 0.22 * Math.exp(-(((ny - 0.38) / 0.13) ** 2)) * smoothstep(0.6, 0.95, Math.abs(nx)); // side "arms"
+          const lump = 0.07 * Math.sin(nx * 5.2 + 0.6) * smoothstep(0.55, 1, ny);   // uneven top
+          const wob = 0.05 * Math.sin(Math.atan2(ny, nx) * 3 + t * 2.2) + 0.03 * Math.sin(ny * 7 - t * 3);
+          if (d > 1 + nub + lump + wob) continue;
+          const lit = Math.min(0.999, Math.max(0, 0.9 - d * 0.45 + 0.2 * (ny - 0.4) - 0.08 * nx));
+          put(gx, y, JELLY[Math.floor(lit * JELLY.length)], lit > 0.78 ? 29 : lit > 0.3 ? 27 : 28);
         }
-      });
+      const blinking = lift <= 0 && (t % 3.7) < 0.18, ey = yb - Math.round(hh * 0.6), ex = Math.round(hw * 0.36);
+      for (const s of [-1, 1]) put(cx + s * ex, ey, blinking ? "-" : "•", 30);
+      [..."'-.____.-'"].forEach((c, i) => put(cx - 5 + i, ey + 1, c, 30));
     }
 
     let out = "";
@@ -210,7 +212,7 @@ export function deepSpace(cols: number, rows: number, o: SceneOptions = {}): Pie
   };
 
   return {
-    meta: { name: "deep space", category: "space", note: "stars, nebula, a black hole, a moon and blip", cols, rows, fps: 15, palette: P, ground: GROUND, still: 2.2 },
+    meta: { name: "deep space", category: "space", note: "stars, nebula, a black hole, a moon and a blob", cols, rows, fps: 15, palette: P, ground: GROUND, still: 2.2 },
     default: () => frame,
   };
 }

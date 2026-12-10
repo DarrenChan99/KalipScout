@@ -3,12 +3,12 @@ import { fmt, sosWord, type Model, type TeamRow } from '../lib/model';
 import type { Outlook } from '../lib/sim';
 import type { ScoutSummary } from '../lib/store';
 import { Empty, Spark, TeamNum } from '../components/ui';
-import { Delta, MiniCols, ProbBar, StackBar, StackLegend, EpaNum } from '../components/charts';
+import { Delta, MiniCols, ProbBar, StackBar, StackLegend, EpaNum, Swing } from '../components/charts';
 
-type Key = 'place' | 'num' | 'epa' | 'auto' | 'tele' | 'eg' | 'opr' | 'rec' | 'sos' | 'other' | 'now' | 'pred' | 'top4';
+type Key = 'place' | 'num' | 'epa' | 'swing' | 'auto' | 'tele' | 'eg' | 'opr' | 'rec' | 'sos' | 'other' | 'now' | 'pred' | 'top4';
 export type Source = 'match' | 'scout';
 // Columns where a smaller number is better sort ascending first.
-const ASC: Key[] = ['place', 'num', 'now', 'pred'];
+const ASC: Key[] = ['place', 'num', 'now', 'pred', 'swing'];
 
 /** EPA parts from the chosen source. Scouting EPA is null for robots nobody scouted. */
 export function epaOf(t: TeamRow, src: Source, s?: ScoutSummary) {
@@ -20,6 +20,7 @@ function value(t: TeamRow, k: Key, src: Source, s: ScoutSummary | undefined, o: 
   switch (k) {
     case 'place': case 'epa': return k === 'place' ? -(e?.tot ?? -1) : e?.tot ?? -1;
     case 'num': return t.num;
+    case 'swing': return t.swing ?? 9999; // steadiest first; teams with too few matches last
     case 'auto': return e?.auto ?? -1;
     case 'tele': return e?.tele ?? -1;
     case 'eg': return e?.eg ?? -1;
@@ -61,6 +62,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
     </th>
   );
   const other = src === 'match' ? 'Scout EPA' : 'Match EPA';
+  const swings = model.rows.map((t) => t.swing);
 
   return (
     <section className="card flush">
@@ -88,6 +90,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                   {H('place', "#", 'w-num')}
                   {H('num', "Team", 'l')}
                   {H('epa', "EPA", 'r')}
+                  {H('swing', "Swing", 'l', "How erratic a team's scores are: ± points match to match. Steady, Mixed or Erratic compared with the other teams here.")}
                   {details
                     ? <>{H('auto', 'Auto', 'r')}{H('tele', 'Teleop', 'r')}{H('eg', 'Endgame', 'r')}{H('opr', 'OPR', 'r', 'Offensive power rating: least squares over qualification scores, no penalties')}</>
                     : <th className="l barcol">Auto · Teleop · Endgame</th>}
@@ -115,6 +118,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                         </span>
                       </td>
                       <td className="r num epa"><EpaNum value={fmt(e?.tot)} pct={o?.pct} /></td>
+                      <td className="l"><Swing swing={t.swing} all={swings} n={t.contrib.length} /></td>
                       {details ? <>
                         <td className="r num">{fmt(e?.auto)}</td>
                         <td className="r num">{fmt(e?.tele)}</td>
@@ -184,6 +188,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                   <div className="indent phonemeta label">
                     <span>{e ? <>A <b className="num">{fmt(e.auto)}</b> · T <b className="num">{fmt(e.tele)}</b> · E <b className="num">{fmt(e.eg)}</b></> : 'Not scouted'}</span>
                     <span className="num">{t.w}–{t.l}{t.t ? `–${t.t}` : ''}</span>
+                    {t.swing != null && <span>Swing <Swing swing={t.swing} all={swings} n={t.contrib.length} /></span>}
                     {t.sos != null && <span className="pill outline">{sosWord(t.sos)} <span className="num">{Math.round(t.sos * 100)}</span></span>}
                   </div>
                 </li>

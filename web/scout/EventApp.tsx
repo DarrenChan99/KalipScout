@@ -273,6 +273,7 @@ function HowItWorks() {
           <li><b>Update.</b> After each match, each team moves by K × (actual − predicted) ÷ 2. K starts at 0.5 and eases to 0.33 by a team's 6th match; playoffs use half.</li>
           <li><b>Odds.</b> A normal curve on the predicted margin, with spread from how far off predictions have been at this event.</li>
           <li><b>Schedule.</b> Puts an average team in each of a team's qualification slots, same partner and opponents, and asks how often it would lose. 50 is average; higher is harder.</li>
+          <li><b>Swing.</b> How erratic a team is: each match, what it added (alliance score minus its partners' EPAs going in), then the spread of those as ± points. Steady, Mixed or Erratic is against the other teams here: the steadiest third, middle third and most erratic third. Needs 3 matches.</li>
           <li><b>Limits.</b> Uses only this event's matches, so ratings are noisy for the first few rounds. Close to Statbotics' EPA in spirit, but not the same model.</li>
         </ul>
       </details>

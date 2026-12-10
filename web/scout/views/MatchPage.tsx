@@ -4,7 +4,7 @@ import type { Outlook } from '../lib/sim';
 import type { ScoutSummary } from '../lib/store';
 import { useBoard } from '../lib/board';
 import { Card, TeamNum } from '../components/ui';
-import { Gaussians, SplitBar, StackBar, StackLegend, EpaNum } from '../components/charts';
+import { Gaussians, SplitBar, StackBar, StackLegend, EpaNum, Swing } from '../components/charts';
 import { allianceSurprise } from './MatchTable';
 import { SLOT_NAMES } from './Assign';
 import { usePlay, videoFor } from './Video';
@@ -107,7 +107,7 @@ export function MatchPage({ model, m, look, scout }: { model: Model; m: MatchRow
                 <li key={n}>
                   <div className="bringtop">
                     <span className="chip"><span className="bar" style={{ background: `var(--${a})` }} /><TeamNum model={model} num={n} /></span>
-                    <span className="num"><EpaNum value={fmt(e?.tot)} pct={o?.pct} /></span>
+                    <span className="bringnums">{(() => { const r = model.rows.find((x) => x.num === n); return r ? <Swing swing={r.swing} all={model.rows.map((x) => x.swing)} n={r.contrib.length} compact /> : null; })()}<span className="num"><EpaNum value={fmt(e?.tot)} pct={o?.pct} /></span></span>
                   </div>
                   {e && <StackBar auto={e.auto} tele={e.tele} eg={e.eg} max={max} height={6} />}
                 </li>

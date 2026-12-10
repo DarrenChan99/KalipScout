@@ -20,6 +20,10 @@ export interface TeamRow {
   n: number; // matches that updated EPA
   epa: Comp;
   hist: number[];
+  /** What this team added each played match: alliance score (no penalties) minus its partners' EPAs going in. */
+  contrib: number[];
+  /** How erratic those are: their standard deviation in points (null under 3 matches). */
+  swing: number | null;
   opr: number | null;
   sos: number | null; // 0..1, 0.5 = average, higher = harder
   sosN: number;
@@ -101,7 +105,7 @@ export function computeModel(ev: RawEvent, prior?: Map<number, Comp>): Model {
       const e: Comp = p ? { ...p } : { tot: mean.tot / 2, auto: mean.auto / 2, tele: mean.tele / 2, eg: mean.eg / 2 };
       t = {
         num, name, rank: stats?.rank ?? null, w: stats?.wins ?? -1, l: stats?.losses ?? 0, t: stats?.ties ?? 0,
-        n: 0, epa: e, hist: [e.tot], opr: null, sos: null, sosN: 0, sosEW: 0, epaRank: 0,
+        n: 0, epa: e, hist: [e.tot], contrib: [], swing: null, opr: null, sos: null, sosN: 0, sosEW: 0, epaRank: 0,
       };
       teams.set(num, t);
     }
@@ -145,6 +149,7 @@ export function computeModel(ev: RawEvent, prior?: Map<number, Comp>): Model {
       for (const k of KEYS) pred[k] = T.reduce((a, t) => a + t.epa[k], 0);
       sq += (sc.tot - pred.tot) ** 2;
       cnt++;
+      for (const t of T) t.contrib.push(sc.tot - (pred.tot - t.epa.tot)); // before this match moves anyone's EPA
       for (const t of T) {
         let K = t.n < 6 ? 0.5 - (0.17 * t.n) / 6 : 0.33;
         if (m.tournamentLevel !== 'Quals') K /= 2;
@@ -154,6 +159,8 @@ export function computeModel(ev: RawEvent, prior?: Map<number, Comp>): Model {
       }
     }
   }
+
+  for (const t of teams.values()) t.swing = sdOf(t.contrib);
 
   // Upcoming matches use the latest EPAs, not the ones from when the loop passed them.
   for (const r of out) {
@@ -242,6 +249,22 @@ export function solve(A: Float64Array[], b: Float64Array) {
     }
   }
   return M.map((r, i) => r[n] / (r[i] || 1e-9));
+}
+
+/** Sample standard deviation; null under 3 values (too few to call a team steady or erratic). */
+export function sdOf(v: number[]) {
+  if (v.length < 3) return null;
+  const m = v.reduce((a, x) => a + x, 0) / v.length;
+  return Math.sqrt(v.reduce((a, x) => a + (x - m) ** 2, 0) / (v.length - 1));
+}
+
+/** Steady / Mixed / Erratic, against the other teams at this event (so a high-scoring game doesn't read as erratic). */
+export function swingWord(swing: number | null, all: (number | null)[]) {
+  if (swing == null) return null;
+  const v = all.filter((x): x is number => x != null).sort((a, b) => a - b);
+  if (v.length < 4) return null;
+  const below = v.filter((x) => x < swing).length / (v.length - 1 || 1); // 0 = steadiest here, 1 = most erratic
+  return { word: below <= 0.33 ? 'Steady' : below >= 0.67 ? 'Erratic' : 'Mixed', below };
 }
 
 export const fmt = (x: number | null | undefined) => (x == null || !isFinite(x) ? '–' : (Math.round(x * 10) / 10).toFixed(1));

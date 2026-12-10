@@ -50,3 +50,16 @@ test("FTCScout's exact numbers replace FIRST's estimates, and FIRST fills what F
   assert.deepEqual(out[2], [30, 20, 500, 8, 16.5, 5.5, 80, 6000, 70, 5800, 2019]);
   assert.deepEqual(out[3], [null, null, null, null, null, null, 30, 5900, null, null, 2020]);
 });
+
+import { sdOf, swingWord } from "../scout/lib/model.ts";
+
+test("swing: spread of a team's match contributions, ranked against the event", () => {
+  assert.equal(sdOf([10, 12]), null); // too few
+  assert.equal(sdOf([10, 10, 10]), 0);
+  assert.ok(Math.abs(sdOf([10, 20, 30])! - 10) < 1e-9);
+  const all = [2, 4, 6, 8, 10, 12, null];
+  assert.equal(swingWord(2, all)?.word, "Steady");
+  assert.equal(swingWord(7, all)?.word, "Mixed");
+  assert.equal(swingWord(12, all)?.word, "Erratic");
+  assert.equal(swingWord(null, all), null);
+});

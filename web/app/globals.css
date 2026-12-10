@@ -133,5 +133,5 @@ body.voyage-leave main { transition: opacity .45s ease-in, filter .45s ease-in; 
 @supports (corner-shape: squircle) {
   :root, :root .ks { --radius-card: 20px; --radius-panel: 14px; --radius-control: 11px; --r-card: 20px; --r-panel: 14px; --r-control: 11px; }
   :where(*) { corner-shape: squircle; }
-  .rounded-full, .pill, .dot, .live i, .upset, .playbtn, .syncbadge i, .tabbar .fab, .evstream, .sq { corner-shape: round; }
+  .rounded-full, .pill, .dot, .swingdot, .live i, .upset, .playbtn, .syncbadge i, .tabbar .fab, .evstream, .sq { corner-shape: round; }
 }

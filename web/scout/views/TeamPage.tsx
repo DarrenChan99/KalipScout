@@ -1,3 +1,4 @@
+import { Swing } from '../components/charts';
 import { fmt, sosWord, type Model } from '../lib/model';
 import type { ScoutSummary } from '../lib/store';
 import { Card, Empty, Spark } from '../components/ui';
@@ -27,6 +28,7 @@ export function TeamPage({ model, num, scout, all }: { model: Model; num: number
               <span>OPR <b>{fmt(t.opr)}</b></span>
               {t.sos != null && <span data-tip={`An average team would expect ${fmt(t.sosEW)} wins of ${t.sosN}`}>Schedule <b>{sosWord(t.sos)} {Math.round(t.sos * 100)}</b></span>}
               <span>EPA rank <b>{t.epaRank}</b></span>
+              <span>Swing <b><Swing swing={t.swing} all={model.rows.map((r) => r.swing)} n={t.contrib.length} /></b></span>
               {scout?.sepa && <span data-tip={`From ${scout.n} scouted match${scout.n > 1 ? 'es' : ''}: auto ${fmt(scout.sepa.auto)}, teleop ${fmt(scout.sepa.tele)}, endgame ${fmt(scout.sepa.eg)}`}>Scout EPA <b className="scoutval">{fmt(scout.sepa.tot)}</b></span>}
             </div>
           </div>

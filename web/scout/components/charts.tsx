@@ -1,4 +1,5 @@
 // Chart kit, ported from Darren's kscout dashboard (DESIGN.md "Charts"). Hand-drawn SVG/CSS.
+import { swingWord } from '../lib/model';
 import type { ReactNode } from 'react';
 
 const pct0 = (p: number) => `${Math.round(p * 100)}%`;
@@ -153,5 +154,21 @@ export function Stat({ label, value, sub, tip }: { label: string; value: ReactNo
       <div className="statval num">{value}</div>
       {sub && <div className="statsub">{sub}</div>}
     </div>
+  );
+}
+
+/** How erratic a team's scores are: ± points match to match, and Steady / Mixed / Erratic against this event. */
+export function Swing({ swing, all, n, compact = false }: { swing: number | null; all: (number | null)[]; n: number; compact?: boolean }) {
+  if (swing == null) return <span className="label" data-tip="Needs 3 played matches">–</span>;
+  const w = swingWord(swing, all);
+  const tone = w?.word === 'Steady' ? 'var(--good)' : w?.word === 'Erratic' ? 'var(--bad)' : 'var(--text-secondary)';
+  const tip = `What this team adds swings about ±${swing.toFixed(1)} points from match to match (over ${n} matches: alliance score minus partners' EPAs).`
+    + (w ? ` ${w.word === 'Steady' ? 'Steadier' : w.word === 'Erratic' ? 'More erratic' : 'About as steady as'} ${w.word === 'Mixed' ? 'most teams' : `than ${Math.round(100 * (w.word === 'Steady' ? 1 - w.below : w.below))}% of teams`} here.` : '');
+  return (
+    <span className="swing" data-tip={tip}>
+      <span className="num">±{swing.toFixed(1)}</span>
+      {w && !compact && <span className="swingword" style={{ color: tone }}>{w.word}</span>}
+      {w && compact && <span className="swingdot" style={{ background: tone }} aria-label={w.word} />}
+    </span>
   );
 }

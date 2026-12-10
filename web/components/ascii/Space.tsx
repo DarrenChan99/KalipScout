@@ -1,43 +1,79 @@
 "use client";
-// The start screen's deep-space scene, carried through the whole app:
-// - SpaceBackdrop: one scene behind every page. It lives in the app layout, so it keeps playing across
-//   navigation instead of restarting, and a dim veil keeps cards and tables readable over it.
-// - Voyage: moving to another section or event plays a short ASCII hyperspace jump (star streaks rushing
-//   out of the middle in the scene's colours), then the new page drifts in. Tab switches inside an event
-//   stay instant. Reduced motion: no jump, no drift.
+// Quiet ASCII weather behind every app page, and slow transitions between pages.
+// - SpaceBackdrop: each part of the app has its own background (ambient.ts). It lives in the app layout, so
+//   moving between pages never restarts it: when the part changes, the new background slowly fades in over
+//   the old one (about 2 s) instead of cutting.
+// - Voyage: the new page's content eases in. Switching tabs inside an event stays instant.
+// - Reduced motion: backgrounds hold a still frame, and pages appear without fades.
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { DeepSpace } from "./Ascii";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { mount } from "ascii.rest";
+import { ambient, type Ambient } from "./ambient";
 
+const CELL_W = 8;
+const FADE_MS = 2000;
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** Which background a page gets. */
+export function ambientFor(path: string): Ambient {
+  const s = path.split("/").filter(Boolean);
+  if (s[0] === "events") return s.length >= 3 ? "clouds" : "haze";
+  if (s[0] === "teams") return "flow";
+  if (s[0] === "record") return "mist";
+  if (s[0] === "space") return "aurora";
+  return "haze";
+}
+
+function AmbientLayer({ kind, shown }: { kind: Ambient; shown: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current!;
+    let stop = () => {}, size = "", timer = 0;
+    const build = () => {
+      const cols = Math.ceil(el.clientWidth / CELL_W), rows = Math.ceil(el.clientHeight / (CELL_W * 2));
+      if (!cols || !rows || `${cols}x${rows}` === size) return;
+      size = `${cols}x${rows}`;
+      stop();
+      el.replaceChildren();
+      const canvas = document.createElement("canvas");
+      canvas.setAttribute("aria-hidden", "true");
+      el.append(canvas);
+      stop = mount(canvas, ambient(kind, cols, rows));
+    };
+    build();
+    const ro = new ResizeObserver(() => { clearTimeout(timer); timer = window.setTimeout(build, 200); });
+    ro.observe(el);
+    return () => { ro.disconnect(); clearTimeout(timer); stop(); };
+  }, [kind]);
+  return (
+    <div ref={box} data-ambient={kind} className="absolute inset-0 overflow-hidden ease-in-out motion-safe:transition-opacity"
+      style={{ opacity: shown ? 1 : 0, transitionDuration: `${FADE_MS}ms` }} />
+  );
+}
+
 export function SpaceBackdrop() {
+  const kind = ambientFor(usePathname());
+  // Layers on screen: the current one, plus any fading out for FADE_MS after a change.
+  const [layers, setLayers] = useState<{ kind: Ambient; id: number; shown: boolean }[]>([]);
+  const next = useRef(0);
+  useEffect(() => {
+    const id = ++next.current;
+    setLayers((ls) => [...ls.filter((l) => l.kind !== kind).map((l) => ({ ...l, shown: false })), { kind, id, shown: false }]);
+    // Show the new layer a moment later, once it has painted at 0, so the opacity transition actually runs.
+    const show = setTimeout(() => setLayers((ls) => ls.map((l) => (l.id === id ? { ...l, shown: true } : l))), 60);
+    const gc = setTimeout(() => setLayers((ls) => ls.filter((l) => l.id === id)), FADE_MS + 200);
+    return () => { clearTimeout(show); clearTimeout(gc); };
+  }, [kind]);
   return (
     <div aria-hidden className="fixed inset-0 z-0 pointer-events-none">
-      <DeepSpace className="opacity-[.8]" />
-      {/* Veil: clearer at the top and edges, darker behind the middle where the content is. */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_55%_55%,rgb(11_11_16/.62),rgb(11_11_16/.3)_75%,rgb(11_11_16/.1))]" />
+      {layers.map((l) => <AmbientLayer key={l.id} kind={l.kind} shown={l.shown} />)}
+      {/* Veil: a little darker behind the middle, where the content is. */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_55%_55%,rgb(11_11_16/.45),rgb(11_11_16/.15)_75%,transparent)]" />
     </div>
   );
 }
 
-// Full page loads between the app and the sign-in screen: the leaving page sets a flag, the arriving one jumps.
-const FLAG = "ks:voyage";
-export const depart = () => { try { sessionStorage.setItem(FLAG, String(Date.now())); } catch { /* private mode */ } };
-function arrived() {
-  try {
-    const t = Number(sessionStorage.getItem(FLAG)); sessionStorage.removeItem(FLAG);
-    return !reduced() && Date.now() - t < 8000;
-  } catch { return false; }
-}
-/** The jump on its own, for pages outside the app layout (the sign-in screen). */
-export function Arrival() {
-  const [on, setOn] = useState(false);
-  useEffect(() => { if (arrived()) setOn(true); }, []);
-  return on ? <Warp /> : null;
-}
-
-/** Which "place" a path is: a section, or one event. Changing place is a voyage; changing tab is not. */
+/** Which "place" a path is: a section, or one event. Changing place eases the page in; changing tab does not. */
 const placeOf = (p: string) => {
   const s = p.split("/").filter(Boolean);
   return s[0] === "events" ? s.slice(0, 3).join("/") : s[0] ?? "";
@@ -46,77 +82,20 @@ const placeOf = (p: string) => {
 export function Voyage({ children }: { children: ReactNode }) {
   const place = placeOf(usePathname());
   const prev = useRef<string | null>(null);
-  const [jump, setJump] = useState(0);
+  const [moved, setMoved] = useState(false);
   useEffect(() => {
     const was = prev.current;
     prev.current = place;
-    if (was === place) return; // same place (React re-running the effect)
-    if (was === null ? arrived() : !reduced()) setJump((n) => n + 1); // first load: only when coming from /login
+    if (was !== null && was !== place && !reduced()) setMoved(true);
   }, [place]);
-  // Leaving for the sign-in screen (outside this layout): the jump plays on arrival there.
-  useEffect(() => {
-    const click = (e: MouseEvent) => { if ((e.target as HTMLElement).closest?.('a[href^="/login"]')) depart(); };
-    document.addEventListener("click", click, true);
-    return () => document.removeEventListener("click", click, true);
-  }, []);
-  return (
-    <>
-      {jump > 0 && <Warp key={jump} />}
-      <div key={place} className={jump > 0 ? "voyage-arrive" : undefined}>{children}</div>
-    </>
-  );
+  return <div key={place} className={moved ? "voyage-arrive" : "voyage-first"}>{children}</div>;
 }
 
-// Palette from the deep-space scene: lilac stars, violet, a little of the black hole's gold. Trails run * ≡ = - ·
-const COLORS = ["#dcc8ff", "#9a76d1", "#563f80", "#ffd84a", "#c9f6ff"];
-const MS = 560;
-
-function Warp() {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const [done, setDone] = useState(false);
-  useEffect(() => {
-    const c = ref.current!, g = c.getContext("2d")!;
-    const dpr = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight;
-    c.width = w * dpr; c.height = h * dpr; g.scale(dpr, dpr);
-    const cx = w / 2, cy = h * 0.45, reach = Math.hypot(w, h) * 0.6;
-    const stars = Array.from({ length: Math.round(Math.min(220, (w * h) / 5000)) }, () => ({
-      a: Math.random() * Math.PI * 2, r: 10 + Math.random() * reach * 0.35, v: 0.6 + Math.random() * 0.9,
-      c: COLORS[Math.random() < 0.08 ? 3 : Math.random() < 0.1 ? 4 : Math.floor(Math.random() * 3)],
-    }));
-    const mono = getComputedStyle(document.documentElement).getPropertyValue("--font-geist-mono").trim();
-    g.font = `12px ${mono ? `${mono}, ` : ""}ui-monospace, monospace`;
-    g.textAlign = "center"; g.textBaseline = "middle";
-    const start = performance.now();
-    let raf = 0;
-    const draw = (now: number) => {
-      const p = Math.min(1, (now - start) / MS);
-      const speed = p < 0.55 ? (p / 0.55) ** 2 : 1; // accelerate into the jump
-      const fade = p < 0.6 ? 1 : 1 - (p - 0.6) / 0.4; // then drop out of it
-      g.clearRect(0, 0, w, h);
-      // Flash of the nebula behind the streaks
-      const glow = g.createRadialGradient(cx, cy, 0, cx, cy, reach);
-      glow.addColorStop(0, `rgba(110,80,255,${0.22 * fade * Math.sin(p * Math.PI)})`);
-      glow.addColorStop(1, "rgba(11,11,16,0)");
-      g.fillStyle = glow; g.fillRect(0, 0, w, h);
-      for (const s of stars) {
-        const r = s.r + speed * reach * s.v;
-        const len = Math.max(1, Math.round(1 + speed * 9 * s.v));
-        g.fillStyle = s.c;
-        for (let j = 0; j < len; j++) {
-          const rr = r - j * 9, k = 1 - j / len;
-          if (rr < 0) break;
-          g.globalAlpha = fade * k * (0.35 + 0.65 * Math.min(1, rr / 120));
-          g.fillText(j === 0 ? "*" : k > 0.66 ? "≡" : k > 0.4 ? "=" : k > 0.2 ? "-" : "·",
-            cx + Math.cos(s.a) * rr, cy + Math.sin(s.a) * rr * 0.75);
-        }
-      }
-      g.globalAlpha = 1;
-      if (p < 1) raf = requestAnimationFrame(draw);
-      else setDone(true);
-    };
-    raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-  if (done) return null;
-  return <canvas ref={ref} aria-hidden className="fixed inset-0 z-[60] w-screen h-screen pointer-events-none" />;
+/** For a link out of the sign-in screen (outside the app layout): fade the page out, then go. */
+export function leaveTo(e: MouseEvent<HTMLAnchorElement>) {
+  if (reduced() || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  e.preventDefault();
+  const href = e.currentTarget.href;
+  document.body.classList.add("voyage-leave");
+  setTimeout(() => location.assign(href), 450);
 }

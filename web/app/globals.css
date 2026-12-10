@@ -119,7 +119,19 @@ table.data tbody tr:hover { background: var(--color-row-hover); }
 .seg > [aria-current="page"], .seg > [aria-pressed="true"] { background: var(--color-raised); color: var(--color-text); box-shadow: 0 1px 2px rgb(0 0 0 / .4); }
 .label { font-size: 12px; color: var(--color-text-label); }
 
-/* Arriving on a new page after the hyperspace jump (components/ascii/Space.tsx) */
-@keyframes voyage-arrive { from { opacity: 0; transform: translateY(10px) scale(.99); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
-.voyage-arrive { animation: voyage-arrive .42s cubic-bezier(.2,.7,.2,1) .12s both; }
-@media (prefers-reduced-motion: reduce) { .voyage-arrive { animation: none; } }
+/* Page transitions (components/ascii/Space.tsx): pages ease in slowly, the sign-in screen eases out. */
+@keyframes voyage-arrive { from { opacity: 0; transform: translateY(8px); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes voyage-first { from { opacity: 0; } to { opacity: 1; } }
+.voyage-arrive { animation: voyage-arrive .9s cubic-bezier(.25,.6,.3,1) both; }
+.voyage-first { animation: voyage-first .7s ease-out both; }
+body.voyage-leave main { transition: opacity .45s ease-in, filter .45s ease-in; opacity: 0; filter: blur(3px); }
+@media (prefers-reduced-motion: reduce) { .voyage-arrive, .voyage-first { animation: none; } body.voyage-leave main { transition: none; } }
+
+/* Squircles: smooth superellipse corners (CSS corner-shape) on cards, panels, buttons and inputs, in the
+   browsers that support it; others keep ordinary round corners. A squircle reads smaller than a circle arc
+   of the same radius, so radii go up a little with it. Circles and pills stay round. */
+@supports (corner-shape: squircle) {
+  :root, :root .ks { --radius-card: 20px; --radius-panel: 14px; --radius-control: 11px; --r-card: 20px; --r-panel: 14px; --r-control: 11px; }
+  :where(*) { corner-shape: squircle; }
+  .rounded-full, .pill, .dot, .live i, .upset, .playbtn, .syncbadge i, .tabbar .fab, .evstream, .sq { corner-shape: round; }
+}

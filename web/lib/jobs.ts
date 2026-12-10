@@ -9,6 +9,13 @@ export type JobIn = { source: "youtube" | "upload"; url: string | null; event: s
 export const SLOTS: Slot[] = ["R1", "R2", "B1", "B2"];
 export const MAX_UPLOAD_BYTES = 900 * 1024 * 1024; // leaves room under Vercel Hobby Blob's 1 GB
 export const MAX_MATCHES = 20;
+/** Slot value: a robot is there but nobody typed its team number (practice). 0 = no robot. kscout/worker.py maps both to None. */
+export const NO_NUMBER = -1;
+/** Event key for practice videos: no FIRST schedule, never written to team stats (kscout/db.py). */
+export const PRACTICE = "PRACTICE";
+/** Default practice session name, e.g. p1210-1532. */
+export const practiceSlug = (d = new Date()) =>
+  `p${[d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("")}-${[d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, "0")).join("")}`;
 const OFFLINE_MS = 2 * 60_000; // kscout/worker.py STALE
 const NAME = /^[A-Za-z0-9-]{1,16}$/; // match / event names end up in file paths on the Mac
 
@@ -35,7 +42,8 @@ export function parseJob(b: unknown): { ok: true; job: JobIn } | { ok: false; er
     if (matches.some((x) => x.match === match)) return { ok: false, error: `${match} is marked twice` };
     if (typeof m.start_s !== "number" || !Number.isFinite(m.start_s) || m.start_s < 0) return { ok: false, error: `${match}: bad start time` };
     const teams = Array.isArray(m.teams) ? m.teams : [];
-    if (teams.length !== 4 || !teams.every((t) => Number.isInteger(t) && t >= 0 && t < 1e6)) return { ok: false, error: `${match}: need 4 team numbers (0 = none)` };
+    if (teams.length !== 4 || !teams.every((t) => Number.isInteger(t) && t >= NO_NUMBER && t < 1e6)) return { ok: false, error: `${match}: need 4 team numbers (0 = none)` };
+    if (!teams.some((t) => t !== 0)) return { ok: false, error: `${match}: pick at least one robot` };
     matches.push({ match, start_s: m.start_s, teams: teams as number[] });
   }
   return { ok: true, job: { source: o.source, url: o.source === "youtube" ? (o.url as string) : null, event, matches } };

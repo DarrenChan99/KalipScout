@@ -60,6 +60,8 @@ def put_frame(camera: str, jpeg: bytes, w: int, h: int) -> bool:
 
 
 def robot_rows(m: dict) -> list[tuple]:
+    if m["event"] == game.PRACTICE:  # home practice never feeds a team's event stats
+        return []
     tips = {s: {p: sum(1 for x in m["tips"][s] if x["period"] == p) for p in ("auto", "teleop")} for s in m["tips"]}
     rows = []
     for r in m["robots"]:

@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ImgBox, MatchData, Robot, Sample, Shot } from "@/lib/types";
+import type { MatchData, Robot, Sample, Shot } from "@/lib/types";
+import { boxAt } from "@/lib/overlay";
 import { AUTO_END, FLOWER_UNLOCK, MATCH_END, TELEOP_START, fmtT, pct } from "@/lib/game";
 import { Field } from "./Field";
 import { Card, Team, yesNo } from "./ui";
@@ -25,7 +26,7 @@ function nearest<T extends number[]>(arr: T[], t: number, maxGap: number): T | n
 const posAt = (r: Robot, t: number) => nearest<Sample>(r.samples, t, 1.0);
 
 /** `pinned` is set when the video is the worker's cloud copy (Record jobs): pinned copies survive pruning. `admin` shows deletes. */
-export function MatchReview({ data, flagged, videoUrl, pinned, admin }: { data: MatchData; flagged: number[]; videoUrl: string | null; pinned?: boolean; admin?: boolean }) {
+export function MatchReview({ data, flagged, videoUrl, pinned, admin, canDeleteAll }: { data: MatchData; flagged: number[]; videoUrl: string | null; pinned?: boolean; admin?: boolean; canDeleteAll?: boolean }) {
   const [pin, setPin] = useState(pinned);
   async function togglePin() {
     const r = await fetch(`/api/pin/${encodeURIComponent(data.event)}/${encodeURIComponent(data.match)}`, {
@@ -82,7 +83,7 @@ export function MatchReview({ data, flagged, videoUrl, pinned, admin }: { data: 
     ctx.clearRect(0, 0, data.width, data.height);
     const k = data.width / w; // 1 screen px in video px: labels stay readable at any player size
     for (const r of data.robots) {
-      const b = nearest<ImgBox>(r.boxes, t, 0.3);
+      const b = boxAt(r.boxes, t);
       if (!b) continue;
       const [, x1, y1, x2, y2] = b;
       ctx.strokeStyle = ALLIANCE_HEX[r.alliance]; ctx.lineWidth = 2 * k;
@@ -193,8 +194,8 @@ export function MatchReview({ data, flagged, videoUrl, pinned, admin }: { data: 
           </div>
           {admin && (
             <div className="flex items-center gap-4 flex-wrap -mt-2">
-              {pin !== undefined && <DeleteButton api={`/api/vision/match/${encodeURIComponent(data.event)}/${encodeURIComponent(data.match)}?video=only`} label="Delete video" confirm="Frees Blob space. Stats stay." small />}
-              <DeleteButton api={`/api/vision/match/${encodeURIComponent(data.event)}/${encodeURIComponent(data.match)}`} then="/teams" label="Delete match results" confirm={`Removes ${data.match} stats for all 4 teams and its video.`} small />
+              {pin !== undefined && <DeleteButton api={`/api/vision/match/${encodeURIComponent(data.event)}/${encodeURIComponent(data.match)}?video=only`} label="Delete video, keep data" confirm="Frees cloud storage. Stats, shots and timeline stay." small />}
+              {canDeleteAll && <DeleteButton api={`/api/vision/match/${encodeURIComponent(data.event)}/${encodeURIComponent(data.match)}`} then="/teams" label="Delete match results" confirm={`Removes ${data.match} stats for all 4 teams and its video.`} small />}
             </div>
           )}
           <Timeline data={data} t={t} onSeek={seek} flagged={flags} />

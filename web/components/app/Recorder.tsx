@@ -3,13 +3,14 @@ import { Icon } from "@/components/Icon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { MAX_UPLOAD_BYTES, WAITING, isYoutube, type JobStatus } from "@/lib/jobs";
+import { MAX_UPLOAD_BYTES, NO_NUMBER, WAITING, isYoutube, practiceSlug, type JobStatus } from "@/lib/jobs";
 import { PillOrb } from "./Working";
 
 export type ScheduleMatch = { n: number; red: number[]; blue: number[]; played: boolean };
-export type MatchTag = { eventCode: string; eventName: string; match: number; schedule: ScheduleMatch[] };
+export type MatchTag = { eventCode: string; eventName: string; match: number; schedule: ScheduleMatch[]; practice?: boolean };
 type Source = { kind: "upload"; file: File; src: string } | { kind: "youtube"; url: string; videoId: string };
-type Mark = { start_s: number; match: string; teams: string[] };
+/** robots: practice only, how many slots (R1, R2, B1, B2 in order) hold a robot; their team numbers are optional. */
+type Mark = { start_s: number; match: string; teams: string[]; robots: number };
 type JobRow = { id: string; source: string; event: string; status: JobStatus; created_at: string; worker_at: string | null; matches: { match: string; status: string }[] };
 
 /** Low side-angle tripod view (Saturday setup): field reads as a trapezoid, near edge wide. */
@@ -133,11 +134,17 @@ export function Recorder({ tag }: { tag: MatchTag }) {
     setSource({ kind: "youtube", url: url.trim(), videoId: id });
   }
   function mark() {
+    const start_s = Math.round(timeRef.current() * 10) / 10;
+    if (tag.practice) {
+      const base = practiceSlug();
+      const name = marks.some((m) => m.match.startsWith(base)) ? `${base}-${marks.length + 1}` : base;
+      return setMarks((ms) => [...ms, { start_s, match: name, teams: ["", "", "", ""], robots: 2 }].sort((a, b) => a.start_s - b.start_s));
+    }
     const last = marks.at(-1)?.match;
     const lastN = last && /^Q\d+$/.test(last) ? Number(last.slice(1)) : tag.match - 1;
     const next = byName.get(`Q${lastN + 1}`);
     const name = next ? `Q${next.n}` : "";
-    setMarks((ms) => [...ms, { start_s: Math.round(timeRef.current() * 10) / 10, match: name, teams: teamsOf(next) }].sort((a, b) => a.start_s - b.start_s));
+    setMarks((ms) => [...ms, { start_s, match: name, teams: teamsOf(next), robots: 4 }].sort((a, b) => a.start_s - b.start_s));
   }
   const setMark = (i: number, m: Partial<Mark>) => setMarks((ms) => ms.map((x, j) => (j === i ? { ...x, ...m } : x)));
 
@@ -148,7 +155,10 @@ export function Recorder({ tag }: { tag: MatchTag }) {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({
         source: source.kind, url: source.kind === "youtube" ? source.url : undefined, event: tag.eventCode,
-        matches: marks.map((m) => ({ match: m.match.trim(), start_s: m.start_s, teams: m.teams.map((t) => Number(t) || 0) })),
+        matches: marks.map((m) => ({
+          match: m.match.trim(), start_s: m.start_s,
+          teams: m.teams.map((t, k) => (tag.practice ? (k < m.robots ? Number(t) || NO_NUMBER : 0) : Number(t) || 0)),
+        })),
       }),
     });
     const d = await res.json().catch(() => ({}));
@@ -223,14 +233,21 @@ export function Recorder({ tag }: { tag: MatchTag }) {
                 {marks.map((m, i) => (
                   <li key={i} className="grid grid-cols-[64px_88px_minmax(0,1fr)_32px] gap-2 items-center">
                     <span className="num text-[13px]">{clock(m.start_s)}</span>
-                    <input aria-label="Match" list="sched" value={m.match} placeholder="Q12"
+                    <input aria-label={tag.practice ? "Session name" : "Match"} list="sched" value={m.match} placeholder={tag.practice ? "name" : "Q12"} maxLength={16}
                       onChange={(e) => { const s = byName.get(e.target.value.trim().toUpperCase()); setMark(i, { match: e.target.value, ...(s ? { teams: teamsOf(s) } : {}) }); }}
                       className="num h-9 px-2 rounded-[var(--radius-control)] bg-inset ring-1 ring-hairline text-[13px]" />
-                    <div className="grid grid-cols-4 gap-1">
+                    <div className={`grid gap-1 ${tag.practice ? "grid-cols-[44px_repeat(4,minmax(0,1fr))]" : "grid-cols-4"}`}>
+                      {tag.practice && (
+                        <select aria-label="Robots in this video" value={m.robots} onChange={(e) => setMark(i, { robots: Number(e.target.value) })}
+                          className="num h-9 px-1 rounded-[var(--radius-control)] bg-inset ring-1 ring-hairline text-[12px]">
+                          {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
+                        </select>
+                      )}
                       {m.teams.map((t, k) => (
-                        <input key={k} aria-label={["R1", "R2", "B1", "B2"][k]} value={t} inputMode="numeric" placeholder="—"
+                        <input key={k} aria-label={["R1", "R2", "B1", "B2"][k]} value={t} inputMode="numeric"
+                          placeholder={tag.practice ? (k < m.robots ? "#?" : "") : "—"} disabled={tag.practice && k >= m.robots}
                           onChange={(e) => setMark(i, { teams: m.teams.map((x, j) => (j === k ? e.target.value.replace(/\D/g, "") : x)) })}
-                          className="num h-9 min-w-0 px-1.5 rounded-[var(--radius-control)] bg-inset ring-1 ring-hairline text-[12px]"
+                          className="num h-9 min-w-0 px-1.5 rounded-[var(--radius-control)] bg-inset ring-1 ring-hairline text-[12px] disabled:opacity-30"
                           style={{ boxShadow: `inset 3px 0 0 var(--color-${k < 2 ? "red" : "blue"})` }} />
                       ))}
                     </div>
@@ -264,11 +281,19 @@ export function Recorder({ tag }: { tag: MatchTag }) {
 
       <aside className="space-y-4">
         <section className="card p-5">
-          <h2 className="text-[15px] font-semibold mb-3">Event</h2>
-          <dl className="space-y-3 text-[14px]">
-            <Field label="Event" value={tag.eventName} />
-            <Field label="Schedule" value={<span className="num">{tag.schedule.length} quals</span>} />
-          </dl>
+          <h2 className="text-[15px] font-semibold mb-3">{tag.practice ? "Practice" : "Event"}</h2>
+          {tag.practice ? (
+            <p className="text-[14px] text-text-secondary">
+              No event or schedule. Pick how many robots are in each video (1-4); team numbers are optional.
+              Practice never changes team stats. <Link className="text-link" href="/record">Back to event matches</Link>
+            </p>
+          ) : (
+            <dl className="space-y-3 text-[14px]">
+              <Field label="Event" value={tag.eventName} />
+              <Field label="Schedule" value={<span className="num">{tag.schedule.length} quals</span>} />
+            </dl>
+          )}
+          {!tag.practice && <Link className="text-link text-[13px] mt-3 inline-block" href="/record?practice=1">Practice video (no event) →</Link>}
           <p className="label mt-4">The Mac worker downloads, analyzes and posts stats. Videos are unlisted links, kept for the newest 25 matches plus pinned ones.</p>
         </section>
 

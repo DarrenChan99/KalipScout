@@ -186,6 +186,16 @@ export async function createJob(team: string | null, user: string | null, job: J
   return id;
 }
 
+/** First of these PRACTICE names already used by a session or a job, else null (a second video would overwrite it). */
+export async function practiceTaken(names: string[]) {
+  const [row] = await sql<{ match: string }[]>`
+    select match from vision_match where event = 'PRACTICE' and match = any(${names})
+    union all
+    select m.match from vision_job_match m join vision_job j on j.id = m.job_id where j.event = 'PRACTICE' and m.match = any(${names})
+    limit 1`;
+  return row?.match ?? null;
+}
+
 export async function getJobFrame(team: string | null, id: string, match: string) {
   const [row] = await sql<{ assign_jpeg: Buffer | null }[]>`
     select m.assign_jpeg from vision_job_match m join vision_job j on j.id = m.job_id

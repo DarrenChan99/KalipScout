@@ -2,13 +2,14 @@ import { deleteMatch, dropVideo, hasDb } from "@/lib/db";
 import { requireMember } from "@/lib/auth";
 import { dropBlob } from "@/lib/blob";
 
-// Admins: DELETE = all vision output for the match; ?video=only = just the 480p video (stats stay).
+// Admins: DELETE = all vision output for the match. Leads too: ?video=only = just the 480p video (stats stay).
 export async function DELETE(req: Request, ctx: RouteContext<"/api/vision/match/[event]/[match]">) {
   if (!hasDb()) return Response.json({ error: "no database" }, { status: 503 });
-  const g = await requireMember("admin");
+  const videoOnly = new URL(req.url).searchParams.get("video") === "only";
+  const g = await requireMember(videoOnly ? "lead" : "admin"); // dropping a video keeps every stat: lead scouts may
   if (g instanceof Response) return g;
   const p = await ctx.params, event = decodeURIComponent(p.event), match = decodeURIComponent(p.match);
-  if (new URL(req.url).searchParams.get("video") === "only") {
+  if (videoOnly) {
     const url = await dropVideo(event, match);
     if (url === undefined) return Response.json({ error: "not found" }, { status: 404 });
     await dropBlob(url);

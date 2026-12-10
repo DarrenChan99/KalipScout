@@ -272,7 +272,7 @@ def process_job(job, model: Path):
     ms = _matches(jid, "pending")
     for i, m in enumerate(ms, 1):
         cut = vid.DATA / "matches" / job["event"] / f"{m['match']}.mp4"
-        teams = [str(t) if t else None for t in m["teams"]]
+        teams = [str(t) if t > 0 else None for t in m["teams"]]  # 0 = no robot, -1 = robot without a team number
         of = f" ({i} of {len(ms)})" if len(ms) > 1 else ""
         print(f"  {m['match']}: processing")
         step(jid, f"{m['match']}: loading the model{of}")

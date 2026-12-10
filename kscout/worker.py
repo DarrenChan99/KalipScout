@@ -115,7 +115,8 @@ def keep_upload(status: str | None, old: bool) -> bool:
 
 
 def sweep_uploads() -> None:
-    """Uploads that would otherwise sit in Blob forever: tab closed mid-upload, job deleted, download failed."""
+    """Blobs that would otherwise sit in Blob forever: uploads (tab closed mid-upload, job deleted, download failed)
+    and unreferenced 480p videos."""
     if not _env("BLOB_READ_WRITE_TOKEN"):
         return
     q(f"""update vision_job set status = 'failed', error = 'The upload never finished. Submit the video again.',
@@ -130,6 +131,16 @@ def sweep_uploads() -> None:
         if not keep_upload(status.get(job_of(path)), old):
             ok, err = attempt(blob, "del", url)
             print(f"  swept upload {path}" if ok else f"  could not sweep {path}: {err}")
+    # 480p videos no vision_match row points at (a publish whose DB write failed, a wiped/other database):
+    # prune() only walks DB rows, so these would sit in Blob forever. 1 h grace covers a publish in flight.
+    refs = {u for (u,) in q("select video_url from vision_match where video_url is not null")}
+    for line in blob("list", "videos/").splitlines():
+        if line.count("\t") != 2:
+            continue
+        url, path, at = line.split("\t")
+        if url not in refs and datetime.fromisoformat(at.replace("Z", "+00:00")).timestamp() < time.time() - 3600:
+            ok, err = attempt(blob, "del", url)
+            print(f"  swept orphan video {path}" if ok else f"  could not sweep {path}: {err}")
 
 
 def _forget_frames(job) -> None:

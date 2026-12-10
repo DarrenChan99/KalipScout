@@ -51,7 +51,8 @@ kscout score out/<event>/Q12.json gt/Q12.json                 # optional: accura
    Set **Root Directory = `web`** (framework auto-detects Next.js). Don't deploy yet.
 2. Project → **Storage → Create Database → Neon** (free) → connect to all environments.
    This injects `DATABASE_URL` (pooled) automatically.
-3. Project → **Settings → Environment Variables** → add `SITE_PASSWORD` (basic auth, any username).
+3. Project → **Settings → Environment Variables** → add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `TEAM_CREATORS`
+   (Google sign-in; setup in `specs/004-login-onboarding/quickstart.md`).
    Do **not** set `KSCOUT_ROOT`: Vercel has no video files, so Match Review shows data without video.
 4. **Deploy.** The build runs `scripts/migrate.mjs`, which creates the tables (idempotent, every deploy).
    Pushes to `main` redeploy production; other branches get preview URLs.

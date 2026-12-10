@@ -7,7 +7,7 @@ if (!url) {
   console.log("migrate: DATABASE_URL unset, skipping");
   process.exit(0);
 }
-const sql = postgres(url, { max: 1, ssl: url.includes("neon.tech") ? "require" : undefined });
+const sql = postgres(url, { max: 1, onnotice: () => {}, ssl: url.includes("neon.tech") ? "require" : undefined });
 await sql.unsafe(readFileSync(new URL("../../db/schema.sql", import.meta.url), "utf8"));
 await sql.end();
 console.log("migrate: schema applied");

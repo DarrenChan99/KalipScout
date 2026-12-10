@@ -68,3 +68,49 @@ create table if not exists scout_doc (
   primary key (kind, id)
 );
 create index if not exists scout_doc_seq on scout_doc (seq);
+
+-- Sign-in (web lib/auth.ts): Google accounts, teams joined by code, and hashed session tokens.
+create table if not exists app_user (
+  id            uuid primary key default gen_random_uuid(),
+  google_sub    text not null unique,
+  email         text not null,
+  name          text,
+  picture       text,
+  created_at    timestamptz not null default now(),
+  last_seen_at  timestamptz not null default now()
+);
+create table if not exists team (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null,
+  ftc_number  int,
+  join_code   text not null unique,
+  created_by  uuid references app_user (id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+create table if not exists membership (
+  team_id       uuid not null references team (id) on delete cascade,
+  user_id       uuid not null references app_user (id) on delete cascade,
+  role          text not null check (role in ('owner', 'admin', 'member')),
+  display_name  text not null,
+  joined_at     timestamptz not null default now(),
+  primary key (team_id, user_id)
+);
+-- token_hash = sha256 hex of the cookie value; the raw token is never stored.
+create table if not exists session (
+  token_hash    text primary key,
+  user_id       uuid not null references app_user (id) on delete cascade,
+  team_id       uuid references team (id) on delete cascade,
+  expires_at    timestamptz not null,
+  last_seen_at  timestamptz not null default now()
+);
+create index if not exists session_by_user on session (user_id);
+
+-- Scouting docs belong to a team. Null team = auth-off mode (scouting laptop) and pre-auth rows,
+-- which the first team created claims. Board/pick ids are per event, so the key includes the team.
+alter table scout_doc add column if not exists team_id uuid references team (id) on delete cascade;
+create unique index if not exists scout_doc_team_key on scout_doc (team_id, kind, id) nulls not distinct;
+do $$ begin
+  if exists (select 1 from pg_constraint where conname = 'scout_doc_pkey') then
+    alter table scout_doc drop constraint scout_doc_pkey;
+  end if;
+end $$;

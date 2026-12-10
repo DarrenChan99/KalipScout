@@ -1,13 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// Set SITE_PASSWORD on Vercel: the whole app (pages and write APIs) then needs Basic Auth.
-// Unset (the scouting laptop) = open.
+// Sign-in gate. Only checks that a session cookie is present; lib/auth.ts validates it against the DB.
+// GOOGLE_CLIENT_ID unset (the scouting laptop) = open.
 export function proxy(req: NextRequest) {
-  const pw = process.env.SITE_PASSWORD;
-  if (!pw) return NextResponse.next();
-  const [scheme, enc] = (req.headers.get("authorization") ?? "").split(" ");
-  if (scheme === "Basic" && enc && atob(enc).split(":").slice(1).join(":") === pw) return NextResponse.next();
-  return new NextResponse("auth required", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="Kalipso Scout"' } });
+  if (!process.env.GOOGLE_CLIENT_ID) return NextResponse.next();
+  const p = req.nextUrl.pathname;
+  if (p === "/login" || p.startsWith("/api/auth/") || req.cookies.has("ks_session")) return NextResponse.next();
+  if (p.startsWith("/api/")) return Response.json({ error: "signed out" }, { status: 401 });
+  if (/\.[a-zA-Z0-9]+$/.test(p)) return NextResponse.next(); // public files (/logo.svg); /api is always gated above
+  return NextResponse.redirect(new URL("/login", req.url));
 }
 
 export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };

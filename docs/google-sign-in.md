@@ -11,40 +11,91 @@ The app only asks Google for the basic scopes `openid email profile`. Google tre
 
 ## 1. Create a Google Cloud project
 
+**Use a personal Gmail, not a school account (like `@stanford.edu`).** A school account puts the project inside the school's Google organization. The school's admins can then block External apps or restrict who can sign in.
+
 1. Go to <https://console.cloud.google.com/> and sign in.
-2. Use the project picker at the top left to open **New project**.
-3. Name the project **KalipScout**, leave Organization as "No organization", and click **Create**.
-4. Make sure the new project is selected in the picker.
+2. **First visit only:** Google shows a welcome form. Pick your **Country**, tick the box to agree to the **Google Cloud Platform Terms of Service**, and click **Agree and continue**. Leave the email-updates boxes unticked. You do **not** need a free trial or billing; OAuth is free.
+3. Click the project picker at the top left (it says "Select a project"), then **New project** at the top right of the dialog.
+4. Fill in the **New Project** form:
+   | Field | Enter |
+   |---|---|
+   | **Project name** | `KalipScout` |
+   | **Project ID** | leave the auto-generated one (it can't be changed later, and nobody sees it) |
+   | **Location** / **Organization** | `No organization` (a personal Gmail shows only this) |
+5. Click **Create**, wait about 10 seconds for the notification bell, then click **Select project**. Check that the picker at the top now says **KalipScout**. Every step below happens inside this project.
 
-## 2. Set up the consent screen (what people see when they click "Continue with Google")
+## 2. Set up the consent screen ("Google Auth Platform")
 
-1. Open **☰ → APIs & Services → OAuth consent screen**, or search the top bar for "Google Auth Platform", then click **Get started**.
-2. Fill in **App information**:
-   - App name: `KalipScout`
-   - User support email: your email
-3. Under **Audience**, choose **External**. Internal is only for Google Workspace organizations.
-4. Under **Contact information**, enter your email, agree to the policy, and click **Create**.
-5. Open **Audience** in the left menu. Publishing status starts as **Testing**, and in Testing only listed test users can sign in. You have two choices:
-   - **Publish now (recommended):** click **Publish app → Confirm**. Anyone with a Google account can then sign in, and the team code still decides who gets in. Basic scopes need no review.
-   - **Stay in Testing:** under **Test users**, click **+ Add users** and add every teammate's Gmail (up to 100). Anyone not on the list sees "Access blocked".
-6. Leave **Data Access** (scopes) alone. The defaults are enough.
+This is the screen people see when they click **Continue with Google**.
+
+1. Open **☰ → APIs & Services → OAuth consent screen** (or search the top bar for `Google Auth Platform`). Click **Get started**. Google walks you through four steps:
+
+   **Step 1: App Information**
+   | Field | Enter |
+   |---|---|
+   | **App name** | `KalipScout` |
+   | **User support email** | choose your Gmail from the dropdown (only your account or a Google Group you manage can be picked) |
+
+   Click **Next**.
+
+   **Step 2: Audience**
+   - Choose **External**.
+   - Do **not** choose **Personal**. It lets only your own account sign in, and it can never be changed back.
+   - **Internal** is greyed out without a Google Workspace organization.
+
+   Click **Next**.
+
+   **Step 3: Contact Information**
+   - **Email addresses**: your Gmail. Google sends notices about the project here.
+
+   Click **Next**.
+
+   **Step 4: Finish**
+   - Tick **I agree to the Google API Services: User Data Policy**.
+
+   Click **Continue**, then **Create**.
+
+2. **Branding** (left menu). Google opens a longer form. Fill it in exactly like this:
+   | Field | Enter |
+   |---|---|
+   | **App name** | `KalipScout` (already set) |
+   | **User support email** | your Gmail (already set) |
+   | **App logo** | **leave empty.** In production, uploading a logo starts Google's brand verification. |
+   | **Application home page** | leave empty |
+   | **Application privacy policy link** | leave empty |
+   | **Application terms of service link** | leave empty |
+   | **Authorized domains** → **+ Add domain** | `kalip-scout.vercel.app` (no `https://`, no path). `vercel.app` is a public suffix, so this counts as its own domain. Don't add `localhost`. |
+   | **Developer contact information → Email addresses** | your Gmail |
+
+   Click **Save**. If Google shows a "Verify branding" prompt, ignore it. Verification is only needed if you want the KalipScout name and logo on the consent screen. Without it, the consent screen says *"Sign in to continue to **kalip-scout.vercel.app**"*. That is expected and works fine.
+
+   The home page, privacy policy and terms links are only required if you submit the app for verification. Basic sign-in doesn't need verification, so leave them empty.
+
+3. **Data Access** (left menu): **leave it alone.** Don't add scopes. The app sends `openid email profile` itself, and Google counts those as non-sensitive.
+
+4. **Audience** (left menu). **Publishing status** starts as **Testing**. Pick one:
+   - **Publish (recommended):** click **Publish app**. A **Push to production?** dialog opens; click **Confirm**. The status becomes **In production**, and anyone with a Google account can sign in. The team join code still controls who gets into the team. There's no review and no wait, because the app uses only basic scopes.
+   - **Stay in Testing:** under **Test users**, click **+ Add users**, paste teammates' Gmail addresses (one per line, up to 100), and click **Save**.
 
 ## 3. Create the OAuth client (this gives you the ID and secret)
 
-1. Open **Clients** in the left menu (or **APIs & Services → Credentials → + Create credentials → OAuth client ID**).
-2. Click **+ Create client**.
-3. Set **Application type** to **Web application** and **Name** to `KalipScout web`.
-4. Leave **Authorized JavaScript origins** empty.
-5. Under **Authorized redirect URIs**, click **+ Add URI** twice and enter these exactly, with no trailing slash:
-   ```
-   https://kalip-scout.vercel.app/api/auth/callback
-   http://localhost:3100/api/auth/callback
-   ```
-6. Click **Create**. A dialog shows the **Client ID** (ends in `.apps.googleusercontent.com`) and the **Client secret**.
-   - Click **Download JSON**, or copy both values now. Google only shows the secret once; if you lose it, add a new secret on the client's page.
-   - Never commit the secret to git.
+1. Open **Clients** in the left menu (<https://console.cloud.google.com/auth/clients>) and click **+ Create client**.
+2. Fill in the form:
+   | Field | Enter |
+   |---|---|
+   | **Application type** | `Web application` |
+   | **Name** | `KalipScout web` (only you see this) |
+   | **Authorized JavaScript origins** | **leave empty.** Sign-in runs on the server, so origins aren't used. |
+   | **Authorized redirect URIs** → **+ Add URI** (twice) | `https://kalip-scout.vercel.app/api/auth/callback` <br> `http://localhost:3100/api/auth/callback` |
 
-New redirect URIs can take a few minutes to start working.
+   Type these exactly: `https` for Vercel, `http` for localhost (Google allows `http` only for localhost), port `3100`, and **no trailing slash**.
+3. Click **Create**. The **OAuth client created** dialog shows the **Client ID** (ends in `.apps.googleusercontent.com`) and the **Client secret** (starts with `GOCSPX-`).
+   - **Click Download JSON now** and keep the file somewhere private (a password manager, not the repo). Since 2025, Google shows the full secret **only once**. Afterwards the console shows only its last 4 characters.
+   - Lost it? Open the client, click **+ Add secret**, update the value in Vercel, then delete the old secret. A client can have at most 2 secrets.
+   - Never commit the secret to git.
+4. Redirect URI changes can take **5 minutes to a few hours** to start working. If you get `redirect_uri_mismatch` right away, wait a bit before changing anything.
+
+> Google automatically deletes OAuth clients that go unused for 6 months. If sign-in suddenly fails after a long off-season with `invalid_client`, create a new client (step 3) and update the Vercel variables.
 
 ## 4. Try it locally (optional, recommended)
 
@@ -96,7 +147,10 @@ Deploying sign-in locks out anyone who isn't signed in, so set the variables **b
 | **404** at `/api/auth/callback` on kalip-scout.vercel.app | The live site still runs `main`, which has no sign-in route | Merge and deploy the branch (step 5) |
 | A **password popup** on `localhost:3000` | Port 3000 is a different app on this Mac | Use `http://localhost:3100` |
 | `Error 400: redirect_uri_mismatch` | The URL you used isn't in the client's redirect list | Add it exactly as shown (scheme, host, port, no trailing slash) and wait a few minutes |
-| "Access blocked: KalipScout has not completed the Google verification process" | The app is in Testing and this account isn't a test user | Publish the app, or add the account under **Audience → Test users** |
+| "Access blocked: … has not completed the Google verification process" | The app is in Testing and this account isn't a test user | Publish the app, or add the account under **Audience → Test users** |
+| Error `invalid_client` / "The OAuth client was not found" | The client ID or secret in Vercel is wrong, has extra spaces, or the client was deleted (unused 6 months) | Re-copy the values, or create a new client and secret (step 3), then redeploy |
+| Consent screen says "kalip-scout.vercel.app" instead of "KalipScout" | The brand isn't verified (expected) | Nothing to fix |
+| Can't choose **External**, or "app restricted to users within its organization" | The project was created under a school/work account | Recreate the project with a personal Gmail (step 1) |
 | Back on the login page with "That sign-in took too long" | Sign-in started on one address and finished on another, or took more than 10 minutes | Start again from the same address |
 | "This account can't create teams." | The email isn't in `TEAM_CREATORS` | Ask for the join code instead, or add the email in Vercel and redeploy |
 | Logged in, but everything says signed out | You were removed from the team, or the session expired (90 days) | Sign in again |

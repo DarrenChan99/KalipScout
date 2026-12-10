@@ -64,6 +64,13 @@ export const sessionCookie = (token: string, secure: boolean) => ({
   name: SESSION_COOKIE, value: token, httpOnly: true, sameSite: "lax" as const, secure, path: "/", maxAge: SESSION_DAYS * 86_400,
 });
 
+/** For server pages: admin or owner (deleting a match's results for every team). Auth off = yes. */
+export async function isAdmin() {
+  if (!authOn()) return true;
+  const s = await getSession();
+  return s?.role === "admin" || s?.role === "owner";
+}
+
 /** For server pages: may this viewer use admin-only deletes? Auth off (the scouting laptop) = yes. */
 export async function isLead() {
   if (!authOn()) return true;

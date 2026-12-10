@@ -5,7 +5,7 @@ out/
 calib/*.jpg
 *.pt
 *.onnx
-runs/
+/runs/
 # env / secrets
 .env
 .env.*

@@ -159,7 +159,7 @@ function TapRobots({ id, m, onSaved }: { id: string; m: JobMatch; onSaved: () =>
   const [fewer, setFewer] = useState(false);
   const [msg, setMsg] = useState<string | null>(m.taps ? "Saved." : null);
   const next: Slot | undefined = order[taps.length];
-  const team = (s: Slot) => m.teams[SLOTS.indexOf(s)];
+  const team = (s: Slot) => { const n = m.teams[SLOTS.indexOf(s)]; return n > 0 ? n : "no #"; }; // -1 = robot, number not typed
 
   function tap(e: React.MouseEvent<HTMLImageElement>) {
     const el = img.current;

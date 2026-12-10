@@ -31,6 +31,7 @@ LEAVE_MIN_WALL_DIST = 12.0
 PARK_MARGIN = 6.0
 
 SLOTS = ("R1", "R2", "B1", "B2")
+PRACTICE = "PRACTICE"  # event key for practice videos (web/lib/jobs.ts PRACTICE): no schedule, no team stats
 
 
 def slot_alliance(slot: str) -> str:

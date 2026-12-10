@@ -12,6 +12,7 @@ import { MatchPage } from './views/MatchPage';
 import { PlayContext, VideoPlayer, VideoSetup } from './views/Video';
 import { Rankings } from './views/Rankings';
 import { EventList } from './views/EventList';
+import { cachedNorcal, isNorcal, loadNorcal, norcalFor } from './lib/norcal';
 import { Preview, PreviewStats, useSeasonStrength, type Strength } from './views/Preview';
 import { TeamPage } from './views/TeamPage';
 import { Scout, Sync } from './views/Scout';
@@ -74,12 +75,37 @@ export function EventView({ route }: { route: Route }) {
   useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => { if (ev) onName(ev.name); }, [ev, onName]);
 
-  const model = useMemo(() => (ev ? computeModel(ev) : null), [ev]);
+  // NorCal: before FIRST posts the team list, use registrations from norcalftc.org
+  const [nc, setNc] = useState(cachedNorcal);
+  useEffect(() => { if (!isSample && isNorcal(code)) loadNorcal().then((d) => d && setNc(d)); }, [code, isSample]);
+  const ncHit = useMemo(() => {
+    if (!ev || ev.teams.length || ev.matches.length || !nc || nc.season !== season) return undefined;
+    return norcalFor({ code: ev.code, name: ev.name, start: ev.start, type: ev.type, city: ev.location?.city }, nc.events);
+  }, [ev, nc, season]);
+  const evUse = useMemo(() => (ev && ncHit?.teams.length
+    ? { ...ev, teams: ncHit.teams.map((t) => ({ teamNumber: t.num, team: { name: t.name }, stats: null })) }
+    : ev), [ev, ncHit]);
+  // Season strength (real, or projected from past seasons) seeds each team's starting EPA.
+  // Only for current and upcoming events: for old ones, season-wide numbers would include later results.
+  const nums = useMemo(() => {
+    if (!evUse || isSample || evUse.end < new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10)) return null;
+    return [...new Set([...evUse.teams.map((t) => t.teamNumber), ...evUse.matches.flatMap((m) => m.teams.map((x) => x.teamNumber))])].sort((a, b) => a - b);
+  }, [evUse, isSample]);
+  const strength = useSeasonStrength(season, nums);
+  const prior = useMemo(() => {
+    if (!strength.stats || !nums) return undefined;
+    const m = new Map<number, { tot: number; auto: number; tele: number; eg: number }>();
+    for (const n of nums) {
+      const x = strength.stats.get(n);
+      if (x) m.set(n, { tot: x.opr, ...(x.parts ?? { auto: 0.2 * x.opr, tele: 0.6 * x.opr, eg: 0.2 * x.opr }) });
+    }
+    return m.size ? m : undefined;
+  }, [strength.stats, nums]);
+  const model = useMemo(() => (evUse ? computeModel(evUse, prior) : null), [evUse, prior]);
   const look = useMemo(() => (model ? outlook(model) : new Map<number, Outlook>()), [model]);
   const { entries } = useScout();
   const scout = useMemo(() => summarize(entries, season, code, model?.matches), [entries, season, code, model]);
   const [playing, setPlaying] = useState<MatchRow | null>(null);
-  const strength = useSeasonStrength(model);
 
   if (missing && !ev) return <Card><Empty>No {season} event with code {code} in FIRST's records. <a href="/events">Go back</a> and check the season and code.</Empty></Card>;
   if (!model) return <Skeleton text={status?.text} err={status?.err} retry={refresh} />;
@@ -91,6 +117,7 @@ export function EventView({ route }: { route: Route }) {
     <span className={`status ${status?.err ? 'bad' : ''}`}>
       {isSample ? 'Sample event: teams and scores are made up.' : status?.text ?? (cachedAt ? `Updated ${new Date(cachedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '')}
       {!isSample && !status?.text?.startsWith('Loading') && <button className="link" onClick={refresh}>Refresh</button>}
+      {ncHit?.teams.length ? <span> · Teams from <a href={ncHit.url} target="_blank" rel="noreferrer">NorCal FTC registration</a> ({ncHit.registered}); FIRST hasn't posted them yet</span> : null}
     </span>
   );
 
@@ -153,6 +180,7 @@ function EventHeader({ model, look, status, strength }: { model: Model; look: Ma
     <header className="evhead">
       <div className="label evmeta">
         {live ? <span className="live"><i />Live</span> : <span>{model.played ? 'Final' : 'Upcoming'}</span>}
+        <span>·</span><span>{ev.type}</span>
         <span>·</span><span className="num">{ev.start}{ev.end && ev.end !== ev.start ? ` – ${ev.end}` : ''}</span>
         {loc && <span className="hide-sm">· {loc}</span>}
         <span>·</span><span className="num">{ev.code}</span>

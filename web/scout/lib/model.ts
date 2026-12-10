@@ -79,7 +79,8 @@ function label(m: RawMatch) {
   return { label: `Match ${m.series || m.matchNum}`, short: `M${m.series || m.matchNum}` };
 }
 
-export function computeModel(ev: RawEvent): Model {
+/** prior: each team's starting EPA (season strength on this game's scale); without it everyone starts at half the event average. */
+export function computeModel(ev: RawEvent, prior?: Map<number, Comp>): Model {
   const sorted = [...ev.matches].sort(
     (a, b) =>
       LV[a.tournamentLevel] - LV[b.tournamentLevel] || a.series - b.series || a.matchNum - b.matchNum || a.id - b.id,
@@ -96,7 +97,8 @@ export function computeModel(ev: RawEvent): Model {
   const team = (num: number, name = '', stats: RawEvent['teams'][0]['stats'] = null) => {
     let t = teams.get(num);
     if (!t) {
-      const e: Comp = { tot: mean.tot / 2, auto: mean.auto / 2, tele: mean.tele / 2, eg: mean.eg / 2 };
+      const p = prior?.get(num);
+      const e: Comp = p ? { ...p } : { tot: mean.tot / 2, auto: mean.auto / 2, tele: mean.tele / 2, eg: mean.eg / 2 };
       t = {
         num, name, rank: stats?.rank ?? null, w: stats?.wins ?? -1, l: stats?.losses ?? 0, t: stats?.ties ?? 0,
         n: 0, epa: e, hist: [e.tot], opr: null, sos: null, sosN: 0, sosEW: 0, epaRank: 0,

@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react';
 import { fmt, sosWord, type Model, type TeamRow } from '../lib/model';
 import type { Outlook } from '../lib/sim';
 import type { ScoutSummary } from '../lib/store';
-import { Empty, TeamNum } from '../components/ui';
+import { Empty, Spark, TeamNum } from '../components/ui';
 import { Delta, MiniCols, ProbBar, StackBar, StackLegend, TierPill } from '../components/charts';
 
-type Key = 'place' | 'num' | 'epa' | 'rec' | 'sos' | 'other' | 'now' | 'pred' | 'top4';
+type Key = 'place' | 'num' | 'epa' | 'auto' | 'tele' | 'eg' | 'opr' | 'rec' | 'sos' | 'other' | 'now' | 'pred' | 'top4';
 export type Source = 'match' | 'scout';
 // Columns where a smaller number is better sort ascending first.
 const ASC: Key[] = ['place', 'num', 'now', 'pred'];
@@ -20,6 +20,10 @@ function value(t: TeamRow, k: Key, src: Source, s: ScoutSummary | undefined, o: 
   switch (k) {
     case 'place': case 'epa': return k === 'place' ? -(e?.tot ?? -1) : e?.tot ?? -1;
     case 'num': return t.num;
+    case 'auto': return e?.auto ?? -1;
+    case 'tele': return e?.tele ?? -1;
+    case 'eg': return e?.eg ?? -1;
+    case 'opr': return t.opr ?? -1;
     case 'rec': return t.w + t.t / 2;
     case 'sos': return t.sos ?? -1;
     case 'other': return (src === 'match' ? s?.sepa?.tot : t.epa.tot) ?? -1;
@@ -33,6 +37,8 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
   const [sort, setSort] = useState<{ k: Key; asc: boolean }>({ k: 'epa', asc: false });
   const [src, setSrc] = useState<Source>(() => (localStorage.getItem('ftcscout:src') === 'scout' ? 'scout' : 'match'));
   const pickSrc = (v: Source) => { setSrc(v); try { localStorage.setItem('ftcscout:src', v); } catch { /* ignore */ } };
+  const [details, setDetails] = useState(() => localStorage.getItem('ftcscout:rkview') === 'details');
+  const pickView = (d: boolean) => { setDetails(d); try { localStorage.setItem('ftcscout:rkview', d ? 'details' : 'summary'); } catch { /* ignore */ } };
   const rows = useMemo(() => {
     const r = [...model.rows].sort((a, b) =>
       value(a, sort.k, src, scout.get(a.num), look.get(a.num)) - value(b, sort.k, src, scout.get(b.num), look.get(b.num)) || b.epaRank - a.epaRank);
@@ -49,9 +55,9 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
   const quals = model.matches.filter((m) => m.quals);
   const left = quals.filter((m) => !m.played).length;
   const click = (k: Key) => setSort((s) => (s.k === k ? { k, asc: !s.asc } : { k, asc: ASC.includes(k) }));
-  const H = ({ k, children, tip, className = '' }: { k: Key; children: React.ReactNode; tip?: string; className?: string }) => (
-    <th className={className} data-tip={tip} aria-sort={sort.k === k ? (sort.asc ? 'ascending' : 'descending') : undefined}>
-      <button onClick={() => click(k)}>{children}{sort.k === k ? (sort.asc ? ' ▴' : ' ▾') : ''}</button>
+  const H = (k: Key, label: string, className = '', tip?: string) => (
+    <th key={k} className={className} data-tip={tip} aria-sort={sort.k === k ? (sort.asc ? 'ascending' : 'descending') : undefined}>
+      <button onClick={() => click(k)}>{label}{sort.k === k ? (sort.asc ? ' ▴' : ' ▾') : ''}</button>
     </th>
   );
   const other = src === 'match' ? 'Scout EPA' : 'Match EPA';
@@ -61,7 +67,11 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
       <div className="card-head pad">
         <h2>Teams by EPA</h2>
         <div className="headright">
-          <StackLegend />
+          {!details && <StackLegend />}
+          <div className="seg hide-sm" role="tablist" aria-label="Columns">
+            <button role="tab" aria-selected={!details} onClick={() => pickView(false)} data-tip="EPA bars, form, schedule and outlook">Summary</button>
+            <button role="tab" aria-selected={details} onClick={() => pickView(true)} data-tip="Auto, teleop and endgame numbers, OPR and EPA trend">Details</button>
+          </div>
           <div className="seg" role="tablist" aria-label="EPA source">
             <button role="tab" aria-selected={src === 'match'} onClick={() => pickSrc('match')} data-tip="From official match scores (FIRST)">From matches</button>
             <button role="tab" aria-selected={src === 'scout'} onClick={() => pickSrc('scout')} data-tip="From your scouts' entries, robot by robot">From scouting</button>
@@ -75,17 +85,20 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
             <table className="data rk">
               <thead>
                 <tr>
-                  <H k="place" className="w-num">#</H>
-                  <H k="num" className="l">Team</H>
-                  <H k="epa" className="r">EPA</H>
-                  <th className="l barcol">Auto · Teleop · Endgame</th>
-                  <H k="rec" className="l" tip="Alliance scores in played quals, and win-loss record">Form</H>
-                  <H k="sos" className="l" tip="Strength of schedule: 50 is average, higher is harder">Schedule</H>
-                  <H k="other" className="r" tip={src === 'match' ? 'EPA from your scouting, for comparison' : 'EPA from match scores, for comparison'}>{other}</H>
-                  <H k="now" className="r" tip="Official rank now">Now</H>
+                  {H('place', "#", 'w-num')}
+                  {H('num', "Team", 'l')}
+                  {H('epa', "EPA", 'r')}
+                  {details
+                    ? <>{H('auto', 'Auto', 'r')}{H('tele', 'Teleop', 'r')}{H('eg', 'Endgame', 'r')}{H('opr', 'OPR', 'r', 'Offensive power rating: least squares over qualification scores, no penalties')}</>
+                    : <th className="l barcol">Auto · Teleop · Endgame</th>}
+                  {H('rec', "Form", 'l', "Alliance scores in played quals, and win-loss record")}
+                  {H('sos', "Schedule", 'l', "Strength of schedule: 50 is average, higher is harder")}
+                  {H('other', other, 'r', src === 'match' ? 'EPA from your scouting, for comparison' : 'EPA from match scores, for comparison')}
+                  {H('now', "Now", 'r', "Official rank now")}
+                  {details && <th className="l">Trend</th>}
                   {left > 0 && <>
-                    <H k="pred" className="r" tip={`Average final rank over 2,000 simulations of the ${left} remaining quals`}>Predicted</H>
-                    <H k="top4" className="l" tip="Chance to finish in the top 4 after the remaining quals">P(top 4)</H>
+                    {H('pred', 'Predicted', 'r', `Average final rank over 2,000 simulations of the ${left} remaining quals`)}
+                    {H('top4', "P(top 4)", 'l', "Chance to finish in the top 4 after the remaining quals")}
                   </>}
                 </tr>
               </thead>
@@ -103,7 +116,12 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                         </span>
                       </td>
                       <td className="r num epa">{fmt(e?.tot)}</td>
-                      <td className="l barcol">{e ? <span data-tip={`Auto ${fmt(e.auto)} · Teleop ${fmt(e.tele)} · Endgame ${fmt(e.eg)}`}><StackBar auto={e.auto} tele={e.tele} eg={e.eg} max={maxEpa} /></span> : <span className="label">not scouted</span>}</td>
+                      {details ? <>
+                        <td className="r num">{fmt(e?.auto)}</td>
+                        <td className="r num">{fmt(e?.tele)}</td>
+                        <td className="r num">{fmt(e?.eg)}</td>
+                        <td className="r num muted">{fmt(t.opr)}</td>
+                      </> : <td className="l barcol">{e ? <span data-tip={`Auto ${fmt(e.auto)} · Teleop ${fmt(e.tele)} · Endgame ${fmt(e.eg)}`}><StackBar auto={e.auto} tele={e.tele} eg={e.eg} max={maxEpa} /></span> : <span className="label">not scouted</span>}</td>}
                       <td className="l"><span className="formcol"><MiniCols values={o?.scores ?? []} max={maxScore} /><span className="num label">{t.w}–{t.l}{t.t ? `–${t.t}` : ''}</span></span></td>
                       <td className="l">{t.sos == null ? '–' : (
                         <span className="pill outline" data-tip={`An average team in these slots would expect ${fmt(t.sosEW)} wins of ${t.sosN}`}>
@@ -114,6 +132,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                         ? (s?.sepa ? <span data-tip={`${s.n} scouted match${s.n > 1 ? 'es' : ''}`}>{fmt(s.sepa.tot)}</span> : '–')
                         : fmt(t.epa.tot)}</td>
                       <td className="r num muted">{o?.now ?? '–'}</td>
+                      {details && <td className="l spk" data-tip="EPA after each match"><Spark h={t.hist} /></td>}
                       {left > 0 && <>
                         <td className="r">{o ? <span className="predcell"><span className="num">{o.pred.toFixed(1)}</span><Delta from={o.now} to={o.pred} /></span> : '–'}</td>
                         <td className="l">{o ? <ProbBar p={o.pTop4} /> : '–'}</td>
@@ -125,6 +144,24 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
             </table>
           </div>
 
+          <div className="phonesort pad">
+            <label className="inline">Sort by
+              <select value={`${sort.k}:${sort.asc ? 'a' : 'd'}`} onChange={(ev) => { const [k, d] = ev.target.value.split(':'); setSort({ k: k as Key, asc: d === 'a' }); }}>
+                <option value="epa:d">EPA</option>
+                <option value="auto:d">Auto</option>
+                <option value="tele:d">Teleop</option>
+                <option value="eg:d">Endgame</option>
+                <option value="opr:d">OPR</option>
+                <option value="sos:d">Hardest schedule</option>
+                <option value="sos:a">Easiest schedule</option>
+                <option value="rec:d">Record</option>
+                <option value="now:a">Official rank</option>
+                {left > 0 && <option value="top4:d">Chance of top 4</option>}
+                <option value="other:d">{other}</option>
+                <option value="num:a">Team number</option>
+              </select>
+            </label>
+          </div>
           <ul className="phonelist">
             {rows.map((t) => {
               const e = parts(t), o = look.get(t.num);
@@ -142,9 +179,14 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                   {o && (
                     <div className="indent phonemeta label">
                       <span>Rank <b className="num">{o.now ?? '–'}</b>{left ? <> → <b className="num">{o.pred.toFixed(1)}</b> <Delta from={o.now} to={o.pred} /></> : null}</span>
-                      {left ? <span className="probline">Top 4 <ProbBar p={o.pTop4} width={44} /></span> : <span className="num">{t.w}–{t.l}{t.t ? `–${t.t}` : ''}</span>}
+                      {left ? <span className="probline">Top 4 <ProbBar p={o.pTop4} width={44} /></span> : null}
                     </div>
                   )}
+                  <div className="indent phonemeta label">
+                    <span>{e ? <>A <b className="num">{fmt(e.auto)}</b> · T <b className="num">{fmt(e.tele)}</b> · E <b className="num">{fmt(e.eg)}</b></> : 'Not scouted'}</span>
+                    <span className="num">{t.w}–{t.l}{t.t ? `–${t.t}` : ''}</span>
+                    {t.sos != null && <span className="pill outline">{sosWord(t.sos)} <span className="num">{Math.round(t.sos * 100)}</span></span>}
+                  </div>
                 </li>
               );
             })}
@@ -153,7 +195,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
       )}
       <p className="label pad foot">
         {left ? `Predicted rank and P(top 4) come from 2,000 simulations of the ${left} remaining quals (wins, then points). ` : ''}
-        Tiers are by EPA at this event. Hover a team number for its name; click a column to sort.
+        For current events, each team starts from its season OPR, or a projection from past seasons if it has no results yet, so early matches move it less. Tiers are by EPA at this event. Hover a team number for its name; click a column to sort.
       </p>
     </section>
   );

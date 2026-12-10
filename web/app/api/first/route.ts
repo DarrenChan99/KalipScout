@@ -25,8 +25,7 @@ export async function GET(req: Request) {
         return json({ active: st.active, events });
       }
       case "stats": {
-        const st = await stats(season);
-        return json({ active: st.active, s: Object.fromEntries(Object.entries(st.s).map(([n, v]) => [n, [v[0], v[1]]])) });
+        return json(await stats(season)); // { active, s: team → [opr, rank, auto, teleop+endgame] }
       }
       default:
         return json({ error: "bad kind" }, 400);

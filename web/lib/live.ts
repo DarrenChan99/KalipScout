@@ -28,8 +28,19 @@ export async function region(season: number, r: string) {
 }
 
 export async function stats(season: number) {
+  return season < SEASON ? pastStats(season) : currentStats(season);
+}
+
+async function currentStats(season: number) {
   "use cache: remote";
   cacheLife("hours");
+  return first.seasonStats(await events(season), season);
+}
+
+// Finished seasons don't change; they only feed projections (about 10s cold each).
+async function pastStats(season: number) {
+  "use cache: remote";
+  cacheLife("days");
   return first.seasonStats(await events(season), season);
 }
 

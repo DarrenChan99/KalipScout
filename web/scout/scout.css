@@ -563,4 +563,15 @@ p a:not(.btn):not(.tn):hover, .empty a:hover { text-decoration: underline; }
 }
 .weekbar-row b, .weekbar-row .pill { white-space: nowrap; flex: none; }
 .weekbar-row .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phonesort { display: none; }
+@media (max-width: 767px) {
+  .phonesort { display: block; padding-bottom: 10px; }
+  .phonesort select { width: auto; min-height: 34px; height: 34px; font-size: 14px; }
+  .phonelist .phonemeta + .phonemeta { margin-top: 6px; }
+  .phonemeta .pill { height: 20px; font-size: 11px; }
+}
+.ncsrc { color: var(--violet-lavender, #c9bfff); }
+.tchip.proj { border-style: dashed; opacity: .85; }
+.projtag { font-size: 10px; letter-spacing: .02em; }
+td.basis { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }

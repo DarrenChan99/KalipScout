@@ -1,12 +1,14 @@
 // Season event list for one region, with each event's registered teams and their season stats, from FIRST.
 import { getJSON } from './api';
-import { tierOf, type Tier } from './sim';
+import { buildRaw, toStats, type TeamStat } from './strength';
+export { strengthLine, type TeamStat } from './strength';
 
 export interface ListTeam { num: number; name: string }
-export interface TeamStat { opr: number; rank: number; tier: Tier }
 export interface ListEvent {
   code: string; name: string; start: string; end: string; type: string;
   city: string; stream: string | null; teams: ListTeam[];
+  /** Teams came from norcalftc.org registration; link is set when FIRST doesn't list the event at all. */
+  norcal?: { url: string; registered: string; external?: boolean };
 }
 export interface EventList { season: number; region: string; at: number; active: number; events: ListEvent[] }
 
@@ -42,27 +44,28 @@ async function load(season: number, region: string, onTick?: (s: number) => void
   return list;
 }
 
-// Season OPR and world rank for every team, computed server-side from FIRST results (lib/first.ts seasonStats).
-type Stat = [number, number]; // [season OPR, world rank]
-type Season = { at: number; active: number; s: Record<number, Stat> };
-const statKey = (season: number) => `first:qs:${season}`;
+// Season strength per team from FIRST (lib/first.ts seasonStats, via /api/first?kind=stats):
+// this season in full, plus world ranks from the two seasons before for projections (lib/strength.ts).
+type Cur = { active: number; s: Record<number, number[]> }; // team → [opr, rank, auto, teleop+endgame]
+type Past = { active: number; s: Record<number, number> };  // team → world rank
+type Season = { at: number; cur: Cur; p1: Past | null; p2: Past | null };
+const statKey = (season: number) => `first:qs2:${season}`;
 const FRESH = 6 * 3600_000;
 
 function readStats(season: number): Season | null {
+  try { localStorage.removeItem(`first:qs:${season}`); } catch { /* old format */ }
   try { return JSON.parse(localStorage.getItem(statKey(season)) || 'null'); } catch { return null; }
 }
 
-export function cachedStats(season: number, active: number, nums: number[] = []) {
-  return toStats(readStats(season)?.s ?? {}, active, nums);
+const strength = (season: number, d: Season, nums: number[]) => toStats(buildRaw(d.cur, d.p1, d.p2, nums), season, d.cur.active || 1);
+
+export function cachedStats(season: number, _active: number, nums: number[] = []) {
+  const d = readStats(season);
+  return d ? strength(season, d, nums) : new Map<number, TeamStat | null>(nums.map((n) => [n, null]));
 }
 
-/** Teams in `nums` with no results this season map to null ("no results yet"). */
-function toStats(raw: Record<number, Stat>, active: number, nums: number[]) {
-  const m = new Map<number, TeamStat | null>();
-  for (const n of nums) m.set(n, null);
-  for (const [n, [v, r]] of Object.entries(raw)) m.set(+n, { opr: v, rank: r, tier: tierOf(100 * (1 - r / active)) });
-  return m;
-}
+const fetchSeason = (season: number) => getJSON<Cur>({ kind: 'stats', season });
+const ranksOnly = (c: Cur): Past => ({ active: c.active, s: Object.fromEntries(Object.entries(c.s).map(([n, v]) => [n, v[1]])) });
 
 const inflightStats = new Map<number, Promise<Season>>();
 function seasonStats(season: number): Promise<Season> {
@@ -70,9 +73,11 @@ function seasonStats(season: number): Promise<Season> {
   if (c && Date.now() - c.at < FRESH) return Promise.resolve(c);
   let p = inflightStats.get(season);
   if (p) return p;
-  p = getJSON<{ active: number; s: Record<number, Stat> }>({ kind: 'stats', season })
-    .then((d) => {
-      const v = { at: Date.now(), active: d.active || 1, s: d.s };
+  // Past seasons are only for projections: if one fails, those teams fall back to the default.
+  const past = (s: number) => fetchSeason(s).then(ranksOnly, () => null);
+  p = Promise.all([fetchSeason(season), past(season - 1), past(season - 2)])
+    .then(([cur, p1, p2]) => {
+      const v = { at: Date.now(), cur: { active: cur.active || 1, s: cur.s }, p1, p2 };
       try { localStorage.setItem(statKey(season), JSON.stringify(v)); } catch { /* still usable this session */ }
       return v;
     })
@@ -81,10 +86,9 @@ function seasonStats(season: number): Promise<Season> {
   return p;
 }
 
-/** Season-wide OPR and world rank per team, handed to `onBatch` once loaded. */
-export async function loadStats(season: number, nums: number[], active: number, onBatch: (m: Map<number, TeamStat | null>) => void): Promise<void> {
-  const d = await seasonStats(season);
-  onBatch(toStats(d.s, active || d.active, nums));
+/** Strength for every team in `nums` (real this season, or projected), handed to `onBatch` once loaded. */
+export async function loadStats(season: number, nums: number[], _active: number, onBatch: (m: Map<number, TeamStat | null>) => void): Promise<void> {
+  onBatch(strength(season, await seasonStats(season), nums));
 }
 
 /** Monday of the week that holds this date (YYYY-MM-DD, local). */
@@ -129,5 +133,5 @@ export function regionFromCode(code: string) {
 
 /** Teams with results this season (the base for season-wide tiers). */
 export async function activeTeams(season: number): Promise<number> {
-  return (await seasonStats(season)).active;
+  return (await seasonStats(season)).cur.active;
 }

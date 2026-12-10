@@ -4,13 +4,13 @@ import { useScout, type MatchEntry } from '../lib/store';
 import { useSync } from '../lib/sync';
 import { Card } from '../components/ui';
 
-/** Sync status and team coverage. Everyone behind the site password shares one team, synced via Neon. */
+/** Sync status and team coverage, for the signed-in member's team, synced via Neon. */
 export function TeamAccess({ model }: { model: Model }) {
   return (
     <>
       <Card>
         <div className="card-head"><h2>Team sync</h2><SyncBadge /></div>
-        <p className="muted">Scouting, assignments and the picklist sync to every device signed in to this site. Entries save on this device first, so scouting keeps working offline and sends when you reconnect.</p>
+        <p className="muted">Scouting, assignments and the picklist sync to every device signed in to your team. Members and roles are on the <a href="/space">Team</a> page. Entries save on this device first, so scouting keeps working offline and sends when you reconnect.</p>
       </Card>
       <Aggregation model={model} />
     </>
@@ -82,7 +82,7 @@ export function SyncBadge() {
     live: s.pending ? `Syncing ${s.pending}…` : 'Synced',
     offline: s.pending ? `Offline · ${s.pending} waiting` : 'Offline · will sync',
     error: 'Sync problem',
-    locked: 'Passcode needed',
+    locked: 'Signed out',
     off: '',
   }[s.status];
   const tip = s.error || (s.lastSync ? `Last synced ${new Date(s.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Not synced yet');

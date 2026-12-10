@@ -1,7 +1,7 @@
 "use client";
 // /api/team from the browser: one request shared by the shell, the Team screen and scout sync.
 import { useEffect, useState } from "react";
-import type { Role } from "./authcore";
+import type { Role } from "./roles";
 
 export type Member = { userId: string; name: string; email: string; picture: string | null; role: Role; joinedAt: string; lastSeen: string; online: boolean };
 export type TeamInfo = {

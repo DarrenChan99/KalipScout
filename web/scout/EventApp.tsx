@@ -18,7 +18,8 @@ import { TeamPage } from './views/TeamPage';
 import { Scout, Sync } from './views/Scout';
 import { Picklist } from './views/Picklist';
 import { DataCheck } from './views/DataCheck';
-import { resumeSync } from './lib/sync';
+import { resumeSync, useSync } from './lib/sync';
+import { SignedOut } from '../components/app/SignedOut';
 
 
 const TITLES: Record<string, string> = { matches: 'Matches', scout: 'Scout', picklist: 'Picklist', data: 'Data check', sync: 'Team' };
@@ -47,7 +48,7 @@ function EventTabs({ base, tab }: { base: string; tab: string }) {
 
 export function EventView({ route }: { route: Route }) {
   const onName = useCallback((_n: string) => {}, []);
-  useEffect(() => resumeSync(), []);
+  useEffect(() => { void resumeSync(); }, []);
   const { season, code } = route;
   const isSample = code === SAMPLE_CODE;
   const [ev, setEv] = useState<RawEvent | null>(() => (isSample ? sampleEvent() : cachedEvent(season, code)?.ev ?? null));
@@ -104,6 +105,7 @@ export function EventView({ route }: { route: Route }) {
   const model = useMemo(() => (evUse ? computeModel(evUse, prior) : null), [evUse, prior]);
   const look = useMemo(() => (model ? outlook(model) : new Map<number, Outlook>()), [model]);
   const { entries } = useScout();
+  const sync = useSync();
   const scout = useMemo(() => summarize(entries, season, code, model?.matches), [entries, season, code, model]);
   const [playing, setPlaying] = useState<MatchRow | null>(null);
 
@@ -124,6 +126,7 @@ export function EventView({ route }: { route: Route }) {
   return (
     <PlayContext.Provider value={setPlaying}>
       <EventTabs base={base} tab={tab} />
+      {sync.status === 'locked' && <SignedOut />}
       {tab === 'rankings' ? <EventHeader model={model} look={look} status={statusLine} strength={strength} />
         : tab === 'team' || tab === 'match' ? null
         : (

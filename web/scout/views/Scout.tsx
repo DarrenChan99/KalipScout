@@ -10,13 +10,18 @@ import {
 import { Card, Empty } from '../components/ui';
 import { TeamAccess } from './Team';
 import { Assignments, MyMatches, useMyAssignments } from './Assign';
-import { syncName } from '../lib/sync';
+import { syncName, useSync } from '../lib/sync';
 
 type Sub = 'match' | 'pit' | 'assign';
 
 export function Scout({ model }: { model: Model }) {
   const [sub, setSub] = useState<Sub>('match');
   const { scout } = useScout();
+  const { roster, me } = useSync();
+  // Signed in: scouting as yourself by default; a shared tablet switches to any teammate in one tap.
+  useEffect(() => {
+    if (me && !roster.some((m) => m.name === scout)) setScoutName(me);
+  }, [me, roster, scout]);
   return (
     <>
       <Card>
@@ -26,9 +31,17 @@ export function Scout({ model }: { model: Model }) {
               <button key={k} role="tab" aria-selected={sub === k} onClick={() => setSub(k)}>{l}</button>
             ))}
           </div>
-          <label className="inline">Scout name
-            <input value={scout} onChange={(e) => setScoutName(e.target.value)} onBlur={() => syncName(scout)} placeholder="Your name" maxLength={40} />
-          </label>
+          {roster.length ? (
+            <label className="inline">Scouting as
+              <select value={scout} onChange={(e) => setScoutName(e.target.value)}>
+                {roster.map((m) => <option key={m.userId} value={m.name}>{m.name}{m.name === me ? ' (you)' : ''}</option>)}
+              </select>
+            </label>
+          ) : (
+            <label className="inline">Scout name
+              <input value={scout} onChange={(e) => setScoutName(e.target.value)} onBlur={() => syncName(scout)} placeholder="Your name" maxLength={40} />
+            </label>
+          )}
         </div>
       </Card>
       {sub === 'match' && <MatchForm model={model} />}

@@ -1,7 +1,7 @@
 // Pure auth rules, no Next or DB imports, so node --test can load it directly (tests/auth.test.ts).
 import { createHash, randomBytes, randomInt } from "node:crypto";
 
-export type Role = "owner" | "admin" | "member";
+export { canKick, canSetRole, toSyncRole, type Role } from "./roles.ts";
 export const SESSION_COOKIE = "ks_session";
 export const OAUTH_COOKIE = "ks_oauth";
 export const SESSION_DAYS = 90;
@@ -21,16 +21,6 @@ export function normalizeCode(input: string): string | null {
   const c = input.toUpperCase().replace(/[\s-]/g, "");
   return c.length === 8 && [...c].every((ch) => CODE_ALPHABET.includes(ch)) ? c : null;
 }
-
-/** Admins kick members; the owner kicks anyone but themselves; nobody kicks the owner. */
-export function canKick(actor: Role, target: Role) {
-  if (target === "owner") return false;
-  if (actor === "owner") return true;
-  return actor === "admin" && target === "member";
-}
-/** Only the owner promotes/demotes, and the owner's own role never changes here. */
-export const canSetRole = (actor: Role, target: Role) => actor === "owner" && target !== "owner";
-export const toSyncRole = (r: Role) => (r === "member" ? "scout" : "lead");
 
 export type Claims = { aud?: string; iss?: string; exp?: number; email_verified?: boolean; sub?: string; email?: string; name?: string; given_name?: string; picture?: string };
 /**

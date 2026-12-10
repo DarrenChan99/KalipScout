@@ -89,8 +89,8 @@ export function Assignments({ model }: { model: Model }) {
   const sync = useSync();
   const { scout, entries } = useScout();
   const canEdit = useCanEdit();
-  // Scouts we've heard from at this event (names travel with synced entries).
-  const roster = useMemo(() => [...new Set(entries.filter((e) => e.event === model.ev.code).map((e) => e.scout).filter(Boolean))], [entries, model.ev.code]);
+  // Team members, plus scouts we've heard from at this event (names travel with synced entries).
+  const roster = useMemo(() => [...new Set([...sync.roster.map((m) => m.name), ...entries.filter((e) => e.event === model.ev.code).map((e) => e.scout)].filter(Boolean))], [sync.roster, entries, model.ev.code]);
   const ms = quals(model);
   const save = (f: (a: Record<string, string[]>) => Record<string, string[]>) =>
     saveBoard(model.ev.season, model.ev.code, (b) => ({ ...b, assign: f(b.assign) }));

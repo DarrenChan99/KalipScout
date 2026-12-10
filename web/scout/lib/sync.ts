@@ -1,9 +1,11 @@
-// Team sync through the app's Neon database (web /api/scout/sync). Everyone behind the site password
-// is on the team and can edit. Local-first: every change is saved on the device, queued, and sent when
+// Team sync through the app's Neon database (web /api/scout/sync), scoped to the signed-in member's team.
+// Owner/admins are 'lead' (assignments, video plan), members 'scout'. Sign-in off (scouting laptop): everyone 'lead'. Local-first: every change is saved on the device, queued, and sent when
 // online; the device polls for everyone else's changes every 10 s while the tab is visible.
 import { useSyncExternalStore } from 'react';
 import { allEntries, applyRemotePick, importEntries, localPicks, setLocalChangeHandler, setPickRemoteHandler, type Entry } from './store';
 import { applyRemoteBoard, localBoards, setBoardRemoteHandler } from './board';
+import { loadTeam, type Member } from '../../lib/team-client';
+import { toSyncRole } from '../../lib/roles';
 
 export const syncConfigured = true;
 
@@ -17,15 +19,17 @@ export interface SyncState {
   received: number; // scouting entries this device has (its own plus everyone's)
   lastSync: number | null;
   error: string;
-  roster: never[];
+  roster: Member[];
+  me: string; // signed-in member's display name ('' when sign-in is off)
 }
 
 type Doc = { kind: 'entry' | 'board' | 'pick'; id: string; at: number; data: object };
 
-const PENDING = 'kalipscout:pending', CURSOR = 'kalipscout:cursor', SEEDED = 'kalipscout:seeded';
+const PENDING = 'kalipscout:pending', SEEDED = 'kalipscout:seeded';
+let CURSOR = 'kalipscout:cursor'; // per team once known: a device that switches teams starts that team from 0
 const POLL_MS = 10_000;
 
-let state: SyncState = { status: 'connecting', team: '', role: 'lead', pending: 0, received: 0, lastSync: null, error: '', roster: [] };
+let state: SyncState = { status: 'connecting', team: '', role: null, pending: 0, received: 0, lastSync: null, error: '', roster: [], me: '' };
 const subs = new Set<() => void>();
 const set = (p: Partial<SyncState>) => {
   state = { ...state, ...p };
@@ -44,13 +48,21 @@ function queue(d: Doc) {
   void flush();
 }
 
+/** 401: signed out or kicked. Stop polling, keep the queue (it sends after signing back in). 403: no team yet. */
+function denied(r: Response) {
+  if (r.status === 401) { set({ status: 'locked', error: "You've been signed out" }); stopPolling(); return true; }
+  if (r.status === 403) { location.assign('/join'); return true; }
+  return false;
+}
+
 let flushing = false;
 async function flush() {
-  if (flushing || !Object.keys(pending).length) return;
+  if (flushing || state.status === 'locked' || !Object.keys(pending).length) return;
   flushing = true;
   const sent = { ...pending };
   try {
     const r = await fetch('/api/scout/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ docs: Object.values(sent) }) });
+    if (denied(r)) return;
     if (!r.ok) throw new Error(r.status === 503 ? 'No database on this server' : `Sync failed (${r.status})`);
     // Drop what was confirmed, unless it changed again while sending.
     for (const [k, d] of Object.entries(sent)) if (pending[k]?.at === d.at) delete pending[k];
@@ -64,8 +76,10 @@ async function flush() {
 }
 
 async function poll() {
+  if (state.status === 'locked') return;
   try {
     const r = await fetch(`/api/scout/sync?since=${Number(get(CURSOR)) || 0}`);
+    if (denied(r)) return;
     if (!r.ok) throw new Error(r.status === 503 ? 'No database on this server' : `Sync failed (${r.status})`);
     const { docs, cursor } = (await r.json()) as { docs: Doc[]; cursor: number };
     importEntries(docs.filter((d) => d.kind === 'entry').map((d) => d.data));
@@ -81,11 +95,27 @@ async function poll() {
   }
 }
 
+let timer = 0;
+const onVisible = () => { if (document.visibilityState === 'visible') void poll(); };
+const onOnline = () => void poll();
+function stopPolling() {
+  clearInterval(timer);
+  document.removeEventListener('visibilitychange', onVisible);
+  window.removeEventListener('online', onOnline);
+}
+
 let started = false;
 /** Start syncing (once per page load). */
-export function resumeSync() {
+export async function resumeSync() {
   if (started || typeof window === 'undefined') return;
   started = true;
+  const t = await loadTeam();
+  if (t.status === 401) return set({ status: 'locked', error: "You've been signed out" });
+  if (t.status === 403) return location.assign('/join');
+  if (t.team) CURSOR = `kalipscout:cursor:${t.team.id}`;
+  set({
+    team: t.team?.name ?? '', role: t.me ? toSyncRole(t.me.role) : 'lead', roster: t.members, me: t.me?.name ?? '',
+  });
   setLocalChangeHandler((e: Entry) => queue({ kind: 'entry', id: e.id, at: e.at, data: e }));
   setBoardRemoteHandler((k, b) => queue({ kind: 'board', id: k, at: b.at, data: b }));
   setPickRemoteHandler((k, p) => queue({ kind: 'pick', id: k, at: p.at ?? Date.now(), data: p }));
@@ -99,9 +129,9 @@ export function resumeSync() {
   }
   set({ pending: Object.keys(pending).length, received: allEntries().length });
   void poll();
-  setInterval(() => { if (document.visibilityState === 'visible') void poll(); }, POLL_MS);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void poll(); });
-  window.addEventListener('online', () => void poll());
+  timer = window.setInterval(onVisible, POLL_MS);
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('online', onOnline);
 }
 
 /** Kept for the views that call it; names travel inside each entry. */

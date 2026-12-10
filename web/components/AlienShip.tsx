@@ -4,13 +4,14 @@
 import { useEffect, useRef, useState } from "react";
 
 type Mode = "wait" | "fly" | "held" | "thrown" | "leave";
-const W = 96, H = 64; // ship size, px
+type Mood = "fly" | "held" | "thrown" | "dizzy" | "grumpy";
+const W = 64, H = 44; // ship size, px
 
 export function AlienShip() {
   const el = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null); // rotates; the speech bubble stays upright
   const [say, setSay] = useState("");
-  const [dizzy, setDizzy] = useState(false);
+  const [mood, setMood] = useState<Mood>("fly");
   const s = useRef({
     mode: "wait" as Mode, x: -W, y: 120, vx: 0, vy: 0, rot: 0, spin: 0, t: 0, dir: 1, baseY: 120,
     wait: 0, grab: { dx: 0, dy: 0 }, trail: [] as { x: number; y: number; t: number }[], calm: 0,
@@ -29,6 +30,7 @@ export function AlienShip() {
       k.y = k.baseY; k.rot = 0; k.spin = 0; k.t = 0;
       k.vx = k.dir * (1.6 + Math.random() * 1.4); // px per 16 ms
       k.mode = "fly";
+      setMood("fly");
     };
     const tick = (now: number) => {
       const dt = Math.min(48, now - last) / 16.67; last = now;
@@ -56,7 +58,7 @@ export function AlienShip() {
           k.calm += dt;
           k.rot -= k.rot * 0.1 * dt; // level out
           if (k.calm > 70) { // recovered: fly off the nearer side
-            setDizzy(false);
+            setMood("grumpy");
             k.mode = "leave"; k.t = 0;
             k.vx = (k.x + W / 2 < vw / 2 ? -1 : 1) * 3.2; k.vy = -0.6;
             quip(["Rude.", "I'm telling my mom.", "Never coming back here.", "Earthlings, smh."][Math.floor(Math.random() * 4)], 1800);
@@ -81,7 +83,7 @@ export function AlienShip() {
     k.mode = "held"; k.spin = 0; k.calm = 0;
     k.grab = { dx: e.clientX - k.x, dy: e.clientY - k.y };
     k.trail = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
-    setDizzy(false);
+    setMood("held");
     setSay(["Hey!", "Put me down!", "Ack!", "Unhand me!"][Math.floor(Math.random() * 4)]);
   };
   const move = (e: React.PointerEvent) => {
@@ -104,8 +106,8 @@ export function AlienShip() {
     k.spin = k.vx * 0.9 + k.vy * 0.3;
     k.mode = "thrown";
     const speed = Math.hypot(k.vx, k.vy);
-    if (speed > 14) { setDizzy(true); setSay(["WHEEEE", "AAAAA", "not the face", "brb, orbiting"][Math.floor(Math.random() * 4)]); }
-    else setSay("");
+    if (speed > 14) { setMood("dizzy"); setSay(["WHEEEE", "AAAAA", "not the face", "brb, orbiting"][Math.floor(Math.random() * 4)]); }
+    else { setMood("thrown"); setSay(""); }
   };
 
   return (
@@ -113,29 +115,46 @@ export function AlienShip() {
       className="fixed left-0 top-0 z-30 select-none touch-none cursor-grab active:cursor-grabbing will-change-transform"
       style={{ width: W, height: H, transform: `translate3d(${-W * 2}px, 0, 0)` }} aria-hidden>
       {say && (
-        <span className="absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#7CFF6B] text-[#0b0b10] text-[11px] font-semibold px-2 py-0.5 num">
+        <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#7CFF6B] text-[#0b0b10] text-[10px] font-semibold px-1.5 py-px num">
           {say}
         </span>
       )}
-      <div ref={body} className="will-change-transform"><Saucer dizzy={dizzy} /></div>
+      <div ref={body} className="will-change-transform"><Saucer mood={mood} /></div>
     </div>
   );
 }
 
-// Drawn in the same monospace glyphs as the deep-space scene, in its colours.
-const G = "#7CFF6B", DOME = "#9fd8ff", HULL = "#8e75ff", HULL2 = "#5b45c9";
-function Saucer({ dizzy }: { dizzy: boolean }) {
+// Drawn in the same monospace glyphs as the deep-space scene, in its colours. Small, and a bit of a ham:
+// it blinks, grins and waves while flying, flails when grabbed, screams when thrown, sees stars when
+// thrown hard, and sulks off afterwards. Antennae wobble the whole time (faster when it's upset).
+const G = "#7CFF6B", HULL = "#8e75ff", HULL2 = "#5b45c9";
+const FLY = ["(o.o)", "(o.o)", "(-.-)", "(o.o)", "(^.^)", "(o.o)", "(o.O)", "(o.o)", "(-.-)", "(^o^)"];
+function Saucer({ mood }: { mood: Mood }) {
+  const [f, setF] = useState(0);
+  const fast = mood === "held" || mood === "dizzy" || mood === "thrown";
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = setInterval(() => setF((n) => n + 1), fast ? 120 : 260);
+    return () => clearInterval(id);
+  }, [fast]);
+  const ant = mood === "dizzy" ? ["\\ /", "- -", "/ \\", "| |"][f % 4] : mood === "grumpy" ? "_ _" : ["\\ /", "| |", "/ \\", "| |"][f % 4];
+  const slow = Math.floor(f / 3); // expressions change every ~0.8 s, antennae every frame
+  const face =
+    mood === "held" ? (f % 2 ? "\\(O0O)/" : "/(O0O)\\")
+    : mood === "dizzy" ? (f % 2 ? "(@_@)" : "(@.@)")
+    : mood === "thrown" ? "(>o<)"
+    : mood === "grumpy" ? (f % 6 < 5 ? "(-_-)" : "(-_-)~")
+    : slow % 14 === 13 ? (f % 2 ? "(^.^)/" : "(^.^)_") // wave now and then
+    : FLY[slow % FLY.length];
   const c = (color: string, text: string, extra = "") => <span style={{ color }} className={extra}>{text}</span>;
   const light = (i: number) => c(i % 2 ? "#ff8a3d" : "#fff3b0", "o", i % 2 ? "ufo-blink ufo-blink-b" : "ufo-blink");
   return (
-    <pre className="pointer-events-none select-none font-mono text-[14px] leading-[11px] tracking-normal text-center drop-shadow-[0_0_10px_rgb(124_255_107/.35)]"
+    <pre className="pointer-events-none select-none font-mono text-[11px] leading-[10px] tracking-normal text-center drop-shadow-[0_0_8px_rgb(124_255_107/.35)]"
       style={{ width: W, height: H, margin: 0 }}>
-      {c(G, "  \\ /  ")}{"\n"}
-      {c(G, dizzy ? " (x_x) " : " (o.o) ")}{"\n"}
-      {c(DOME, ".-'")}{c(DOME, "---", "opacity-60")}{c(DOME, "'-.")}{"\n"}
-      {c(HULL, "(")}{[0, 1, 2, 3, 4].map((i) => <span key={i}>{light(i)}{i < 4 && c(HULL, "=")}</span>)}{c(HULL, ")")}{"\n"}
-      {c(HULL2, "'-.___.-'")}{"\n"}
-      {c(G, " . ' . ", "opacity-40 ufo-exhaust")}
+      {c(G, ant)}{"\n"}
+      {c(G, face)}{"\n"}
+      {c(HULL, "(")}{[0, 1, 2].map((i) => <span key={i}>{light(i)}{i < 2 && c(HULL, "=")}</span>)}{c(HULL, ")")}{"\n"}
+      {c(HULL2, "'-...-'")}{mood === "fly" || mood === "grumpy" ? <>{"\n"}{c(G, f % 2 ? " ' . " : " . ' ", "opacity-40")}</> : null}
     </pre>
   );
 }

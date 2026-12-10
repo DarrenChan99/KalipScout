@@ -136,10 +136,8 @@ body.voyage-leave main { transition: opacity .45s ease-in, filter .45s ease-in; 
   .rounded-full, .pill, .dot, .swingdot, .live i, .upset, .playbtn, .syncbadge i, .tabbar .fab, .evstream, .sq { corner-shape: round; }
 }
 
-/* ASCII saucer (components/AlienShip.tsx): running lights and a flickering exhaust */
+/* ASCII saucer (components/AlienShip.tsx): running lights */
 @keyframes ufo-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .25; } }
-@keyframes ufo-exhaust { 0%, 100% { opacity: .15; } 50% { opacity: .5; } }
 .ufo-blink { animation: ufo-blink .9s steps(1) infinite; }
 .ufo-blink-b { animation-delay: .45s; }
-.ufo-exhaust { animation: ufo-exhaust .6s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .ufo-blink, .ufo-exhaust { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ufo-blink { animation: none; } }

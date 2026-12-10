@@ -13,6 +13,7 @@ from . import balls, calib, events, game, robots, shots, tips
 ASSIGN_T = 2.0       # robots are spread out and still at t≈2 s
 ASSIGN_WINDOW = (0.0, 8.0)  # ...but take the frame in this window that shows the most robots (weak detectors miss some)
 HINT_EVERY_S = 0.5
+PARTIAL_VIEW = 0.9  # field_visible below this: a robot out of shot is the camera's framing, not a tracker failure
 MAX_PLAUSIBLE_SHOTS = 400  # 4 robots x ~100 launches is already generous
 OUT = Path("out")
 DEFAULT_MODEL = Path("models/kscout.pt")
@@ -76,6 +77,8 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
     stride = max(1, round(fps / 30))  # 30 Hz is plenty for arcs and keeps a match at a few minutes
     if (cal.get("width"), cal.get("height")) not in ((W, Hh), (None, None)):
         raise SystemExit(f"calibration {camera} is {cal['width']}x{cal['height']} but video is {W}x{Hh}")
+    mask = calib.FieldMask(H, W, Hh)
+    field_visible = calib.field_visible(H, W, Hh)
 
     tracks: dict[int, list] = {}
     hint_votes: dict[int, list] = {}
@@ -116,7 +119,7 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
         boxes = {}
         if r.boxes.id is not None:
             for b, c, tid in zip(r.boxes.xyxy.tolist(), r.boxes.cls.tolist(), r.boxes.id.int().tolist()):
-                if int(c) in robot_cls:
+                if int(c) in robot_cls and mask.robot_ok(b):
                     boxes[tid] = tuple(b)
                     tracks.setdefault(tid, []).append((t, tuple(b)))
                     if t - hint_last.get(tid, -1e9) >= HINT_EVERY_S:
@@ -130,6 +133,7 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
             assign_frame, assign_boxes = frame.copy(), dict(boxes)
 
         found = balls.merge(color(t, frame), balls.from_yolo(t, r.boxes, names) if has_balls else [])
+        found = [b for b in found if mask.ball_ok(b.x, b.y)]
         arcs.step(t, found, boxes)
 
         hive_t.append(t)
@@ -137,6 +141,7 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
             hive_crops[side].append(tips.feature(frame, cal["hives"][side]["crop"]))
 
         if writer:
+            cv2.polylines(frame, [mask.poly], True, (0, 200, 0), 2)
             for tid, (x1, y1, x2, y2) in boxes.items():
                 cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), (255, 255, 255), 2)
                 cv2.putText(frame, f"#{tid}", (int(x1), int(y1) - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
@@ -196,9 +201,13 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
         samples = events.resample(raw)
         mine = [s for s in shot_list if s.slot == slot]
         tracked = len({round(s[0] * 5) for s in samples if 0 <= s[0] <= game.MATCH_END}) / (game.MATCH_END * 5 + 1)
-        if seq and tracked < 0.7:
+        if seq and tracked < 0.7 and field_visible >= PARTIAL_VIEW:
             flags.append({"t": 0, "kind": "low_tracking", "slot": slot,
                           "msg": f"{slot} tracked only {tracked:.0%} of the match; check paths and shots in review."})
+        elif seq and tracked < 0.7:
+            flags.append({"t": 0, "kind": "out_of_shot", "slot": slot,
+                          "msg": f"{slot} was in shot {tracked:.0%} of the match. The camera sees {field_visible:.0%} "
+                                 "of the field, so stats only cover what it saw."})
         robots_out.append({
             "slot": slot, "team": team_of.get(slot), "alliance": alliance,
             "leave": events.leave(samples),
@@ -225,7 +234,7 @@ def run(video: Path, camera: str, teams: list[str], event: str, match: str, mode
         "video": str(video), "video_offset_s": offset, "fps": fps / stride, "width": W, "height": Hh,
         "processed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "model": str(model_path) if model_path.exists() else "yolo-world",
-        "teams": team_of,
+        "teams": team_of, "field_visible": field_visible,
         "tips": {s: [{"t": round(x.t, 2), "period": game.period(x.t), "conf": x.conf} for x in v]
                  for s, v in tip_list.items()},
         "shots": [{"id": k, "t": s.t, "slot": s.slot, "team": team_of.get(s.slot), "kind": s.kind,

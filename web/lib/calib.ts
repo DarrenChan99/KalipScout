@@ -42,3 +42,17 @@ export function hiveZone(crop: Box, a: Box, b: Box, w: number): Box {
   const u = union(union(a, b), crop), g = 3 * (w / 160);
   return [u[0] - g, u[1] - g, u[2] + g, u[3] + g];
 }
+
+/** Share of the field floor (1-inch grid) inside the picture. `h` maps field inches -> image px with h33 = 1, so the
+ * (0,0) corner has w = 1 and anything in front of the camera has w > 0. Same rule as kscout calib.field_visible. */
+export function visibleShare(h: number[], w: number, ht: number, field = 144): number {
+  let n = 0, tot = 0;
+  for (let fy = 0.5; fy < field; fy++) for (let fx = 0.5; fx < field; fx++) {
+    tot++;
+    const d = h[6] * fx + h[7] * fy + h[8];
+    if (d <= 0) continue;
+    const x = (h[0] * fx + h[1] * fy + h[2]) / d, y = (h[3] * fx + h[4] * fy + h[5]) / d;
+    if (x >= 0 && x < w && y >= 0 && y < ht) n++;
+  }
+  return n / tot;
+}

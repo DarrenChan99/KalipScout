@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Alliance, Box, Calib } from "@/lib/types";
 import { apply, solveHomography, type Pt } from "@/lib/homography";
 import { FIELD } from "@/lib/game";
-import { HANDLES, autoCrop, bigEnough, clampBox, handleAt, hiveZone, inBox, moveBox, norm, resizeBox, same, type Handle } from "@/lib/calib";
+import { HANDLES, autoCrop, visibleShare, bigEnough, clampBox, handleAt, hiveZone, inBox, moveBox, norm, resizeBox, same, type Handle } from "@/lib/calib";
 
 const CORNER_NAMES = ["Audience-left corner", "Audience-right corner", "Far-right corner", "Far-left corner"];
 const COLOR: Record<Alliance, string> = { red: "#F2555A", blue: "#3B9EFF" };
@@ -64,7 +64,8 @@ export function Calibrator({ id, width, height, initial, onSaved, onCancel }: {
 
   // Near field corners are often below the frame at low camera angles, so there's a margin around the picture to put
   // them in. Frozen while dragging: a view that rescales under the pointer is unusable.
-  const pad = Math.round(width * 0.06);
+  // While a corner is still missing the margin is wide (40%): from a low tripod the near corners are far below the frame.
+  const pad = Math.round(width * (corners.length < 4 ? 0.4 : 0.06));
   const xs = corners.map((c) => c[0]), ys = corners.map((c) => c[1]);
   const fit: Box = [Math.min(0, ...xs) - pad, Math.min(0, ...ys) - pad, Math.max(width, ...xs) + pad, Math.max(height, ...ys) + pad];
   const [view, setView] = useState<Box>(fit);
@@ -201,7 +202,7 @@ export function Calibrator({ id, width, height, initial, onSaved, onCancel }: {
     e.preventDefault();
   }
 
-  let grid: Pt[][] = [], gridBad = false;
+  let grid: Pt[][] = [], gridBad = false, share: number | null = null;
   if (corners.length === 4) {
     try {
       const H = solveHomography([[0, 0], [FIELD, 0], [FIELD, FIELD], [0, FIELD]], corners);
@@ -209,6 +210,7 @@ export function Calibrator({ id, width, height, initial, onSaved, onCancel }: {
         grid.push([apply(H, [i * 24, 0]), apply(H, [i * 24, FIELD])]);
         grid.push([apply(H, [0, i * 24]), apply(H, [FIELD, i * 24])]);
       }
+      share = visibleShare(H, width, height, FIELD);
     } catch { grid = []; gridBad = true; }
     // Corners in ring order make a convex quad: every turn goes the same way. Crossed = clicked out of order.
     const turn = corners.map((a, i) => {
@@ -370,6 +372,11 @@ export function Calibrator({ id, width, height, initial, onSaved, onCancel }: {
           </ul>
           <p className="text-[12px] text-text-label mb-4">Click any step to change it. The dotted outline is where a ball counts as a shot at that hive.</p>
           {blocked && <p role="alert" className="text-[13px] text-bad mb-3">{blocked}</p>}
+          {share !== null && !gridBad && (
+            <p className="text-[12px] text-text-secondary mb-2">
+              Camera sees {Math.round(share * 100)}% of the field.{share < 0.9 && " Robots out of shot are marked out of shot, not as tracking failures."}
+            </p>
+          )}
           {warnings.map((w) => <p key={w} className="text-[12px] text-text-secondary mb-2">{w}</p>)}
           <button className="btn btn-primary pressable w-full justify-center" disabled={missing !== null || !!blocked || saving || !!drag} onClick={save}>
             Confirm calibration

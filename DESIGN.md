@@ -47,6 +47,7 @@ Thin marks, 2px lines, 4px rounded bar ends at the baseline, 2px surface gap bet
 - **Score distribution:** two gaussians N(EPA sum, a·EPA^p), mean marked and labeled ±σ.
 - **Mini columns:** a team's alliance scores in played matches.
 - **Probability bar:** a thin magnitude bar plus the number.
+- **Award chances:** whole percentages with a probability bar, or "Too close to call" where history can't tell teams apart.
 - **Field heatmap / auto path:** `web/components/Field.tsx`.
 
 Every chart gets a `<title>`/aria-label; hover tooltips come with the working build.

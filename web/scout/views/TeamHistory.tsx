@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { SEASONS } from '../lib/api';
 import { teamInfo, teamHistorySeason, type HistEvent, type HistMatch, type HistSeason, type TeamInfo } from '../lib/ftcscout';
 import { Icon } from '@/components/Icon';
+import { AwardLine } from './Awards';
 import { awardLook } from '../lib/awards';
 import { EpaNum, epaColor, Stat } from '../components/charts';
 import { eventPredictionsCached, type EventPred, type MatchPred } from '../lib/teamPred';
@@ -158,6 +159,7 @@ function EventBlock({ e, n, season, pred }: { e: HistEvent; n: number; season: n
         <div className="th-evtitle">
           <h2><a href={`/events/${season}/${encodeURIComponent(e.code)}/team/${n}`}>{e.name}</a></h2>
           <p className="muted small">{[span(e.start, e.end), e.where, e.code].filter(Boolean).join(' · ')}</p>
+          <AwardLine season={season} code={e.code} team={n} />
         </div>
         <div className="th-evstats">
           {e.rank != null && <span><span className="label">Rank</span> <b className="num">{e.rank}</b></span>}

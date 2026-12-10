@@ -40,7 +40,7 @@ The icon and keybind work on `007-icons-keybinds` is uncommitted and Task 4 need
 | File | Job |
 |---|---|
 | `web/scripts/awards_fit.py` (new) | Download, fit, backtest, write the two JSON files |
-| `web/scout/data/awards.json` (generated) | Past events, weights, backtest results |
+| `web/scout/lib/awardHistory.json` (generated) | Past events, weights, backtest results |
 | `web/tests/fixtures/awards-parity.json` (generated) | One event's odds from Python, for the TypeScript test |
 | `web/scout/lib/awardModel.ts` (new) | Pure prediction |
 | `web/scout/lib/awardData.ts` (new) | Loading and cache |
@@ -51,7 +51,7 @@ The icon and keybind work on `007-icons-keybinds` is uncommitted and Task 4 need
 
 ### Task 1: Fit script and data file
 
-**Files:** Create `web/scripts/awards_fit.py`; generates `web/scout/data/awards.json` and `web/tests/fixtures/awards-parity.json`.
+**Files:** Create `web/scripts/awards_fit.py`; generates `web/scout/lib/awardHistory.json` and `web/tests/fixtures/awards-parity.json`.
 
 **Interfaces:**
 - Produces `awards.json`:

@@ -3,31 +3,34 @@
 // Drawn in ASCII to match the deep-space scene. Grab it and throw it: it tumbles, bounces off the edges, gets dizzy, then straightens out and flies off.
 import { useEffect, useRef, useState } from "react";
 
-type Mode = "wait" | "fly" | "held" | "thrown" | "leave";
+type Mode = "wait" | "fly" | "held" | "thrown" | "leave" | "swallow";
 type Mood = "fly" | "held" | "thrown" | "dizzy" | "grumpy";
 const W = 64, H = 44; // ship size, px
 
-export function AlienShip() {
+// Optional: `into` is an element that swallows the ship when it's thrown into it (the home search bar).
+// onSwallow fires as it starts getting sucked in, onSwallowed once it's gone.
+export function AlienShip({ into, onSwallow, onSwallowed }: { into?: React.RefObject<HTMLElement | null>; onSwallow?: () => void; onSwallowed?: () => void } = {}) {
   const el = useRef<HTMLDivElement>(null);
-  const body = useRef<HTMLDivElement>(null); // rotates; the speech bubble stays upright
-  const [say, setSay] = useState("");
+  const body = useRef<HTMLDivElement>(null); // rotates and shrinks
   const [mood, setMood] = useState<Mood>("fly");
   const s = useRef({
-    mode: "wait" as Mode, x: -W, y: 120, vx: 0, vy: 0, rot: 0, spin: 0, t: 0, dir: 1, baseY: 120,
+    mode: "wait" as Mode, x: -W, y: 120, vx: 0, vy: 0, rot: 0, spin: 0, scale: 1, sx: 0, sy: 0, t: 0, dir: 1, baseY: 120,
     wait: 0, grab: { dx: 0, dy: 0 }, trail: [] as { x: number; y: number; t: number }[], calm: 0,
   });
+
+  const cb = useRef({ into, onSwallow, onSwallowed });
+  cb.current = { into, onSwallow, onSwallowed };
 
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     s.current.wait = 2500 + Math.random() * 4000; // first visit
     let raf = 0, last = performance.now();
-    const quip = (txt: string, ms = 1400) => { setSay(txt); window.setTimeout(() => setSay((v) => (v === txt ? "" : v)), ms); };
     const launch = () => {
       const k = s.current, vw = innerWidth, vh = innerHeight;
       k.dir = Math.random() < 0.5 ? 1 : -1;
       k.x = k.dir > 0 ? -W : vw;
       k.baseY = vh * (0.12 + Math.random() * 0.6);
-      k.y = k.baseY; k.rot = 0; k.spin = 0; k.t = 0;
+      k.y = k.baseY; k.rot = 0; k.spin = 0; k.t = 0; k.scale = 1;
       k.vx = k.dir * (1.6 + Math.random() * 1.4); // px per 16 ms
       k.mode = "fly";
       setMood("fly");
@@ -47,8 +50,23 @@ export function AlienShip() {
         if (k.x < -W * 1.5 || k.x > vw + W * 0.5 || k.y < -H * 2 || k.y > vh + H) {
           k.mode = "wait"; k.wait = 9000 + Math.random() * 12000;
         }
+      } else if (k.mode === "swallow") { // spiral into the bar's middle, shrinking to nothing
+        k.t += dt;
+        const p = Math.min(1, k.t / 30), e = p * p;
+        k.x += (k.sx - W / 2 - k.x) * 0.25 * dt; k.y += (k.sy - H / 2 - k.y) * 0.25 * dt;
+        k.rot += (18 + 40 * e) * dt; k.scale = 1 - e;
+        if (p >= 1) {
+          k.mode = "wait"; k.wait = 20000 + Math.random() * 15000; k.scale = 1; k.x = -W * 3;
+           cb.current.onSwallowed?.();
+        }
       } else if (k.mode === "thrown") {
         k.x += k.vx * dt; k.y += k.vy * dt; k.rot += k.spin * dt;
+        const bar = cb.current.into?.current?.getBoundingClientRect();
+        if (bar && k.x + W / 2 > bar.left - 8 && k.x + W / 2 < bar.right + 8 && k.y + H / 2 > bar.top - 8 && k.y + H / 2 < bar.bottom + 8) {
+          k.mode = "swallow"; k.t = 0; k.sx = bar.left + bar.width / 2; k.sy = bar.top + bar.height / 2;
+          setMood("dizzy");
+          cb.current.onSwallow?.();
+        }
         const f = Math.pow(0.985, dt); k.vx *= f; k.vy *= f; k.spin *= Math.pow(0.97, dt); // space has a little drag, for fun
         if (k.x < 0) { k.x = 0; k.vx = Math.abs(k.vx) * 0.75; k.spin = -k.spin * 0.8 + k.vy * 0.4; }
         if (k.x > vw - W) { k.x = vw - W; k.vx = -Math.abs(k.vx) * 0.75; k.spin = -k.spin * 0.8 - k.vy * 0.4; }
@@ -61,12 +79,11 @@ export function AlienShip() {
             setMood("grumpy");
             k.mode = "leave"; k.t = 0;
             k.vx = (k.x + W / 2 < vw / 2 ? -1 : 1) * 3.2; k.vy = -0.6;
-            quip(["Rude.", "I'm telling my mom.", "Never coming back here.", "Earthlings, smh."][Math.floor(Math.random() * 4)], 1800);
           }
         } else k.calm = 0;
       }
       if (el.current) el.current.style.transform = `translate3d(${k.x}px, ${k.y}px, 0)`;
-      if (body.current) body.current.style.transform = `rotate(${k.rot}deg)`;
+      if (body.current) body.current.style.transform = `rotate(${k.rot}deg) scale(${k.scale})`;
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -78,13 +95,13 @@ export function AlienShip() {
 
   const down = (e: React.PointerEvent) => {
     const k = s.current;
-    if (k.mode === "wait") return;
+    if (k.mode === "wait" || k.mode === "swallow") return;
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetic or already released pointer */ }
     k.mode = "held"; k.spin = 0; k.calm = 0;
     k.grab = { dx: e.clientX - k.x, dy: e.clientY - k.y };
     k.trail = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
     setMood("held");
-    setSay(["Hey!", "Put me down!", "Ack!", "Unhand me!"][Math.floor(Math.random() * 4)]);
+    
   };
   const move = (e: React.PointerEvent) => {
     const k = s.current;
@@ -106,19 +123,14 @@ export function AlienShip() {
     k.spin = k.vx * 0.9 + k.vy * 0.3;
     k.mode = "thrown";
     const speed = Math.hypot(k.vx, k.vy);
-    if (speed > 14) { setMood("dizzy"); setSay(["WHEEEE", "AAAAA", "not the face", "brb, orbiting"][Math.floor(Math.random() * 4)]); }
-    else { setMood("thrown"); setSay(""); }
+    if (speed > 14) { setMood("dizzy");  }
+    else { setMood("thrown");  }
   };
 
   return (
     <div ref={el} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       className="fixed left-0 top-0 z-30 select-none touch-none cursor-grab active:cursor-grabbing will-change-transform"
       style={{ width: W, height: H, transform: `translate3d(${-W * 2}px, 0, 0)` }} aria-hidden>
-      {say && (
-        <span className="absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#7CFF6B] text-[#0b0b10] text-[10px] font-semibold px-1.5 py-px num">
-          {say}
-        </span>
-      )}
       <div ref={body} className="will-change-transform"><Saucer mood={mood} /></div>
     </div>
   );

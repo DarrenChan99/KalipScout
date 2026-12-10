@@ -7,12 +7,14 @@ import { useEffect, useRef, useState } from "react";
 import { DeepSpace } from "@/components/ascii/Ascii";
 import { Scramble } from "@/components/ascii/Loader";
 import { AlienShip } from "@/components/AlienShip";
+import { AsciiGlitch } from "@/components/AsciiGlitch";
 import { useTeam } from "@/lib/team-client";
 import { SEASONS, searchEvents, type EventHit } from "@/scout/lib/api";
-import { searchTeams, teamSeason, type TeamHit, type TeamSeason } from "@/scout/lib/ftcscout";
+import { searchTeams, teamSeason, topTeams, type TeamHit, type TeamSeason } from "@/scout/lib/ftcscout";
 import { epaColor } from "@/scout/components/charts";
 
 const SEASON = SEASONS[0].year;
+const KALIPSO = { number: 23346, name: "Kalipso Robotics" }; // our team: the UFO easter egg favours it
 type Hit = { kind: "team"; t: TeamHit } | { kind: "event"; e: EventHit };
 const where = (l: { city: string | null; state: string | null; country?: string | null } | null) =>
   [l?.city, l?.state, l?.country && l.country !== "USA" ? l.country : null].filter(Boolean).join(", ");
@@ -25,6 +27,33 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [sel, setSel] = useState(0);
   const [team, setTeam] = useState<number | null>(null);
+  const [teamSeasonYr, setTeamSeasonYr] = useState(SEASON);
+  // UFO easter egg: throw the alien into the search bar. It gulps it, glitches, and coughs up a random
+  // top-100 team from this season or last.
+  const bar = useRef<HTMLDivElement>(null);
+  const [gulp, setGulp] = useState(false);
+  const [glitch, setGlitch] = useState<{ text: string | null; n?: number; season?: number } | null>(null);
+  const swallowed = async () => {
+    setGulp(false);
+    setGlitch({ text: null });
+    // Home-team bias: about one throw in four, it's always Kalipso.
+    if (Math.random() < 0.25) { setGlitch({ text: KALIPSO.name, n: KALIPSO.number, season: SEASON }); return; }
+    const order = Math.random() < 0.5 ? [SEASON, SEASON - 1] : [SEASON - 1, SEASON];
+    for (const season of order) {
+      const top = await topTeams(season).catch(() => []);
+      if (top.length >= 10) {
+        const t = top[Math.floor(Math.random() * top.length)];
+        setGlitch({ text: t.name || `Team ${t.number}`, n: t.number, season });
+        return;
+      }
+    }
+    setGlitch({ text: KALIPSO.name, n: KALIPSO.number, season: SEASON }); // no signal: fall back home
+  };
+  const glitchDone = () => {
+    const g = glitch;
+    setGlitch(null);
+    if (g?.n) { setQ(g.text ?? String(g.n)); setTeamSeasonYr(g.season ?? SEASON); setTeam(g.n); }
+  };
   const [t] = useTeam();
   const guest = t?.status === 401;
   const input = useRef<HTMLInputElement>(null);
@@ -51,7 +80,7 @@ export default function Home() {
   }, [q]);
 
   const open = (h: Hit) => {
-    if (h.kind === "team") setTeam(h.t.number);
+    if (h.kind === "team") { setTeamSeasonYr(SEASON); setTeam(h.t.number); }
     else location.assign(`/events/${SEASON}/${encodeURIComponent(h.e.code)}`);
   };
   const onKey = (e: React.KeyboardEvent) => {
@@ -78,7 +107,7 @@ export default function Home() {
         </div>
 
         <div className="w-full max-w-[560px]">
-          <div className="glass rounded-[var(--radius-card)] shadow-[0_0_0_1px_var(--color-hairline),0_30px_80px_rgb(0_0_0/.55)]">
+          <div ref={bar} className={`glass relative rounded-[var(--radius-card)] shadow-[0_0_0_1px_var(--color-hairline),0_30px_80px_rgb(0_0_0/.55)] ${gulp ? "ufo-gulp" : ""} ${glitch ? "ufo-shake" : ""}`}>
             <label className="flex items-center gap-3 h-14 px-4">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden className="text-text-label shrink-0"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4-4" /></svg>
               <input ref={input} autoFocus value={q} onChange={(e) => { setQ(e.target.value); setTeam(null); }} onKeyDown={onKey}
@@ -87,6 +116,7 @@ export default function Home() {
                 className="flex-1 min-w-0 bg-transparent outline-none text-[16px] text-text placeholder:text-text-label" />
               {busy && <span className="label">…</span>}
             </label>
+            {glitch && <div className="absolute inset-x-0 top-0 h-14 z-10"><AsciiGlitch text={glitch.text} onDone={glitchDone} /></div>}
             {hits && !team && (
               <ul id="home-hits" role="listbox" className="border-t border-hairline max-h-[50vh] overflow-y-auto py-1">
                 {!hits.length && !busy && <li className="px-4 py-3 text-[13px] text-text-secondary">Nothing found. Try a team number, or an event code like USCANOBEQ.</li>}
@@ -106,7 +136,7 @@ export default function Home() {
               </ul>
             )}
           </div>
-          {team != null && <TeamCard n={team} onClose={() => { setTeam(null); input.current?.focus(); }} />}
+          {team != null && <TeamCard n={team} season={teamSeasonYr} onClose={() => { setTeam(null); input.current?.focus(); }} />}
         </div>
 
         <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-[13px]">
@@ -115,20 +145,20 @@ export default function Home() {
             : t && <Link href="/events" className="pressable text-text-secondary hover:text-text">Open the app →</Link>}
         </nav>
       </div>
-      <AlienShip />
+      <AlienShip into={bar} onSwallow={() => setGulp(true)} onSwallowed={swallowed} />
     </main>
   );
 }
 
-function TeamCard({ n, onClose }: { n: number; onClose: () => void }) {
+function TeamCard({ n, season = SEASON, onClose }: { n: number; season?: number; onClose: () => void }) {
   const [d, setD] = useState<TeamSeason | null | undefined>(undefined);
   const [err, setErr] = useState(false);
   useEffect(() => {
     let live = true;
     setD(undefined); setErr(false);
-    teamSeason(n, SEASON).then((x) => live && setD(x), () => live && setErr(true));
+    teamSeason(n, season).then((x) => live && setD(x), () => live && setErr(true));
     return () => { live = false; };
-  }, [n]);
+  }, [n, season]);
   const s = d?.stats, pct = s ? 100 * (1 - (s.rank - 0.5) / s.of) : null;
   return (
     <section className="glass mt-3 rounded-[var(--radius-card)] p-5 shadow-[0_0_0_1px_var(--color-hairline),0_30px_80px_rgb(0_0_0/.55)]" aria-live="polite">
@@ -151,13 +181,13 @@ function TeamCard({ n, onClose }: { n: number; onClose: () => void }) {
               <div><div className="label">Auto · Teleop</div><div className="num text-[15px] mt-1.5">{s.auto.toFixed(1)} · {s.tele.toFixed(1)}</div></div>
               <div><div className="label">Endgame</div><div className="num text-[15px] mt-1.5">{s.eg.toFixed(1)}</div></div>
             </div>
-          ) : <p className="mt-3 text-[13px] text-text-secondary">No results yet this season.</p>}
-          <div className="mt-4 label">Events this season</div>
+          ) : <p className="mt-3 text-[13px] text-text-secondary">{season === SEASON ? "No results yet this season." : "No results that season."}</p>}
+          <div className="mt-4 label">{season === SEASON ? "Events this season" : `Events in ${season}–${String(season + 1).slice(2)}`}</div>
           {d.events.length ? (
             <ul className="mt-1.5 flex flex-col">
               {d.events.map((e) => (
                 <li key={e.code}>
-                  <Link href={`/events/${SEASON}/${encodeURIComponent(e.code)}/team/${n}`} className="pressable flex items-center gap-3 py-1.5 text-[13px] hover:text-text text-text-secondary">
+                  <Link href={`/events/${season}/${encodeURIComponent(e.code)}/team/${n}`} className="pressable flex items-center gap-3 py-1.5 text-[13px] hover:text-text text-text-secondary">
                     <span className="num text-text-label w-14 shrink-0">{fmtDate(e.start)}</span><span className="truncate">{e.name}</span><span className="ml-auto">→</span>
                   </Link>
                 </li>

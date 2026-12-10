@@ -134,3 +134,26 @@ export async function teamSeason(n: number, season: number): Promise<TeamSeason 
     events: t.events.map((e) => ({ code: e.eventCode, name: e.event?.name ?? e.eventCode, start: e.event?.start ?? '' })).sort((a, b) => a.start.localeCompare(b.start)),
   };
 }
+
+// The season's top 100 teams by their best event OPR (FTCScout sorts every team-event; a team appears once per
+// event, so read pages until 100 distinct teams). Cached a day. Used by the home page's UFO easter egg.
+export type TopTeam = { number: number; name: string };
+export async function topTeams(season: number): Promise<TopTeam[]> {
+  const key = `ftcscout:top100b:${season}`;
+  try {
+    const c = JSON.parse(localStorage.getItem(key) ?? 'null') as { at: number; t: TopTeam[] } | null;
+    if (c && Date.now() - c.at < 864e5 && c.t.length) return c.t;
+  } catch { /* bad cache */ }
+  const page = (skip: number) => gql<{ tepRecords: { data: { data: { team: TopTeam } }[] } }>(
+    `query($s:Int!,$k:Int!){tepRecords(season:$s,sortBy:"totalPointsNp",sortDir:Desc,skip:$k,take:50){data{data{team{number name}}}}}`, { s: season, k: skip })
+    .then((r) => r.tepRecords.data.map((d) => d.data.team), () => [] as TopTeam[]);
+  const seen = new Map<number, TopTeam>();
+  for (let skip = 0; seen.size < 100 && skip < 1200; skip += 400) {
+    const rows = (await Promise.all([0, 50, 100, 150, 200, 250, 300, 350].map((o) => page(skip + o)))).flat();
+    if (!rows.length) break;
+    for (const t of rows) if (seen.size < 100 && !seen.has(t.number)) seen.set(t.number, t);
+  }
+  const t = [...seen.values()];
+  if (t.length) try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), t })); } catch { /* full */ }
+  return t;
+}

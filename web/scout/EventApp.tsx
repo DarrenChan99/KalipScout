@@ -6,6 +6,8 @@ import { outlook, type Outlook } from './lib/sim';
 import { SAMPLE_CODE, sampleEvent } from './lib/sample';
 import { summarize, useScout, type ScoutSummary } from './lib/store';
 import { Card, Empty, go } from './components/ui';
+import { useKeys } from './lib/keys';
+import { Planet } from '@/components/ascii/Planet';
 import { Stat } from './components/charts';
 import { MatchTable, hasSurprise } from './views/MatchTable';
 import { MatchPage } from './views/MatchPage';
@@ -42,14 +44,19 @@ export function parseRoute(path: string): Route | null {
 const TABS = [['rankings', 'Rankings'], ['matches', 'Matches'], ['awards', 'Awards'], ['scout', 'Scout'], ['picklist', 'Picklist'], ['data', 'Data check'], ['sync', 'Team']] as const;
 // Rankings, Matches and Awards are open to anyone; the rest is the team's own scouting, behind sign-in.
 const GUEST_TABS = new Set(['rankings', 'matches', 'awards']);
-const TAB_ICON: Record<string, IconName> = { rankings: 'rank', matches: 'field', awards: 'ribbon', scout: 'scout', picklist: 'pick', data: 'data', sync: 'team' };
+const TAB_ICON: Record<string, IconName> = { rankings: 'rank', matches: 'swords', awards: 'ribbon', scout: 'scout', picklist: 'pick', data: 'data', sync: 'team' };
+/** Event tabs as chunky buttons; keys 1–7 open the visible ones in order (spec 012 FR-9). The Scout tab owns the keyboard. */
 function EventTabs({ base, tab, guest, awards }: { base: string; tab: string; guest: boolean; awards: boolean }) {
   const on = tab === 'team' ? 'rankings' : tab === 'match' ? 'matches' : tab;
+  const open = TABS.filter(([k]) => (k !== 'awards' || awards) && (!guest || GUEST_TABS.has(k)));
+  const href = (k: string) => (k === 'rankings' ? base : `${base}/${k}`);
+  const keyOf = new Map(open.map(([k], i) => [k as string, String(i + 1)]));
+  useKeys(on === 'scout' ? {} : Object.fromEntries(open.map(([k], i) => [String(i + 1), () => go(href(k))])));
   return (
-    <nav className="seg evtabs" aria-label="Event sections">
+    <nav className="evtabs" aria-label="Event sections">
       {TABS.filter(([k]) => k !== 'awards' || awards).map(([k, l]) => guest && !GUEST_TABS.has(k)
-        ? <a key={k} href="/login" className="pressable locked" data-tip="Sign in with your team to scout"><Icon k={TAB_ICON[k]} size={16} />{l}<LockIcon /></a>
-        : <a key={k} href={k === 'rankings' ? base : `${base}/${k}`} role="tab" aria-selected={on === k} className="pressable"><Icon k={TAB_ICON[k]} size={16} />{l}</a>)}
+        ? <a key={k} href="/login" className="pressable locked" data-tip="Sign in with your team to scout"><Icon k={TAB_ICON[k]} size={17} />{l}<LockIcon /></a>
+        : <a key={k} href={href(k)} role="tab" aria-selected={on === k}><Icon k={TAB_ICON[k]} size={17} />{l}<span className="kb">{keyOf.get(k)}</span></a>)}
       {guest && <a href="/login" className="pressable signin">Sign in</a>}
     </nav>
   );
@@ -125,6 +132,8 @@ export function EventView({ route }: { route: Route }) {
   const scout = useMemo(() => summarize(entries, season, code, model?.matches), [entries, season, code, model]);
   const [playing, setPlaying] = useState<MatchRow | null>(null);
 
+  useKeys(isSample || route.tab === 'scout' ? {} : { r: () => { void refresh(); } });
+
   if (missing && !ev) return <Card><Empty>No {season} event with code {code} in FIRST's records. <a href="/events">Go back</a> and check the season and code.</Empty></Card>;
   if (!model) return <Skeleton text={status?.text} err={status?.err} retry={refresh} />;
 
@@ -134,7 +143,7 @@ export function EventView({ route }: { route: Route }) {
   const statusLine = (
     <span className={`status ${status?.err ? 'bad' : ''}`}>
       {isSample ? 'Sample event: teams and scores are made up.' : status?.text ?? (cachedAt ? `Updated ${new Date(cachedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '')}
-      {!isSample && !status?.text?.startsWith('Loading') && <button className="link" onClick={refresh}>Refresh</button>}
+      {!isSample && !status?.text?.startsWith('Loading') && <button className="ghost small" onClick={refresh}>Refresh <span className="kb">R</span></button>}
       {ncHit?.teams.length ? <span> · Teams from <a href={ncHit.url} target="_blank" rel="noreferrer">NorCal FTC registration</a> ({ncHit.registered}); FIRST hasn't posted them yet</span> : null}
     </span>
   );
@@ -199,16 +208,21 @@ function EventHeader({ model, look, status, strength }: { model: Model; look: Ma
   const biggest = [...upsets].sort((a, b) => Math.min(a.pRed, 1 - a.pRed) - Math.min(b.pRed, 1 - b.pRed))[0];
   return (
     <header className="evhead">
-      <div className="label evmeta">
-        {live ? <span className="live"><i />Live</span> : <span>{model.played ? 'Final' : 'Upcoming'}</span>}
-        <span>·</span><span>{ev.type}</span>
+      <div className="evtop">
+      <div className="evtitle">
+      <div className="evmeta">
+        {live ? <span className="evstate live"><i />LIVE</span> : <span className="evstate">{model.played ? 'FINAL' : 'UPCOMING'}</span>}
+        <span>{ev.type}</span>
         <span>·</span><span className="num">{ev.start}{ev.end && ev.end !== ev.start ? ` – ${ev.end}` : ''}</span>
         {loc && <span className="hide-sm">· {loc}</span>}
         <span>·</span><span className="num">{ev.code}</span>
       </div>
       <h1 className="display">{ev.name}</h1>
       <div className="evsub">
-        <span className="num">{qPlayed}</span> of <span className="num">{quals.length}</span> quals played · <span className="num">{model.rows.length}</span> teams · {status}
+        <span><b className="num">{qPlayed}</b> of <b className="num">{quals.length}</b> quals played</span><span><b className="num">{model.rows.length}</b> teams</span>{status}
+      </div>
+      </div>
+      <Planet className="evplanet" />
       </div>
       {model.played === 0 ? <PreviewStats model={model} s={strength} /> : (
       <div className="stats">

@@ -1,10 +1,9 @@
 "use client";
-// Home: the deep-space scene (black hole and all) with one search box for teams and events.
+// Home: inside the app shell (SpaceBackdrop draws the sky), one search box for teams and events.
 // Teams come from FTCScout (by number or name) and open their history page (/teams/1234); events come from
 // FIRST and open the event. Public, like events and matches.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { DeepSpace } from "@/components/ascii/Ascii";
 import { Scramble } from "@/components/ascii/Loader";
 import { AlienShip } from "@/components/AlienShip";
 import { AsciiGlitch } from "@/components/AsciiGlitch";
@@ -108,10 +107,8 @@ export default function Home() {
   };
 
   return (
-    <main className="fixed inset-0 bg-canvas overflow-hidden">
-      <DeepSpace />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(11_11_16/0.6),transparent_70%)]" />
-      <div className="relative h-full flex flex-col items-center px-4 pt-[18vh] gap-7 overflow-y-auto pb-16">
+    <div className="relative">
+      <div className="relative flex flex-col items-center pt-[12vh] gap-7 pb-16">
         <div className="text-center">
           <h1 className="num text-[clamp(40px,9vw,76px)] font-medium tracking-[0.18em] leading-none text-text min-h-[1em]" aria-label="KalipScout">
             <Scramble text={word} ms={1100} />
@@ -161,6 +158,6 @@ export default function Home() {
         </nav>
       </div>
       <AlienShip into={bar} onSwallow={() => setGulp(true)} onSwallowed={swallowed} onBump={bump} />
-    </main>
+    </div>
   );
 }

@@ -20,10 +20,10 @@ export function Nav() {
             href={it.href}
             aria-current={on ? "page" : undefined}
             className={`h-10 px-3 rounded-[var(--radius-control)] flex items-center text-[14px] ${
-              on ? "bg-raised text-text" : "text-text-label hover:bg-[#14121D] hover:text-text"
+              on ? "bg-raised text-text" : "text-text-label hover:bg-row-hover hover:text-text"
             }`}
           >
-            <span className={`mr-3 inline-block w-1.5 h-1.5 rounded-full ${on ? "bg-[#9D86FF]" : "bg-text-label/50"}`} />
+            <span className={`mr-3 inline-block w-1.5 h-1.5 rounded-full ${on ? "bg-primary" : "bg-text-label/50"}`} />
             {it.label}
           </Link>
         );

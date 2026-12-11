@@ -1,6 +1,8 @@
 // Chart kit, ported from Darren's kscout dashboard (DESIGN.md "Charts"). Hand-drawn SVG/CSS.
 import { swingWord } from '../lib/model';
 import type { ReactNode } from 'react';
+import { epaColor } from '../lib/sim';
+export { epaColor };
 
 const pct0 = (p: number) => `${Math.round(p * 100)}%`;
 
@@ -78,27 +80,12 @@ export function Delta({ from, to }: { from: number | null; to: number }) {
 
 // EPA colour: where a team sits among the teams it is compared with, from red (bottom) through amber and
 // green to blue and purple (the very top). Light tints, so the number reads on the dark cards.
-const STOPS: [number, [number, number, number]][] = [
-  [0, [248, 113, 113]],   // red
-  [0.25, [251, 191, 36]], // amber
-  [0.5, [74, 222, 128]],  // green
-  [0.78, [96, 165, 250]], // blue
-  [1, [192, 132, 252]],   // purple
-];
-/** Colour for a percentile, 0 = worst, 100 = best. */
-export function epaColor(pct: number) {
-  const p = Math.min(1, Math.max(0, pct / 100));
-  let i = 1;
-  while (i < STOPS.length - 1 && p > STOPS[i][0]) i++;
-  const [p0, c0] = STOPS[i - 1], [p1, c1] = STOPS[i], k = (p - p0) / (p1 - p0 || 1);
-  return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * k)).join(' ')})`;
-}
 const topWord = (pct: number) => `top ${Math.max(1, Math.round(100 - pct))}%`;
 /** A number highlighted in its EPA colour. `pct` 0–100; `of` says what it is ranked against, for the tooltip. */
 export function EpaNum({ value, pct, of = 'at this event', className = '' }: { value: ReactNode; pct?: number | null; of?: string; className?: string }) {
   if (pct == null) return <span className={className}>{value}</span>;
   const c = epaColor(pct);
-  return <span className={`epahl ${className}`} style={{ color: c, background: `color-mix(in oklab, ${c} 14%, transparent)` }} data-tip={`${topWord(pct)} ${of}`}>{value}</span>;
+  return <span className={`epahl ${className}`} style={{ color: '#15112B', background: c }} data-tip={`${topWord(pct)} ${of}`}>{value}</span>;
 }
 
 const pdf = (x: number, m: number, s: number) => Math.exp(-0.5 * ((x - m) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
@@ -149,8 +136,8 @@ export function Gaussians({ red, blue, width = 640, height = 180 }: {
 
 export function Stat({ label, value, sub, tip }: { label: string; value: ReactNode; sub?: ReactNode; tip?: string }) {
   return (
-    <div className="card stat" data-tip={tip}>
-      <div className="label">{label}</div>
+    <div className="tile stat" data-tip={tip}>
+      <div className="lbl">{label}</div>
       <div className="statval num">{value}</div>
       {sub && <div className="statsub">{sub}</div>}
     </div>

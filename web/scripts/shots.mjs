@@ -1,22 +1,38 @@
 // Screenshot mockup routes at desktop and phone size via headless Chrome + CDP device emulation
 // (plain --window-size clamps to ~500px on macOS, so phones would render too wide).
 // Also fails if any route scrolls horizontally.
-// Usage: node scripts/shots.mjs [baseUrl]   (default http://localhost:3000; run `npm run dev` first)
+// Usage: node scripts/shots.mjs [baseUrl] [only]   (default http://localhost:3100; run `GOOGLE_CLIENT_ID= npm run dev` first)
+// SHOTS_OUT=dir writes there instead of docs/ui; `only` keeps routes whose name contains it.
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const base = process.argv[2] ?? "http://localhost:3000";
-const out = resolve(import.meta.dirname, "../../docs/ui");
+const base = process.argv[2] ?? "http://localhost:3100";
+const out = resolve(process.env.SHOTS_OUT ?? resolve(import.meta.dirname, "../../docs/ui"));
 const PORT = 9333;
 
+// Every screen with a design board (spec 012 SC-1). Event screens use the built-in sample event, so no network.
+const EV = "/events/2026/SAMPLE";
 const ROUTES = [
-  ["03-event-favorites", "/events/2026/USCANOBEQ"],
-  ["06-match-odds", "/events/2026/USCANOBEQ/match/Q11"],
-  ["10-record", "/record"],
-];
+  ["01-home", "/"],
+  ["02-events", "/events"],
+  ["03-rankings", EV],
+  ["04-matches", `${EV}/matches`],
+  ["05-awards", `${EV}/awards`],
+  ["06-scout", `${EV}/scout`],
+  ["07-picklist", `${EV}/picklist`],
+  ["08-datacheck", `${EV}/data`],
+  ["09-sync", `${EV}/sync`],
+  ["10-team-at-event", `${EV}/team/23346`],
+  ["11-match", `${EV}/match/Q1`],
+  ["12-scout-start", "/scout"],
+  ["13-teams", "/teams"],
+  ["14-team-history", "/teams/23346"],
+  ["15-record", "/record"],
+  ["16-members", "/space"],
+].filter(([n]) => !process.argv[3] || n.includes(process.argv[3]));
 const SIZES = [
   { dir: "desktop", width: 1440, height: 900, deviceScaleFactor: 1, mobile: false },
   { dir: "phone", width: 390, height: 844, deviceScaleFactor: 2, mobile: true },
@@ -66,7 +82,7 @@ try {
       if (typeof result.value !== "number") throw new Error(`overflow check failed on ${path}: ${JSON.stringify(result)}`);
       if (result.value > 0) { bad++; console.error(`OVERFLOW ${dir} ${path}: +${result.value}px`); }
       const h1 = await send("Runtime.evaluate", { expression: "document.querySelector('h1')?.textContent ?? null", returnByValue: true });
-      if (!h1.result.value) throw new Error(`no <h1> on ${dir} ${path}: error overlay or stale page?`);
+      if (!h1.result.value) { bad++; console.error(`NO H1 ${dir} ${path}: error overlay or stale page?`); }
       const shoot = async (file) => {
         const { data } = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
         writeFileSync(file, Buffer.from(data, "base64"));

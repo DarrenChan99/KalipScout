@@ -3,6 +3,9 @@ import { fmt, sosWord, type Model } from '../lib/model';
 import type { ScoutSummary } from '../lib/store';
 import { Card, Empty, Spark } from '../components/ui';
 import { MatchTable } from './MatchTable';
+import { sosClass } from './Rankings';
+
+const ord = (n: number) => (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
 
 export function TeamPage({ model, num, scout, all }: { model: Model; num: number; scout?: ScoutSummary; all?: Map<number, ScoutSummary> }) {
   const t = model.teams.get(num);
@@ -10,29 +13,38 @@ export function TeamPage({ model, num, scout, all }: { model: Model; num: number
   const matches = model.matches.filter((m) => m.red.includes(num) || m.blue.includes(num));
   return (
     <>
-      <Card className="team-card">
-        <div className="team-top">
-          <div>
-            <h2 className="big">{t.num} <span>{t.name}</span></h2>
-            <p className="muted">{model.ev.name} · <a className="histlink" href={`/teams/${t.num}`}>Team history →</a></p>
-            <div className="team-spark"><Spark h={t.hist} /><span className="muted">EPA over the event</span></div>
-          </div>
-          <div className="statbox">
-            <div><span>Rank</span><b>{t.rank ?? '–'}</b></div>
-            <div><span>Record</span><b>{t.w}-{t.l}{t.t ? `-${t.t}` : ''}</b></div>
-            <div><span>EPA</span><b className="badge">{fmt(t.epa.tot)}</b></div>
-            <div className="statrow">
-              <span>Auto <b>{fmt(t.epa.auto)}</b></span>
-              <span>Teleop <b>{fmt(t.epa.tele)}</b></span>
-              <span>Endgame <b>{fmt(t.epa.eg)}</b></span>
-              <span>OPR <b>{fmt(t.opr)}</b></span>
-              {t.sos != null && <span data-tip={`An average team would expect ${fmt(t.sosEW)} wins of ${t.sosN}`}>Schedule <b>{sosWord(t.sos)} {Math.round(t.sos * 100)}</b></span>}
-              <span>EPA rank <b>{t.epaRank}</b></span>
-              <span>Swing <b><Swing swing={t.swing} all={model.rows.map((r) => r.swing)} n={t.contrib.length} /></b></span>
-              {scout?.sepa && <span data-tip={`From ${scout.n} scouted match${scout.n > 1 ? 'es' : ''}: auto ${fmt(scout.sepa.auto)}, teleop ${fmt(scout.sepa.tele)}, endgame ${fmt(scout.sepa.eg)}`}>Scout EPA <b className="scoutval">{fmt(scout.sepa.tot)}</b></span>}
-            </div>
-          </div>
+      <header className="tp-head">
+        <div>
+          <h1 className="big"><span className="num">{t.num}</span> {t.name}</h1>
+          <p className="muted">{model.ev.name}</p>
+          <div className="btnrow"><a className="btn" href={`/teams/${t.num}`}>Team history →</a></div>
         </div>
+        {t.hist.length > 1 && (
+          <div className="tile tp-spark">
+            <div className="lbl spread"><span>EPA over the event</span><span className="num">{fmt(t.hist[0])} → {fmt(t.hist[t.hist.length - 1])}</span></div>
+            <Spark h={t.hist} />
+          </div>
+        )}
+      </header>
+      <section className="tp-tiles" aria-label="Summary">
+        <div className="tile"><div className="lbl">Rank</div><div className="tpval num">{t.rank ?? '–'}{t.rank != null && <small> of {model.rows.length}</small>}</div></div>
+        <div className="tile"><div className="lbl">Record</div><div className="tpval num">{t.w}–{t.l}{t.t ? `–${t.t}` : ''}</div></div>
+        <div className="epabig">
+          <div><div className="lbl">EPA</div><p>points added per match<br />{t.epaRank}{ord(t.epaRank)} of {model.rows.length} here</p></div>
+          <b className="num">{fmt(t.epa.tot)}</b>
+        </div>
+      </section>
+      <div className="tp-strip">
+        <span><i className="lbl">Auto</i><b className="num">{fmt(t.epa.auto)}</b></span>
+        <span><i className="lbl">Teleop</i><b className="num">{fmt(t.epa.tele)}</b></span>
+        <span><i className="lbl">Endgame</i><b className="num">{fmt(t.epa.eg)}</b></span>
+        <span><i className="lbl">OPR</i><b className="num">{fmt(t.opr)}</b></span>
+        <span><i className="lbl">Swing</i><b><Swing swing={t.swing} all={model.rows.map((r) => r.swing)} n={t.contrib.length} /></b></span>
+        {scout?.sepa && <span data-tip={`From ${scout.n} scouted match${scout.n > 1 ? 'es' : ''}: auto ${fmt(scout.sepa.auto)}, teleop ${fmt(scout.sepa.tele)}, endgame ${fmt(scout.sepa.eg)}`}><i className="lbl">Scout EPA</i><b className="num scoutval">{fmt(scout.sepa.tot)}</b></span>}
+        {t.sos != null && <span data-tip={`An average team would expect ${fmt(t.sosEW)} wins of ${t.sosN}`}><i className="lbl">Schedule</i><b className={`pill outline ${sosClass(t.sos)}`}>{sosWord(t.sos)} <span className="num">{Math.round(t.sos * 100)}</span></b></span>}
+      </div>
+      <Card className="flush">
+        <div className="card-head pad"><h2>Matches</h2><span className="muted">{matches.filter((m) => m.played).length} played · {matches.filter((m) => !m.played).length} to come</span></div>
         {matches.length ? <MatchTable model={model} matches={matches} focus={num} scout={all} /> : <Empty>No matches scheduled yet.</Empty>}
       </Card>
 

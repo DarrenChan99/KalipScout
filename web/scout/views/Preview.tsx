@@ -4,6 +4,7 @@ import { fmt, phi, sosWord, type Model } from '../lib/model';
 import { activeTeams, cachedStats, loadStats, strengthLine, type TeamStat } from '../lib/events';
 import { Empty, TeamNum } from '../components/ui';
 import { EpaNum, Stat } from '../components/charts';
+import { sosClass } from './Rankings';
 
 /** Season strength (real or projected) for the teams at an event. */
 export function useSeasonStrength(season: number, nums: number[] | null) {
@@ -94,7 +95,7 @@ export function Preview({ model, s }: { model: Model; s: Strength }) {
                   <td className="l small muted basis">{x ? (x.proj ?? `This season: #${x.rank} worldwide`) : ''}</td>
                   {sched.size > 0 && <td className="l">{(() => {
                     const k = sched.get(t.num);
-                    return k ? <span className="pill outline" data-tip={`An average team in these ${k.n} slots would expect ${fmt(k.ew)} wins, using season strength`}>{sosWord(k.sos)} <span className="num">{Math.round(k.sos * 100)}</span></span> : '–';
+                    return k ? <span className={`pill outline ${sosClass(k.sos)}`} data-tip={`An average team in these ${k.n} slots would expect ${fmt(k.ew)} wins, using season strength`}>{sosWord(k.sos)} <span className="num">{Math.round(k.sos * 100)}</span></span> : '–';
                   })()}</td>}
                 </tr>
               );

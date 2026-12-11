@@ -50,10 +50,6 @@
   --color-bad: #FF8A3D;
 
   /* Strength tiers (FR-5): purple, icons from tierLook() in scout/lib/sim.ts */
-  --color-tier-elite: #E6DEFF;
-  --color-tier-strong: #B5A3FF;
-  --color-tier-average: #A1A1AA;
-  --color-tier-developing: #A1A1AA;
 
   /* Status */
   --color-done: #3DD68C;

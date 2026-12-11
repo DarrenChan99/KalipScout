@@ -1,30 +1,34 @@
-# KalipScout UI mockups
+# KalipScout UI screenshots
 
-Real Next.js routes (`web/app/(app)/…`) on fixture data. Regenerate with `npm run dev` in `web/`, then
-`node scripts/shots.mjs` (screenshots at 1440×900 and 390×844@2x via CDP; fails on horizontal overflow).
+The live app in the spec 012 style (Arcade shapes × Fieldside lavender). Design boards:
+https://claude.ai/artifact/TtYPfxP1mLgxgMCpmznE4b (G–W, v16).
 
-Fixture: NorCal Berkeley QT (USCANOBEQ, real FTCScout data) cut after Q10, so 9 quals are "upcoming".
-EPA stand-in = FTCScout full-event OPR (leaks later matches into predictions; replaced by the statcube EPA port).
-Win probability = ported statcube model with 2025 σ params. Rank odds = 4,000-run Monte Carlo of the remaining quals.
-
-## Gate B: direction-setting screens
+Regenerate: in `web/`, run `GOOGLE_CLIENT_ID= npm run dev -- -p 3100`, then `node scripts/shots.mjs`.
+It captures 1440×900 and 390×844@2x via headless Chrome. It fails on page-level horizontal overflow or a missing h1.
+`SHOTS_OUT=dir` writes elsewhere and adds `-full.png` whole-page variants. Event screens use the built-in SAMPLE event,
+so they need no network. Teams and Members need `DATABASE_URL` (without it they show the setup note, as here).
 
 | # | Screen | Route | Desktop | Phone |
 |---|---|---|---|---|
-| 03 | Event: Favorites | `/events/2026/USCANOBEQ` | ![](desktop/03-event-favorites.png) | ![](phone/03-event-favorites.png) |
-| 06 | Match odds | `/events/2026/USCANOBEQ/match/Q11` | ![](desktop/06-match-odds.png) | ![](phone/06-match-odds.png) |
-| 10 | Record | `/record` | ![](desktop/10-record.png) | ![](phone/10-record.png) |
+| 01 | Home | `/` | ![](desktop/01-home.png) | ![](phone/01-home.png) |
+| 02 | Events | `/events` | ![](desktop/02-events.png) | ![](phone/02-events.png) |
+| 03 | Event: Rankings | `/events/2026/SAMPLE` | ![](desktop/03-rankings.png) | ![](phone/03-rankings.png) |
+| 04 | Event: Matches | `/events/2026/SAMPLE/matches` | ![](desktop/04-matches.png) | ![](phone/04-matches.png) |
+| 05 | Event: Awards | `/events/2026/SAMPLE/awards` | ![](desktop/05-awards.png) | ![](phone/05-awards.png) |
+| 06 | Event: Scout | `/events/2026/SAMPLE/scout` | ![](desktop/06-scout.png) | ![](phone/06-scout.png) |
+| 07 | Event: Picklist | `/events/2026/SAMPLE/picklist` | ![](desktop/07-picklist.png) | ![](phone/07-picklist.png) |
+| 08 | Event: Data check | `/events/2026/SAMPLE/data` | ![](desktop/08-datacheck.png) | ![](phone/08-datacheck.png) |
+| 09 | Event: Team (sync) | `/events/2026/SAMPLE/sync` | ![](desktop/09-sync.png) | ![](phone/09-sync.png) |
+| 10 | Team at event | `/events/2026/SAMPLE/team/8167` | ![](desktop/10-team-at-event.png) | ![](phone/10-team-at-event.png) |
+| 11 | Match | `/events/2026/SAMPLE/match/Q1` | ![](desktop/11-match.png) | ![](phone/11-match.png) |
+| 12 | Scout launcher | `/scout` | ![](desktop/12-scout-start.png) | ![](phone/12-scout-start.png) |
+| 13 | Teams (vision) | `/teams` | ![](desktop/13-teams.png) | ![](phone/13-teams.png) |
+| 14 | Team history | `/teams/23346` | ![](desktop/14-team-history.png) | ![](phone/14-team-history.png) |
+| 15 | Record | `/record` | ![](desktop/15-record.png) | ![](phone/15-record.png) |
+| 16 | Team members | `/space` | ![](desktop/16-members.png) | ![](phone/16-members.png) |
 
-Full-length (whole page, for review): [desktop 03](desktop/03-event-favorites-full.png) · [phone 03](phone/03-event-favorites-full.png) · [phone 06](phone/06-match-odds-full.png) · [phone 10](phone/10-record-full.png)
-
-### Interaction notes
-- **03 Favorites:** teams ranked by EPA, each with a tier pill (one green ramp, always labeled). Auto/teleop are stacked on a shared scale. Form shows the alliance scores so far plus W–L. Now → predicted rank, with ▲ green / ▼ orange. P(top 4) is a bar plus a number. Phone swaps the table for cards. Tapping a row (later) opens the team profile.
-- **06 Match odds:** the hero is the split bar plus big percentages; the favored side is full strength and the other is dimmed. Two gaussians show predicted score ± σ. "Who brings the points" splits each team's EPA. Vision stats has an empty state with a deep link to Record pre-tagged with the match (`/record?event=…&match=15` tags Q15; the default is the next unplayed match). A played match shows a "✓ Predicted / ✗ Upset" pill.
-- **10 Record:** Match / Solo run toggle. The viewfinder guide matches the Saturday low side-angle tripod: a trapezoid with four corner targets. "Record match" opens the native camera on phone (`capture="environment"`); "Choose video" opens the file picker. Tags are pre-filled from the schedule. Recent uploads come from `lib/fixtures/album.ts` (fake team space and runs, shaped like the planned `team_space`/`run` tables) and show progress → Processing → Done.
-
-### Color rules (DESIGN.md)
-- Red and azure mean alliance only.
-- Green ▲ / orange ▼ mean performance, and always come with a sign.
-- Amber means Needs review (status) only.
-- Violet means action.
-- Lavender/violet is data ink.
+## Color rules
+- Lavender `#C7B8FF` = primary action and data ink. EPA chips use a lavender ramp with dark text.
+- Difficulty/schedule = green / orange / red. Win chance = red vs blue. Nothing else uses these.
+- Event strength tiers are purple with icons: crown (Elite), bolt (Strong), dot (Average), sprout (Developing).
+- Each award has its own color (`scout/lib/awards.ts` `awardLook`).

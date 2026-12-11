@@ -43,44 +43,44 @@ before restyling it; copy spacing, radii, sizes and colors from its inline style
 - [X] T019 [P] [US2] Test first: extend `tests/awards.test.ts`: `awardLook(t).color` matches spec FR-6 for the 9 named types, falls back by tone, `Winner`/`Finalist` use trophy (data-model.md "Award look")
 - [X] T020 [US2] Add `tierIcon(tier)` + tier look (fg/bg/ring per research R7) to `scout/lib/sim.ts`
 - [X] T021 [US2] Add `color` to `awardLook` in `scout/lib/awards.ts` (spec FR-6, research R8)
-- [ ] T022 [P] [US2] Rankings: top-EPA tile (lavender, big number), Predictions/Matches tiles, table with joined Auto/Tele/End bar, swing, form bars, schedule pill (difficulty colors), Summary/Details + From matches/scouting segments, in `scout/views/Rankings.tsx` (board G)
-- [ ] T023 [P] [US2] Matches: match rows, red/blue team chips with team-name + EPA tooltip, win-chance bar red vs blue with hover popover, in `MatchesTab` (`scout/EventApp.tsx`), `scout/views/MatchTable.tsx`, `scout/views/MatchPage.tsx` (board H; spec FR-4 color rules)
-- [ ] T024 [P] [US2] Awards: per-award colored cards in a 3-col grid (icon tile, top stripe, bars at 100/60/35% opacity, colored WINNER/MARKED pill), "most likely" pills in award colors, Winning/Finalist alliance cards from real results (FTCScout awards, else finals winner from loaded playoff results), in `scout/views/Awards.tsx` (board S, spec FR-6)
-- [ ] T025 [P] [US2] Picklist in `scout/views/Picklist.tsx` (board R)
-- [ ] T026 [P] [US2] Data check in `scout/views/DataCheck.tsx`; orange only for flagged gaps (board T)
-- [ ] T027 [P] [US2] Team at event in `scout/views/TeamPage.tsx` (board P)
-- [ ] T028 [US2] Shots for the 6 tabs, fix, commit US2
+- [X] T022 [P] [US2] Rankings: top-EPA tile (lavender, big number), Predictions/Matches tiles, table with joined Auto/Tele/End bar, swing, form bars, schedule pill (difficulty colors), Summary/Details + From matches/scouting segments, in `scout/views/Rankings.tsx` (board G)
+- [X] T023 [P] [US2] Matches: match rows, red/blue team chips with team-name + EPA tooltip, win-chance bar red vs blue with hover popover, in `MatchesTab` (`scout/EventApp.tsx`), `scout/views/MatchTable.tsx`, `scout/views/MatchPage.tsx` (board H; spec FR-4 color rules)
+- [X] T024 [P] [US2] Awards: per-award colored cards in a 3-col grid (icon tile, top stripe, bars at 100/60/35% opacity, colored WINNER/MARKED pill), "most likely" pills in award colors, Winning/Finalist alliance cards from real results (FTCScout awards, else finals winner from loaded playoff results), in `scout/views/Awards.tsx` (board S, spec FR-6)
+- [X] T025 [P] [US2] Picklist in `scout/views/Picklist.tsx` (board R)
+- [X] T026 [P] [US2] Data check in `scout/views/DataCheck.tsx`; orange only for flagged gaps (board T)
+- [X] T027 [P] [US2] Team at event in `scout/views/TeamPage.tsx` (board P)
+- [X] T028 [US2] Shots for the 6 tabs, fix, commit US2
 
 ## Phase 5: US3 Field screens (P1)
 
 **Goal**: Scout launcher, Match scouting (tablet), Pit scouting (phone), Assignments, event Team tab match boards K, M, N, O, U. **Independent test**: shots at 834 and 390 px match boards; QWERT/ASDFG/ZXCV still count; every control ≥ 44px.
 
-- [ ] T029 [P] [US3] Scout launcher in `scout/views/ScoutStart.tsx` (board K)
-- [ ] T030 [US3] Match scouting `MatchForm` + Match/Pit/Assignments segmented control in `scout/views/Scout.tsx`: big counters with letter key caps, phase sections, submit `⌘↵` (board M)
-- [ ] T031 [US3] Pit scouting `PitForm` in `scout/views/Scout.tsx`, phone layout (board N)
-- [ ] T032 [P] [US3] Assignments in `scout/views/Assign.tsx` (board O)
-- [ ] T033 [US3] Event Team tab: `Sync` in `scout/views/Scout.tsx` + `scout/views/Team.tsx` (board U)
-- [ ] T034 [US3] Shots at tablet/phone widths, check keys and 44px targets, commit US3
+- [X] T029 [P] [US3] Scout launcher in `scout/views/ScoutStart.tsx` (board K)
+- [X] T030 [US3] Match scouting `MatchForm` + Match/Pit/Assignments segmented control in `scout/views/Scout.tsx`: big counters with letter key caps, phase sections, submit `⌘↵` (board M)
+- [X] T031 [US3] Pit scouting `PitForm` in `scout/views/Scout.tsx`, phone layout (board N)
+- [X] T032 [P] [US3] Assignments in `scout/views/Assign.tsx` (board O)
+- [X] T033 [US3] Event Team tab: `Sync` in `scout/views/Scout.tsx` + `scout/views/Team.tsx` (board U)
+- [X] T034 [US3] Shots at tablet/phone widths, check keys and 44px targets, commit US3
 
 ## Phase 6: US4 App screens (P2)
 
 **Goal**: Home, Events, Record + job view, Teams, Team history, Members match boards I, J, L, V, Q, W. **Independent test**: shots match boards; Record pills show orbs while uploading/processing.
 
-- [ ] T035 [US4] Home content in `app/(app)/page.tsx` (board I)
-- [ ] T036 [US4] Events in `scout/Home.tsx` + `scout/views/EventList.tsx`: recents strip, code/search panel, filter chips, week stepper, event rows; strength chips use `tierIcon` + tier look (crown/bolt/dot, purple), footnote with icons (board J, spec FR-5)
-- [ ] T037 [US4] Record in `components/app/Recorder.tsx` and `app/(app)/record/page.tsx`: camera frame with corner circles, Record/Choose/YouTube row, Mark matches table (red/blue inputs), event tile, Recent uploads with `PillOrb` on Uploading/Processing/Downloading, `WorkingPanel` restyled as a tile around the existing orb (board L, spec FR-7)
-- [ ] T038 [US4] Job view in `components/app/JobView.tsx` + `components/app/Working.tsx`: keep `ThinkingOrb`, restyle card/progress to tokens (spec FR-7)
-- [ ] T039 [P] [US4] Teams vision stats in `app/(app)/teams/page.tsx` (board V)
-- [ ] T040 [P] [US4] Team history in `scout/views/TeamHistory.tsx`; award list uses `awardLook().color` (board Q, spec FR-6)
-- [ ] T041 [P] [US4] Members in `app/(app)/space/page.tsx`: one "Change role ▾" button per row, lavender avatar shades (board W, spec Assumptions)
-- [ ] T042 [US4] Shots for these routes, fix, commit US4
+- [X] T035 [US4] Home content in `app/(app)/page.tsx` (board I)
+- [X] T036 [US4] Events in `scout/Home.tsx` + `scout/views/EventList.tsx`: recents strip, code/search panel, filter chips, week stepper, event rows; strength chips use `tierIcon` + tier look (crown/bolt/dot, purple), footnote with icons (board J, spec FR-5)
+- [X] T037 [US4] Record in `components/app/Recorder.tsx` and `app/(app)/record/page.tsx`: camera frame with corner circles, Record/Choose/YouTube row, Mark matches table (red/blue inputs), event tile, Recent uploads with `PillOrb` on Uploading/Processing/Downloading, `WorkingPanel` restyled as a tile around the existing orb (board L, spec FR-7)
+- [X] T038 [US4] Job view in `components/app/JobView.tsx` + `components/app/Working.tsx`: keep `ThinkingOrb`, restyle card/progress to tokens (spec FR-7)
+- [X] T039 [P] [US4] Teams vision stats in `app/(app)/teams/page.tsx` (board V)
+- [X] T040 [P] [US4] Team history in `scout/views/TeamHistory.tsx`; award list uses `awardLook().color` (board Q, spec FR-6)
+- [X] T041 [P] [US4] Members in `app/(app)/space/page.tsx`: one "Change role ▾" button per row, lavender avatar shades (board W, spec Assumptions)
+- [X] T042 [US4] Shots for these routes, fix, commit US4
 
 ## Phase 7: Polish
 
-- [ ] T043 Run quickstart.md end to end (typecheck, tests, all shots, SC-3 grep, manual keys + reduced motion)
-- [ ] T044 [P] Delete dead CSS left in `scout/scout.css` and `app/globals.css` (old tier/action rules, unused aliases)
-- [ ] T045 [P] Update `docs/ui/README.md` with the new screenshot list
-- [ ] T046 Tick FRs in `specs/012-ui-redesign/spec.md`; ask before pushing (Vercel preview uses the prod Neon DB)
+- [X] T043 Run quickstart.md end to end (typecheck, tests, all shots, SC-3 grep, manual keys + reduced motion)
+- [X] T044 [P] Delete dead CSS left in `scout/scout.css` and `app/globals.css` (old tier/action rules, unused aliases)
+- [X] T045 [P] Update `docs/ui/README.md` with the new screenshot list
+- [X] T046 Tick FRs in `specs/012-ui-redesign/spec.md`; ask before pushing (Vercel preview uses the prod Neon DB)
 
 ## Dependencies
 

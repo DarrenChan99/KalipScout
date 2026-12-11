@@ -74,3 +74,10 @@ privacy keep their layout (tokens only); no new data, no playoff/alliance simula
 
 - Feedback in chat on boards counts as design approval; boards are the reference, this spec wins where they differ.
 - Member avatar colors become lavender shades (green/orange stay reserved for difficulty).
+
+## Status (implementation, 2026-12-11)
+
+FR-1 to FR-11 are implemented on branch `012-ui-redesign`. SC-1: all 16 routes pass `scripts/shots.mjs` at desktop and
+phone widths (no page overflow; every page has an h1). SC-3: none of the old palette hex values remain in `app`,
+`components` or `scout`. Typecheck is clean and 66/66 tests pass. Not verified here: Teams and Members with real data,
+because the dev server has no `DATABASE_URL`, and the signed-in role menu.

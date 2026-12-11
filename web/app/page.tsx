@@ -1,9 +1,11 @@
 "use client";
-// Home: inside the app shell (SpaceBackdrop draws the sky), one search box for teams and events.
+// Home: full screen, outside the app shell. The deep-space scene (black hole and all) with one search box for teams and events.
 // Teams come from FTCScout (by number or name) and open their history page (/teams/1234); events come from
 // FIRST and open the event. Public, like events and matches.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { DeepSpace } from "@/components/ascii/Ascii";
+import { Scramble } from "@/components/ascii/Loader";
 import { AlienShip } from "@/components/AlienShip";
 import { AsciiGlitch } from "@/components/AsciiGlitch";
 import { voyageTo } from "@/components/ascii/Space";
@@ -19,6 +21,8 @@ const where = (l: { city: string | null; state: string | null; country?: string 
 const fmtDate = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString([], { month: "short", day: "numeric" }) : "");
 
 export default function Home() {
+  const [word, setWord] = useState("");
+  useEffect(() => { const id = setTimeout(() => setWord("KALIPSCOUT"), 250); return () => clearTimeout(id); }, []);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -110,15 +114,19 @@ export default function Home() {
   };
 
   return (
-    <div className="relative">
-      <div className="relative flex flex-col gap-8 pt-2 md:pt-6 pb-16">
-        <div className="max-w-[640px]">
-          <div className="lbl">Vision scouting for FTC</div>
-          <h1 className="mt-3 mb-0 text-[40px] md:text-[52px] font-extrabold display leading-[1.02] tracking-[-0.04em]">Find a team or event</h1>
+    <main className="fixed inset-0 bg-canvas overflow-hidden">
+      <DeepSpace />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(11_11_16/0.6),transparent_70%)]" />
+      <div className="relative h-full flex flex-col items-center px-4 pt-[16vh] gap-7 overflow-y-auto pb-16">
+        <div className="text-center">
+          <h1 className="display text-[clamp(40px,9vw,80px)] font-extrabold tracking-[0.06em] leading-none text-text min-h-[1em] m-0" aria-label="KalipScout">
+            <Scramble text={word} ms={1100} />
+          </h1>
+          <p className="lbl mt-4 tracking-[0.3em]">Vision scouting for FTC</p>
         </div>
 
-        <div className="w-full max-w-[640px] -mt-2">
-          <div ref={bar} className={`relative rounded-[20px] bg-card border-2 border-control-border shadow-[0_4px_0_var(--color-ink)] ${gulp ? "ufo-gulp" : ""} ${glitch ? "ufo-shake" : ""}`}>
+        <div className="w-full max-w-[600px]">
+          <div ref={bar} className={`relative rounded-[20px] bg-card/90 backdrop-blur-md border-2 border-control-border shadow-[0_4px_0_var(--color-ink),0_30px_80px_rgb(0_0_0/.55)] focus-within:border-primary ${gulp ? "ufo-gulp" : ""} ${glitch ? "ufo-shake" : ""}`}>
             <label className="flex items-center gap-3 h-[60px] px-5">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden className="text-primary shrink-0"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4-4" /></svg>
               <input ref={input} autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
@@ -150,7 +158,7 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-[14px] text-text-label -mt-3">
+        <div className="flex flex-wrap items-center justify-center gap-2 text-[14px] text-text-label -mt-3">
           Try
           {["23346", "San Diego league", "USCAFFFAQ"].map((x) => (
             <button key={x} onClick={() => { setQ(x); input.current?.focus(); }}
@@ -158,8 +166,8 @@ export default function Home() {
           ))}
         </div>
 
-        <nav className="flex flex-wrap gap-3">
-          <Link href="/events" className="pressable btn btn-primary h-11">Browse events by week →</Link>
+        <nav className="flex flex-wrap justify-center gap-3">
+          <Link href="/events" className="pressable btn btn-primary h-11">Browse events →</Link>
           {guest ? <a href="/login" className="pressable btn btn-secondary h-11">Sign in to scout →</a>
             : t && <>
               <Link href="/scout" className="pressable btn btn-secondary h-11">Scout →</Link>
@@ -168,6 +176,6 @@ export default function Home() {
         </nav>
       </div>
       <AlienShip into={bar} onSwallow={() => setGulp(true)} onSwallowed={swallowed} onBump={bump} />
-    </div>
+    </main>
   );
 }

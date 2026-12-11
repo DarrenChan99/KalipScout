@@ -48,7 +48,7 @@ export function Home() {
         <nav className="recent" aria-label="Recent events">
           <span className="label">Recent</span>
           {recent.map((r) => (
-            <button key={r.season + r.code} className="chipbtn pressable" onClick={() => open(r.season, r.code)} data-tip={`${r.code} · ${r.season}`}>{r.name}</button>
+            <button key={r.season + r.code} className="chipbtn pressable" onClick={() => open(r.season, r.code)} data-tip={`${r.name} · ${r.code}`}>{r.name}</button>
           ))}
         </nav>
       )}

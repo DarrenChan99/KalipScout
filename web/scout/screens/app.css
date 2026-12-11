@@ -3,10 +3,10 @@
 /* ---- Events / Home (board J) ---- */
 .ks .pagehead .display { font: 800 56px/1 var(--display); letter-spacing: -0.04em; margin: 8px 0 0; }
 .ks .pagehead .label { text-transform: uppercase; letter-spacing: .12em; font-size: 12px; font-weight: 600; }
-.ks .recent { gap: 14px; flex-wrap: nowrap; min-width: 0; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); scrollbar-width: none; padding: 0 0 4px; }
+.ks .recent { gap: 14px; flex-wrap: nowrap; min-width: 0; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); scrollbar-width: none; padding: 4px 4px 6px; }
 .ks .recent::-webkit-scrollbar { display: none; }
 .ks .recent .label { flex: none; text-transform: uppercase; letter-spacing: .12em; }
-.ks .recent .chipbtn { flex: none; height: 34px; border-radius: 999px; font-size: 14px; font-weight: 600; color: #E4E4E7; box-shadow: 0 0 0 2px #2E2E35, 0 3px 0 2px var(--color-ink); margin: 0 2px 3px; }
+.ks .recent .chipbtn { flex: none; height: 34px; border-radius: 999px; font-size: 14px; font-weight: 600; color: #E4E4E7; box-shadow: 0 0 0 2px #2E2E35, 0 3px 0 2px var(--color-ink); margin: 0 2px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; line-height: 34px; padding: 0 14px; }
 .ks .chipsel select, .ks .chipsel .selbtn, .ks .chipbtn:not(.recent .chipbtn) { height: 38px; border-radius: 12px; font-weight: 600; color: #D4D4D8; box-shadow: inset 0 0 0 2px #2E2E35; }
 .ks .chipbtn.on { background: #2A2540; color: #E0D8FF; box-shadow: inset 0 0 0 2px #6C5BC0; }
 .ks .chipbtn.on:not(.recent .chipbtn)::before { content: '✓ '; }

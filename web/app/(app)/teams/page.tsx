@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import Link from "next/link";
 import { hasDb, listTeams } from "@/lib/db";
-import { NoDb } from "@/components/ui";
 import { epaColor } from "@/scout/lib/sim";
+import { ScoutLeaderboard } from "@/scout/Root";
 
 const f1 = (n: number) => n.toFixed(1);
 const rate = (r: number | null) => (r == null ? "[—]" : `${Math.round(r * 100)}%`);
@@ -15,21 +15,23 @@ export default function Page() {
 
 async function Teams() {
   await connection(); // DB rows change at runtime: never prerender a build-time snapshot
-  if (!hasDb()) return <><h1 className="mb-6 text-[44px] md:text-[60px] font-extrabold display leading-none tracking-[-0.04em]">Teams</h1><NoDb /></>;
-  const rows = await listTeams();
+  // World leaderboard first (FTCScout, any season); then our own vision numbers, when there's a database.
+  const rows = hasDb() ? await listTeams() : [];
   const top = Math.max(1, ...rows.map((r) => r.points ?? 0));
   const matches = rows.reduce((a, r) => a + r.matches, 0);
   const num = "num text-right";
   return (
     <>
       <header className="mb-6 md:mb-7">
-        <div className="text-[14px] text-text-label">From your recorded matches · vision</div>
+        <div className="text-[14px] text-text-label">World leaderboard · our videos</div>
         <h1 className="mt-2.5 text-[44px] md:text-[60px] font-extrabold display leading-none tracking-[-0.04em]">Teams</h1>
-        <p className="mt-3 text-[15px] text-text-secondary">Per-match averages from vision. Sorted by estimated points (pollen 2.5, nectar 5).</p>
+        <p className="mt-3 text-[15px] text-text-secondary">Every FTC team in the world by season, then the teams we've recorded on video.</p>
       </header>
-      <section className="card !rounded-3xl" aria-label="Vision stats by team">
+      <ScoutLeaderboard />
+      {hasDb() && (
+      <section className="card !rounded-3xl mt-8" aria-label="Vision stats by team">
         <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1 px-5 py-[18px]">
-          <h2 className="text-[22px] font-bold display">Vision stats</h2>
+          <h2 className="text-[22px] font-bold display">From our videos</h2>
           <span className="text-[14px] text-text-secondary"><b className="num text-text">{rows.length}</b> teams · <b className="num text-text">{matches}</b> matches processed</span>
         </div>
         <div className="overflow-x-auto">
@@ -76,6 +78,7 @@ async function Teams() {
         </div>
         <p className="px-5 py-3.5 text-[13px] text-text-label">Counts come from the Mac worker. Open a team for its matches and shot clips.</p>
       </section>
+      )}
     </>
   );
 }

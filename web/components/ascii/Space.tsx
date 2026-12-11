@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { mount } from "ascii.rest";
 import { ambient, type Ambient } from "./ambient";
+import { hoverBold } from "./hover";
 
 const CELL_W = 8;
 const FADE_MS = 2000;
@@ -38,7 +39,7 @@ function AmbientLayer({ kind, shown }: { kind: Ambient; shown: boolean }) {
       const canvas = document.createElement("canvas");
       canvas.setAttribute("aria-hidden", "true");
       el.append(canvas);
-      stop = mount(canvas, ambient(kind, cols, rows));
+      stop = mount(canvas, hoverBold(ambient(kind, cols, rows), canvas)); // bold around the cursor
     };
     build();
     const ro = new ResizeObserver(() => { clearTimeout(timer); timer = window.setTimeout(build, 200); });

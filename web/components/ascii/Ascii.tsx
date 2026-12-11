@@ -5,6 +5,7 @@
 import { useEffect, useRef } from "react";
 import { mount } from "ascii.rest";
 import { deepSpace } from "./deepSpace";
+import { hoverBold } from "./hover";
 
 const CELL_W = 8; // px per column; rows are 2× as tall
 
@@ -22,7 +23,7 @@ export function DeepSpace({ compact = false, className = "" }: { compact?: boole
       const canvas = document.createElement("canvas");
       canvas.setAttribute("aria-hidden", "true");
       el.append(canvas);
-      stop = mount(canvas, deepSpace(cols, rows, { compact }));
+      stop = mount(canvas, hoverBold(deepSpace(cols, rows, { compact }), canvas)); // bold around the cursor
     };
     build();
     const ro = new ResizeObserver(() => { clearTimeout(timer); timer = window.setTimeout(build, 200); });

@@ -21,8 +21,8 @@ function FramingGuide() {
       <polygon points={c.map((p) => p.join(",")).join(" ")} fill="rgb(255 255 255 / .03)" stroke="rgb(255 255 255 / .55)" strokeWidth={1.5} strokeDasharray="6 6" />
       {c.map(([x, y], i) => (
         <g key={i} transform={`translate(${x},${y})`}>
-          <circle r={11} fill="none" stroke="#fff" strokeWidth={1.5} />
-          <circle r={2.5} fill="#fff" />
+          <circle r={13} fill="rgb(199 184 255 / .14)" stroke="#C7B8FF" strokeWidth={2} />
+          <circle r={3} fill="#C7B8FF" />
         </g>
       ))}
     </svg>
@@ -41,8 +41,8 @@ const STATUS: Record<JobStatus, { label: string; cls: string; style?: React.CSSP
 /** `live`: the worker is beating for this job right now. Only then does the orb move, so a stuck job never looks busy. */
 export function StatusPill({ status, live = false }: { status: JobStatus; live?: boolean }) {
   const s = STATUS[status];
-  const busy = live && (status === "fetching" || status === "processing");
-  return <span className={s.cls} style={s.style}>{busy && <PillOrb orb={status === "fetching" ? "searching" : "working"} />}{s.label}</span>;
+  const busy = live && (status === "uploading" || status === "fetching" || status === "processing");
+  return <span className={s.cls} style={s.style}>{busy && <PillOrb orb={status === "fetching" ? "searching" : status === "uploading" ? "breathing" : "working"} />}{s.label}</span>;
 }
 
 const ytId = (u: string) => {
@@ -87,7 +87,7 @@ function Player({ source, timeRef }: { source: Source; timeRef: React.RefObject<
     return () => { gone = true; p?.destroy(); };
   }, [source, timeRef]);
   return (
-    <div className="relative rounded-[var(--radius-card)] overflow-hidden aspect-video bg-black ring-1 ring-hairline">
+    <div className="relative rounded-[22px] overflow-hidden aspect-video bg-black border-2 border-hairline">
       {source.kind === "upload"
         ? <video ref={video} src={source.src} controls playsInline preload="metadata" className="absolute inset-0 w-full h-full" />
         : <div className="absolute inset-0 [&>iframe]:w-full [&>iframe]:h-full"><div ref={yt} /></div>}
@@ -187,59 +187,59 @@ export function Recorder({ tag }: { tag: MatchTag }) {
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-4 lg:gap-6 items-start">
       <div className="space-y-4">
         {source ? <Player source={source} timeRef={timeRef} /> : (
-          <div className="relative rounded-[var(--radius-card)] overflow-hidden aspect-[4/3] sm:aspect-[64/27] bg-[radial-gradient(120%_90%_at_50%_100%,#24232E_0%,#0E0E13_70%)] ring-1 ring-hairline">
+          <div className="relative rounded-[22px] overflow-hidden aspect-[4/3] sm:aspect-video bg-[radial-gradient(120%_90%_at_50%_100%,#2A2638_0%,#141417_60%)] border-2 border-hairline">
             <FramingGuide />
-            <div className="absolute top-3 left-3 right-3 flex justify-between text-[12px]">
-              <span className="glass rounded-full px-2.5 h-7 inline-flex items-center gap-1.5 text-text-body">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2v6M8 22l4-14 4 14M6 22h12" /></svg>
-                Tripod · low side view
-              </span>
-              <span className="glass rounded-full px-2.5 h-7 inline-flex items-center num text-text-body">1080p · 30</span>
-            </div>
+            <span className="absolute top-3.5 left-3.5 px-3 py-1 rounded-full bg-[rgb(14_14_16/.75)] border-[1.5px] border-[#3A3A42] num text-[13px] font-semibold">1080p · 30</span>
+            <p className="absolute left-3.5 right-3.5 top-14 sm:top-3.5 sm:left-40 sm:ml-auto sm:max-w-[460px] px-3.5 py-2 rounded-xl bg-[rgb(14_14_16/.78)] text-[13px] sm:text-[14px] text-text-body text-center">
+              Line up all four field corners with the circles, audience side nearest you. Hold landscape.
+            </p>
           </div>
         )}
-        {!source && <p className="-mt-1 text-[13px] text-text-secondary">Line up all four field corners with the circles, audience side nearest you. Hold landscape.</p>}
 
         <div className="flex flex-wrap items-center gap-3">
-          <label className="pressable btn btn-primary h-14 px-6 rounded-full text-[16px] cursor-pointer flex-1 sm:flex-none justify-center">
-            <span className="w-4 h-4 rounded-full bg-white" />
+          <label className="pressable btn btn-primary h-14 px-7 rounded-full text-[17px] cursor-pointer flex-1 sm:flex-none justify-center">
+            <span className="w-3.5 h-3.5 rounded-full bg-on-primary" />
             Record match
             <input type="file" accept="video/*" capture="environment" className="sr-only" onChange={(ev) => pickFile(ev.target.files?.[0])} />
           </label>
-          <label className="pressable btn btn-secondary h-14 px-5 rounded-full cursor-pointer">
+          <label className="pressable btn btn-secondary h-[52px] px-5 rounded-full cursor-pointer">
             <Icon k="up" size={18} />Choose video
             <input type="file" accept="video/*" className="sr-only" onChange={(ev) => pickFile(ev.target.files?.[0])} />
           </label>
-        </div>
-        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); loadUrl(); }}>
+        <form className="flex gap-2 flex-1 basis-[260px] min-w-0" onSubmit={(e) => { e.preventDefault(); loadUrl(); }}>
           <label className="sr-only" htmlFor="yt">YouTube link</label>
           <input id="yt" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="…or paste a YouTube link"
-            className="flex-1 min-w-0 h-11 px-3 rounded-[var(--radius-control)] bg-inset ring-1 ring-hairline text-[14px]" inputMode="url" />
-          <button className="pressable btn btn-secondary h-11 px-4" type="submit">Load</button>
+            className="flex-1 min-w-0 h-[46px] px-3.5 rounded-xl bg-inset border-2 border-control-border text-[15px]" inputMode="url" />
+          <button className="pressable btn btn-secondary h-[42px] px-4" type="submit">Load</button>
         </form>
+        </div>
         {error && <p role="alert" className="text-[13px] text-bad">{error}</p>}
 
         {source && (
-          <section className="card p-5 space-y-3" aria-label="Mark matches">
-            <div className="flex items-center justify-between gap-3">
+          <section className="card !rounded-3xl" aria-label="Mark matches">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-[18px] pb-3">
               <div>
-                <h2 className="text-[15px] font-semibold">Mark matches</h2>
-                <p className="label">Pause on the moment AUTO starts, then mark it. One video can hold several matches.</p>
+                <h2 className="text-[22px] font-bold display">Mark matches</h2>
+                <p className="mt-1 text-[14px] text-text-secondary">Pause on the moment AUTO starts, then mark it. One video can hold several matches.</p>
               </div>
-              <button className="pressable btn btn-primary h-10 px-4 shrink-0" onClick={mark}>Mark AUTO start</button>
+              <button className="pressable btn btn-primary shrink-0" onClick={mark}>Mark AUTO start</button>
             </div>
             {marks.length > 0 && (
-              <ul className="space-y-2">
+              <div role="table" aria-label="Marked matches">
+                <div role="row" className="lbl grid grid-cols-[84px_56px_minmax(0,1fr)_28px] gap-3 px-5 py-2 border-y-2 border-raised">
+                  <span>Match</span><span>At</span>
+                  <span>Robots · <span className="text-[#FF7C80]">R1 R2</span> <span className="text-[#6CB6FF]">B1 B2</span></span><span />
+                </div>
                 {marks.map((m, i) => (
-                  <li key={i} className="grid grid-cols-[64px_88px_minmax(0,1fr)_32px] gap-2 items-center">
-                    <span className="num text-[13px]">{clock(m.start_s)}</span>
+                  <div role="row" key={i} className="grid grid-cols-[84px_56px_minmax(0,1fr)_28px] gap-3 items-center min-h-[54px] px-5 border-b border-divider">
                     <input aria-label={tag.practice ? "Session name" : "Match"} list="sched" value={m.match} placeholder={tag.practice ? "name" : "Q12"} maxLength={16}
                       onChange={(e) => { const s = byName.get(e.target.value.trim().toUpperCase()); setMark(i, { match: e.target.value, ...(s ? { teams: teamsOf(s) } : {}) }); }}
-                      className="num h-9 px-2 rounded-[var(--radius-control)] bg-inset ring-1 ring-hairline text-[13px]" />
-                    <div className={`grid gap-1 ${tag.practice ? "grid-cols-[44px_repeat(4,minmax(0,1fr))]" : "grid-cols-4"}`}>
+                      className="num h-9 min-w-0 px-2 rounded-lg bg-inset border-2 border-control-border text-[14px] font-bold" />
+                    <span className="num text-[14px] text-text-secondary">{clock(m.start_s)}</span>
+                    <div className={`grid gap-1.5 ${tag.practice ? "grid-cols-[48px_repeat(4,minmax(0,1fr))]" : "grid-cols-4"}`}>
                       {tag.practice && (
                         <select aria-label="Robots in this video" value={m.robots} onChange={(e) => setMark(i, { robots: Number(e.target.value) })}
-                          className="num h-9 px-1 rounded-[var(--radius-control)] bg-inset ring-1 ring-hairline text-[12px]">
+                          className="num h-9 px-1 rounded-lg bg-inset border-2 border-control-border text-[12px]">
                           {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
                         </select>
                       )}
@@ -247,16 +247,16 @@ export function Recorder({ tag }: { tag: MatchTag }) {
                         <input key={k} aria-label={["R1", "R2", "B1", "B2"][k]} value={t} inputMode="numeric"
                           placeholder={tag.practice ? (k < m.robots ? "#?" : "") : "—"} disabled={tag.practice && k >= m.robots}
                           onChange={(e) => setMark(i, { teams: m.teams.map((x, j) => (j === k ? e.target.value.replace(/\D/g, "") : x)) })}
-                          className="num h-9 min-w-0 px-1.5 rounded-[var(--radius-control)] bg-inset ring-1 ring-hairline text-[12px] disabled:opacity-30"
-                          style={{ boxShadow: `inset 3px 0 0 var(--color-${k < 2 ? "red" : "blue"})` }} />
+                          className={`num h-9 min-w-0 px-1.5 rounded-lg border-0 text-center text-[14px] font-semibold placeholder:opacity-50 disabled:opacity-30 ${k < 2 ? "bg-red/15 text-[#FF9A9D]" : "bg-blue/15 text-[#8CC8FF]"}`} />
                       ))}
                     </div>
-                    <button aria-label={`Remove mark at ${clock(m.start_s)}`} className="pressable h-8 w-8 rounded-full text-text-secondary hover:text-text"
+                    <button aria-label={`Remove mark at ${clock(m.start_s)}`} className="pressable h-7 w-7 rounded-full text-text-secondary hover:text-text"
                       onClick={() => setMarks((ms) => ms.filter((_, j) => j !== i))}>×</button>
-                  </li>
+                  </div>
                 ))}
-              </ul>
+              </div>
             )}
+            <div className="p-5 pt-4 space-y-3">
             <datalist id="sched">{tag.schedule.map((s) => <option key={s.n} value={`Q${s.n}`} />)}</datalist>
             <button className="pressable btn btn-primary w-full justify-center h-11" disabled={!ready} onClick={submit}>
               {busy ?? `Analyze ${marks.length || ""} match${marks.length === 1 ? "" : "es"}`}
@@ -269,46 +269,50 @@ export function Recorder({ tag }: { tag: MatchTag }) {
                     <span>{pct >= 100 ? "Upload finished, handing it to the Mac…" : "Uploading video · keep this tab open"}</span>
                     <span className="num">{pct}% · {mb(progress.loaded)} / {mb(progress.total)} MB</span>
                   </p>
-                  <div className="h-1 rounded-full bg-inset overflow-hidden" role="progressbar" aria-label="Upload" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-                    <div className="h-full bg-action rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${pct}%` }} />
+                  <div className="h-1.5 rounded-full bg-inset overflow-hidden" role="progressbar" aria-label="Upload" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                    <div className="h-full bg-primary rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${pct}%` }} />
                   </div>
                 </div>
               );
             })()}
+            </div>
           </section>
         )}
       </div>
 
       <aside className="space-y-4">
-        <section className="card p-5">
-          <h2 className="text-[15px] font-semibold mb-3">{tag.practice ? "Practice" : "Event"}</h2>
+        <section className="tile p-5">
+          <div className="lbl">{tag.practice ? "Practice" : "Event"}</div>
           {tag.practice ? (
-            <p className="text-[14px] text-text-secondary">
+            <p className="mt-2 text-[14px] text-text-secondary">
               No event or schedule. Pick how many robots are in each video (1-4); team numbers are optional.
-              Practice never changes team stats. <Link className="text-link" href="/record">Back to event matches</Link>
+              Practice never changes team stats. <Link className="text-link font-semibold" href="/record">Back to event matches</Link>
             </p>
           ) : (
-            <dl className="space-y-3 text-[14px]">
-              <Field label="Event" value={tag.eventName} />
-              <Field label="Schedule" value={<span className="num">{tag.schedule.length} quals</span>} />
-            </dl>
+            <>
+              <div className="mt-1.5 text-[18px] font-bold display">{tag.eventName}</div>
+              <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-1.5 text-[14px]">
+                <dt className="text-text-label">Code</dt><dd className="num m-0">{tag.eventCode}</dd>
+                <dt className="text-text-label">Schedule</dt><dd className="m-0"><b className="num">{tag.schedule.length}</b> quals</dd>
+              </dl>
+              <Link className="text-link text-[14px] font-semibold mt-3.5 inline-block" href="/record?practice=1">Practice video (no event) →</Link>
+            </>
           )}
-          {!tag.practice && <Link className="text-link text-[13px] mt-3 inline-block" href="/record?practice=1">Practice video (no event) →</Link>}
-          <p className="label mt-4">The Mac worker downloads, analyzes and posts stats. Videos are unlisted links, kept for the newest 25 matches plus pinned ones.</p>
+          <p className="label !normal-case !tracking-normal !font-normal mt-4">The Mac worker downloads, analyzes and posts stats. Videos are unlisted links, kept for the newest 25 matches plus pinned ones.</p>
         </section>
 
-        <section className="card p-5">
-          <h2 className="text-[15px] font-semibold mb-3">Recent uploads</h2>
-          {jobs === null ? <p className="label">Loading…</p> : jobs.length === 0 ? <p className="label">Nothing yet.</p> : (
-            <ul className="space-y-3.5">
+        <section className="card !rounded-3xl" aria-label="Recent uploads">
+          <h2 className="text-[18px] font-bold display px-5 pt-[18px] pb-2.5">Recent uploads</h2>
+          {jobs === null ? <p className="label px-5 pb-5">Loading…</p> : jobs.length === 0 ? <p className="label px-5 pb-5">Nothing yet.</p> : (
+            <ul>
               {jobs.map((j) => (
-                <li key={j.id}>
-                  <Link href={`/record/${j.id}`} className="flex items-start justify-between gap-3 group">
+                <li key={j.id} className="border-t border-divider hover:bg-row-hover">
+                  <Link href={`/record/${j.id}`} className="flex items-center justify-between gap-3 group px-5 py-3">
                     <div className="min-w-0">
-                      <div className="text-[14px] truncate group-hover:underline">{j.matches.map((m) => m.match).join(", ")} · {j.event}</div>
-                      <div className="label truncate">{j.source === "youtube" ? "YouTube" : "Upload"} · {new Date(j.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
+                      <div className="text-[15px] font-bold truncate">{j.matches.map((m) => m.match).join(", ")} · {j.event}</div>
+                      <div className="text-[12px] text-text-label truncate">{j.source === "youtube" ? "YouTube" : "Upload"} · {new Date(j.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
                     </div>
-                    <StatusPill status={j.status} live={!!j.worker_at && Date.now() - Date.parse(j.worker_at) < 45_000} />
+                    <StatusPill status={j.status} live={(!!j.worker_at && Date.now() - Date.parse(j.worker_at) < 45_000) || (j.status === "uploading" && Date.now() - Date.parse(j.created_at) < 30 * 60_000)} />
                   </Link>
                 </li>
               ))}
@@ -316,15 +320,6 @@ export function Recorder({ tag }: { tag: MatchTag }) {
           )}
         </section>
       </aside>
-    </div>
-  );
-}
-
-function Field({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-3 h-10 px-3 rounded-[var(--radius-control)] bg-inset ring-1 ring-hairline">
-      <dt className="label">{label}</dt>
-      <dd className="truncate">{value}</dd>
     </div>
   );
 }

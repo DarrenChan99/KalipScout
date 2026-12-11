@@ -139,8 +139,8 @@ function SeasonView({ h, n, of }: { h: HistSeason; n: number; of: number | null 
           <div className="card-head"><h2>Awards</h2><span className="muted small">{h.awards.length}</span></div>
           <p className="legend label awlegend">{[['honor', 'Top honor'], ['robot', 'Engineering'], ['people', 'Team and people'], ['silver', 'Other']].map(([t, l]) => <span key={t} className={`tone-${t}`}><i className="sq" />{l}</span>)}</p>
           <ul className="th-awards">{h.awards.map((a, i) => {
-            const { icon, tone } = awardLook(a.type);
-            return <li key={i} className={`tone-${tone}`}><span className="icontile"><Icon k={icon} size={22} /></span><span><b>{a.name}</b><span className="muted small">{a.event}</span></span></li>;
+            const { icon, color } = awardLook(a.type);
+            return <li key={i} style={{ ['--tone' as string]: color }}><span className="icontile"><Icon k={icon} size={22} /></span><span><b>{a.name}</b><span className="muted small">{a.event}</span></span></li>;
           })}</ul>
         </section>
       )}
@@ -169,7 +169,7 @@ function EventBlock({ e, n, season, pred }: { e: HistEvent; n: number; season: n
           {e.opr && <span data-tip={`Auto ${f1(e.opr.auto)} · TeleOp with endgame ${f1(e.opr.tot - e.opr.auto)}`}><span className="label">OPR</span> <b className="num">{f1(e.opr.tot)}</b></span>}
         </div>
       </div>
-      {e.awards.length > 0 && <p className="pad th-evawards">{e.awards.map((a, i) => <span key={i} className={`pill tone-${awardLook(a.type).tone}`}><Icon k={awardLook(a.type).icon} size={16} />{a.name}</span>)}</p>}
+      {e.awards.length > 0 && <p className="pad th-evawards">{e.awards.map((a, i) => <span key={i} className="pill tone-x" style={{ ['--tone' as string]: awardLook(a.type).color }}><Icon k={awardLook(a.type).icon} size={16} />{a.name}</span>)}</p>}
       {e.matches.length === 0 ? <p className="pad muted small th-none">{played ? '' : 'No match results yet.'}</p> : (
         <div className="scroll">
           <table className="data th-matches">

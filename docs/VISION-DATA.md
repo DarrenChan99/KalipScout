@@ -18,9 +18,15 @@ change the code, then this file. All times are match time, where `t = 0` is the 
 
 1. **Robots:** YOLO + ByteTrack (`imgsz 1280`, `conf 0.15`, MPS). Each robot box joins a track by tracker id.
    Every 0.5 s a track gets an **alliance hint** from bumper pixels: saturated red vs blue, at least 2% of the box, and 2× dominance.
+   Robot boxes whose bottom-center maps outside the field (grown 6 in, `calib.FieldMask.robot_ok`) are dropped before
+   they join a track: robots on a bench, people.
 2. **Balls**, from two sources merged into one list:
    - Color+motion: HSV ranges (`balls.HSV`), AND a frame difference above 25 gray levels, with blob radius 2–30 px and aspect ratio ≤ 4.
    - YOLO ball classes. A YOLO box replaces any color blob within 2 radii.
+   - Field mask (`FieldMask.ball_ok`): a ball is kept only if there is field at or below it in its image column (+10 px).
+     A ball can be in the air, so its floor projection means nothing. One camera can't tell a ball on the floor beside a
+     slanted side wall from one in the air above it, so the mask only drops balls in columns with no field and balls
+     below a near wall that's in shot. `--debug` draws the mask outline in green.
 3. **Arc tracker** (`shots.ArcTracker`): drops balls inside any robot box (held balls, bumpers). Links each ball to an
    existing flight by greedy nearest neighbor (gate 60 px on the 2nd point, then 30 + 0.8·speed px, with a +25 px penalty for a
    color mismatch). A flight ends after a 0.15 s gap.
@@ -41,17 +47,18 @@ change the code, then this file. All times are match time, where `t = 0` is the 
 | Leave | Position at t = 30 is > 12 in from every wall. `null` if the robot wasn't seen within 1.5 s | — |
 | Auto / teleop park | Position at t = 30 / t = 158 inside the alliance loading zone ± 6 in. `null` if not seen | — |
 | Est. points | 2.5 × pollen scored + 5 × nectar scored (`game.POINTS`). Tip value is already spread across the pollen; leave and park aren't counted. ⚠ Nectar = 5 is an estimate | — |
-| Coverage | `tracked_pct` = share of 0.2 s buckets in 0–158 s with a position | `low_tracking` if < 70% |
+| Coverage | `tracked_pct` = share of 0.2 s buckets in 0–158 s with a position | `low_tracking` if < 70%; `out_of_shot` instead when `field_visible` < 0.9 |
 | Auto path | Samples with t ≤ 30. Blue is rotated 180° onto the red side so routines overlay | — |
 
 ## Output: `out/<event>/<match>.json` (`schema: 1`)
 
-- Top level: `event, match, camera, video, video_offset_s, fps, width, height, processed_at, model, teams{slot: team}`.
+- Top level: `event, match, camera, video, video_offset_s, fps, width, height, processed_at, model, teams{slot: team}, field_visible`
+  (share of the field floor inside the frame, 0-1; the Calibration screen shows the same number).
 - `tips.{red,blue}[]`: `{t, period, conf}`. **Alliance-level; tips are not attributed to a robot.**
 - `shots[]`: `{id, t, slot, team, kind, ball, scored, hive, period, conf, pts[[t,x,y]...]}`. `pts` are in image pixels (for the overlay).
 - `robots[]` (always 4): `{slot, team, alliance, leave, auto_park, teleop_park, tracked_pct, est_points, launched{pollen,nectar},
   scored{pollen,nectar}, auto_launched, auto_scored, samples[[t,x,y]], auto_path, boxes[[t,x1,y1,x2,y2]] every 0.2 s}`.
-- `flags[]`: `{t, kind, slot?, msg}`, where kind is one of `rebind | late_fill | low_tracking | unattributed_shots | auto_assigned | shot_flood` (> 400 shots: moving camera or bad HSV).
+- `flags[]`: `{t, kind, slot?, msg}`, where kind is one of `rebind | late_fill | low_tracking | out_of_shot | unattributed_shots | auto_assigned | shot_flood` (> 400 shots: moving camera or bad HSV).
 
 ## Into Postgres (`kscout sync`)
 

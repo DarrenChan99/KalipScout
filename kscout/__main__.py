@@ -21,8 +21,13 @@ def main(argv=None):
     a = sub.add_parser("sample", help="evenly spaced frames for labeling -> data/frames")
     a.add_argument("videos", type=Path, nargs="+")
     a.add_argument("--n", type=int, default=400)
+    a.add_argument("--out", type=Path, default=Path("data/frames"))
 
-    sub.add_parser("prelabel", help="YOLO-World boxes for data/frames -> data/prelabel.json (Label Studio import)")
+    a = sub.add_parser("prelabel", help="boxes for a frames dir -> Label Studio import JSON (YOLO-World unless --model)")
+    a.add_argument("--model", type=Path, help="e.g. models/round3.pt; default: YOLO-World prompts")
+    a.add_argument("--frames", type=Path, default=Path("data/frames"))
+    a.add_argument("--out", type=Path, default=Path("data/prelabel.json"))
+    a.add_argument("--conf", type=float, help="default 0.05 YOLO-World, 0.25 with --model")
 
     a = sub.add_parser("dataset", help="merge a YOLO export (Label Studio / Roboflow) into data/dataset")
     a.add_argument("src", type=Path)
@@ -90,10 +95,10 @@ def main(argv=None):
         cut(x.video, x.start, x.event, x.match, x.fps)
     elif x.cmd == "sample":
         from .video import sample
-        sample(x.videos, x.n)
+        sample(x.videos, x.n, x.out)
     elif x.cmd == "prelabel":
         from .label import prelabel
-        prelabel()
+        prelabel(x.frames, x.out, x.model, x.conf)
     elif x.cmd == "dataset":
         from .label import add_dataset
         add_dataset(x.src, dict(kv.split("=", 1) for kv in x.map.split(",")))

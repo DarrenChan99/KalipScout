@@ -22,3 +22,14 @@ test("zone covers cells that stick out of the hive box", () => {
   const z = hiveZone([100, 100, 200, 200], [90, 150, 120, 180], [150, 150, 230, 260], 1600);
   assert.deepEqual(z, [60, 70, 260, 290]);
 });
+
+test("visible share: whole field in frame is 1, field half below the frame is about half", async () => {
+  const { visibleShare } = await import("../lib/calib.ts");
+  const { solveHomography } = await import("../lib/homography.ts");
+  const F: [number, number][] = [[0, 0], [144, 0], [144, 144], [0, 144]];
+  const full = solveHomography(F, [[0, 360], [640, 360], [640, 0], [0, 0]]);
+  assert.ok(visibleShare(full, 640, 360) > 0.99);
+  const half = solveHomography(F, [[0, 720], [640, 720], [640, 0], [0, 0]]);
+  const v = visibleShare(half, 640, 360);
+  assert.ok(v > 0.45 && v < 0.55, String(v));
+});

@@ -58,6 +58,7 @@ export type MatchData = {
   shots: Shot[];
   robots: Robot[];
   flags: Flag[];
+  field_visible?: number; // share of the field the camera sees (spec 011); missing on older runs
 };
 
 export type Box = [number, number, number, number];

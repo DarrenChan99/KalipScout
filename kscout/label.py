@@ -12,30 +12,42 @@ PROMPTS = ["toy car", "yellow ball", "red ball", "blue ball"]
 
 
 def prelabel(frames: Path = Path("data/frames"), out: Path = Path("data/prelabel.json"),
-             conf: float = 0.05) -> None:
-    """YOLO-World boxes -> Label Studio import JSON (predictions the labeler just fixes)."""
-    from ultralytics import YOLOWorld
+             model: Path | None = None, conf: float | None = None) -> None:
+    """Boxes -> Label Studio import JSON (predictions the labeler just fixes).
+    No `model`: YOLO-World with PROMPTS. With `model` (e.g. models/round3.pt): its classes, matched to ours by name."""
+    from ultralytics import YOLO, YOLOWorld
 
-    model = YOLOWorld("yolov8s-worldv2.pt")
-    model.set_classes(PROMPTS)
+    data_root = frames.resolve().parent
+    while data_root.name != "data":  # Label Studio local-files storage is rooted at the repo's data/ dir
+        if data_root == data_root.parent:
+            raise SystemExit(f"{frames} must be inside data/ so Label Studio can serve it")
+        data_root = data_root.parent
+    if model is None:
+        m, version, conf = YOLOWorld("yolov8s-worldv2.pt"), "yolo-world", 0.05 if conf is None else conf
+        m.set_classes(PROMPTS)
+        cls = {i: c for i, c in enumerate(game.CLASSES)}
+    else:
+        m, version, conf = YOLO(str(model)), model.stem, 0.25 if conf is None else conf
+        cls = {i: n for i, n in m.names.items() if n in game.CLASSES}
     tasks = []
     imgs = sorted(frames.glob("*.jpg"))
     for img in imgs:
-        r = model.predict(str(img), conf=conf, imgsz=1280, verbose=False)[0]
+        r = m.predict(str(img), conf=conf, imgsz=1280, verbose=False)[0]
         h, w = r.orig_shape
         results = []
         for (x1, y1, x2, y2), c, s in zip(r.boxes.xyxy.tolist(), r.boxes.cls.tolist(), r.boxes.conf.tolist()):
+            if int(c) not in cls:
+                continue
             results.append({
                 "from_name": "label", "to_name": "image", "type": "rectanglelabels", "score": s,
                 "original_width": w, "original_height": h,
                 "value": {"x": 100 * x1 / w, "y": 100 * y1 / h, "width": 100 * (x2 - x1) / w,
-                          "height": 100 * (y2 - y1) / h, "rectanglelabels": [game.CLASSES[int(c)]]},
+                          "height": 100 * (y2 - y1) / h, "rectanglelabels": [cls[int(c)]]},
             })
-        # Served by Label Studio local-files storage rooted at the repo's data/ dir.
-        tasks.append({"data": {"image": f"/data/local-files/?d={img.relative_to(frames.parent)}"},
-                      "predictions": [{"model_version": "yolo-world", "result": results}]})
+        tasks.append({"data": {"image": f"/data/local-files/?d={img.resolve().relative_to(data_root)}"},
+                      "predictions": [{"model_version": version, "result": results}]})
     out.write_text(json.dumps(tasks))
-    print(f"{len(tasks)} tasks -> {out}")
+    print(f"{len(tasks)} tasks ({sum(len(t['predictions'][0]['result']) for t in tasks)} boxes, {version}) -> {out}")
 
 
 def add_dataset(src: Path, mapping: dict[str, str], dst: Path = Path("data/dataset"),

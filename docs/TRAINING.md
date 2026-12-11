@@ -72,3 +72,16 @@ uv run kscout sync                       # out/**.json -> Neon; Teams page ranks
 `--auto` assigns robots by bumper colour and left-to-right order. At the event, with someone at the laptop,
 leave it off and use the click window. `--reassign` throws away the cached assignment from the previous model's run.
 Q17/Q18/P1 are handheld clips, so positions drift. Judge the model on shots and debug video, not leave/park.
+
+## Round 4: garage practice frames (spec 011)
+
+```bash
+D=~/Downloads
+uv run kscout sample $D/IMG_3975.MOV $D/IMG_3976.MOV $D/IMG_3977.MOV $D/IMG_3978.MOV $D/IMG_3569.mov $D/IMG_3570.mov \
+  --n 150 --out data/frames4
+uv run kscout prelabel --model models/round3.pt --frames data/frames4 --out data/prelabel4.json
+```
+
+Import `data/prelabel4.json` into the Label Studio project (Import → upload the file; local-files storage is rooted at
+`data/`). Fix the boxes, submit, then `ls-pull` → `dataset` → train as above with `name=r4`. Watch for: yellow clutter
+on shelves and the green/yellow stands boxed as pollen, and robots half-hidden behind the hive.

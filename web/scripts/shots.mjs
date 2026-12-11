@@ -11,7 +11,7 @@ import { join, resolve } from "node:path";
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const base = process.argv[2] ?? "http://localhost:3100";
 const out = resolve(process.env.SHOTS_OUT ?? resolve(import.meta.dirname, "../../docs/ui"));
-const PORT = 9333;
+const PORT = +(process.env.SHOTS_PORT ?? 9333);
 
 // Every screen with a design board (spec 012 SC-1). Event screens use the built-in sample event, so no network.
 const EV = "/events/2026/SAMPLE";
@@ -25,7 +25,7 @@ const ROUTES = [
   ["07-picklist", `${EV}/picklist`],
   ["08-datacheck", `${EV}/data`],
   ["09-sync", `${EV}/sync`],
-  ["10-team-at-event", `${EV}/team/23346`],
+  ["10-team-at-event", `${EV}/team/8167`],
   ["11-match", `${EV}/match/Q1`],
   ["12-scout-start", "/scout"],
   ["13-teams", "/teams"],
@@ -72,11 +72,12 @@ try {
     for (const [name, path] of ROUTES) {
       const loaded = once("Page.loadEventFired");
       await send("Page.navigate", { url: base + path });
-      await loaded;
+      if (!(await Promise.race([loaded.then(() => true), sleep(15000)]))) console.error(`SLOW LOAD ${dir} ${path}`);
       await sleep(800); // fonts + hydration
       const { result } = await send("Runtime.evaluate", {
-        // vs the device width: under mobile emulation innerWidth grows to fit overflowing content
-        expression: `Math.max(document.documentElement.scrollWidth, ...[...document.body.querySelectorAll("*")].map((e) => Math.round(e.getBoundingClientRect().right))) - ${metrics.width}`,
+        // vs the device width: under mobile emulation innerWidth grows to fit overflowing content.
+        // Fixed elements and content inside scroll/clip containers don't widen the page, so skip them.
+        expression: `Math.max(document.documentElement.scrollWidth, ...[...document.body.querySelectorAll("*")].filter((e) => { for (let p = e; p && p !== document.body; p = p.parentElement) { const c = getComputedStyle(p); if (c.position === "fixed" || (p !== e && c.overflowX !== "visible")) return false; } return true; }).map((e) => Math.round(e.getBoundingClientRect().right))) - ${metrics.width}`,
         returnByValue: true,
       });
       if (typeof result.value !== "number") throw new Error(`overflow check failed on ${path}: ${JSON.stringify(result)}`);
@@ -92,7 +93,7 @@ try {
       // Full-length variant for review: re-emulate at the page's full height, then restore.
       const { result: full } = await send("Runtime.evaluate", { expression: "document.documentElement.scrollHeight", returnByValue: true });
       if (full.value > metrics.height) {
-        await send("Emulation.setDeviceMetricsOverride", { ...metrics, height: full.value });
+        await send("Emulation.setDeviceMetricsOverride", { ...metrics, height: Math.min(full.value, 6000) });
         await sleep(300);
         await shoot(`${out}/${dir}/${name}-full.png`);
         await send("Emulation.setDeviceMetricsOverride", metrics);

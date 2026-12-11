@@ -2,6 +2,9 @@
 // Mounts Kyvan's scouting views inside the Next app shell. They touch localStorage/window at import time,
 // so they load client-only (ssr: false). Their stylesheet is scoped under .ks so it can't restyle other pages.
 import './scout.css';
+import './screens/data.css';
+import './screens/field.css';
+import './screens/app.css';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type MouseEvent, type ReactNode } from 'react';

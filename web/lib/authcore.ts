@@ -53,6 +53,7 @@ export function isPublicView(path: string, method: string): boolean {
   if (method !== "GET" && method !== "HEAD") return false;
   if (p === "/") return true; // home: search teams and events
   if (/^\/teams\/\d+$/.test(p)) return true; // a team's public history page
+  if (p === "/scout/demo") return true; // practice scouting on a made-up event; nothing is saved to a team
   if (p !== "/events" && !p.startsWith("/events/")) return false;
   const seg = p.split("/").filter(Boolean); // events / season / code / tab / …
   if (seg.some((s) => s === "." || s === "..")) return false;

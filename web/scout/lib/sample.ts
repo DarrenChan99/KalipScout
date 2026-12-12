@@ -2,9 +2,13 @@
 import type { RawEvent, RawMatch } from './api';
 
 export const SAMPLE_CODE = 'SAMPLE';
+/** Entries, boards and picklists for the sample event (demo scouting) never leave this device: sync.ts skips them. */
+export const isDemoEvent = (code: string | undefined) => code === SAMPLE_CODE;
+export const isDemoKey = (k: string) => k.endsWith(`_${SAMPLE_CODE}`) || k.endsWith(`:${SAMPLE_CODE}`); // board 2026_SAMPLE, picklist 2026:SAMPLE
 const START = Date.parse('2026-12-05T17:00:00Z'); // first match
 
-export function sampleEvent(): RawEvent {
+/** `playedRounds` of the 6 rounds have scores; the schedule is the same whatever it is. */
+export function sampleEvent(playedRounds = 5): RawEvent {
   let seed = 11;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const noise = () => { let s = 0; for (let i = 0; i < 6; i++) s += rnd(); return s - 3; };
@@ -19,7 +23,7 @@ export function sampleEvent(): RawEvent {
   const nums = teams.map((t) => t.teamNumber);
   const matches: RawMatch[] = [];
   let id = 1;
-  const rounds = 6, playedRounds = 5;
+  const rounds = 6;
   for (let r = 0; r < rounds; r++) {
     const p = [...nums].sort(() => rnd() - 0.5);
     for (let k = 0; k < N; k += 4) {
@@ -30,6 +34,7 @@ export function sampleEvent(): RawEvent {
         return { auto: Math.round(np * 0.3), eg: Math.round(np * 0.15), np, total: np + pen, rpA: np > 80, rpB: np > 110, rpC: np > 140 };
       };
       const played = r < playedRounds;
+      const red = sc(R), blue = sc(B); // always drawn, so the schedule doesn't depend on playedRounds
       matches.push({
         id, matchNum: id, series: 0, tournamentLevel: 'Quals', description: `Qualification ${id}`, hasBeenPlayed: played,
         scheduledStartTime: new Date(START + (id - 1) * 7 * 60_000).toISOString(),
@@ -38,7 +43,7 @@ export function sampleEvent(): RawEvent {
           ...R.map((n, i) => ({ teamNumber: n, alliance: 'Red' as const, station: i ? 'Two' : 'One', noShow: false, dq: false })),
           ...B.map((n, i) => ({ teamNumber: n, alliance: 'Blue' as const, station: i ? 'Two' : 'One', noShow: false, dq: false })),
         ],
-        scores: played ? { red: sc(R), blue: sc(B) } : null,
+        scores: played ? { red, blue } : null,
       });
       id++;
     }

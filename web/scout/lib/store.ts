@@ -37,6 +37,8 @@ export interface PitEntry {
   caps: string[];
   autos: string;
   cycle: number | null;
+  best?: string; // "What's the best part of your robot?" in the team's own words
+  food?: string; // "If your robot were a food, what would it be?" (for fun)
   notes: string;
   at: number;
   deleted?: boolean;
@@ -117,6 +119,10 @@ export function remove(id: string) {
   const old = data.all.find((x) => x.id === id);
   if (!old) return;
   upsert({ ...old, deleted: true, at: Date.now() });
+}
+/** Forgets entries on this device only, without telling the team (the demo's Start over). */
+export function forgetLocal(drop: (e: Entry) => boolean) {
+  save(make(data.all.filter((e) => !drop(e)), data.scout));
 }
 export function setScoutName(scout: string) {
   save(make(data.all, scout));

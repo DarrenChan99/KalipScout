@@ -773,3 +773,26 @@ button.aw-row:hover { background: var(--row-hover); }
 .lb-us td { background: var(--selected); }
 .lb-foot { text-align: center; min-height: 20px; }
 @media (max-width: 640px) { .lb-ctrl { width: 100%; } .lb-ctrl > .lb-search, .lb-ctrl > .selbtn { width: 100%; } }
+
+/* Demo scouting (/scout/demo) */
+.demo-intro p { margin: 0 0 8px; }
+.demo-steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 4px; color: var(--text-2, inherit); }
+.demo-intro .row { align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* Quick assign: tap a name, then tap robots */
+.brushbar { display: grid; gap: 8px; margin: -4px -4px 12px; padding: 4px; position: sticky; top: 0; z-index: 3; background: var(--card); border-radius: var(--r-control); }
+.brushbar .chips { margin: 0; }
+.brushbar .eraser[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--red); color: var(--red); }
+.slotpaint { min-width: 120px; text-align: left; padding: 6px 10px; border-radius: var(--r-control); background: var(--inset); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--text-3, var(--muted)); cursor: pointer; font: inherit; }
+.slotpaint.set { color: var(--text); }
+.slotpaint:hover { box-shadow: inset 0 0 0 1px var(--action); }
+.slotpaint.me { color: var(--selected-text); font-weight: 600; }
+.assign td.clash .slotpaint, .assign td.clash .selbtn, .assign td.clash > span:last-child { box-shadow: inset 0 0 0 1px var(--red); color: var(--red); }
+
+/* Assign by robot */
+.byrobot { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 6px 16px; }
+.byrobot li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--hairline); }
+.byrobot li .num { min-width: 52px; }
+.byrobot li .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.byrobot li .selbtn, .byrobot li select { width: 140px; flex: none; }
+.row > .byrobot-search { width: 220px; flex: none; }

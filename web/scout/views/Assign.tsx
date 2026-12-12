@@ -111,6 +111,40 @@ export function Assignments({ model }: { model: Model }) {
   const [from, setFrom] = useState(firstOpen);
   const [ask, setAsk] = useState(false);
 
+  // Quick assign: a picked name (the brush) goes on each robot tapped; '' is the eraser.
+  const [brush, setBrush] = useState<string | null>(null);
+  const [lastTap, setLastTap] = useState<{ mi: number; i: number } | null>(null);
+  const setSlot = (short: string, i: number, name: string) => save((a) => {
+    const r = [...(a[short] ?? ['', '', '', ''])];
+    r[i] = name;
+    return { ...a, [short]: r };
+  });
+  const paint = (mi: number, i: number, range: boolean) => {
+    if (brush == null) return;
+    const cur = board.assign[ms[mi].short]?.[i] ?? '';
+    if (range && lastTap && lastTap.i === i && lastTap.mi !== mi) {
+      // Shift-tap: the brush goes on every match between the last tap and this one, same position.
+      const [a, b] = lastTap.mi < mi ? [lastTap.mi, mi] : [mi, lastTap.mi];
+      save((as) => {
+        const out = { ...as };
+        for (let k = a; k <= b; k++) {
+          const r = [...(out[ms[k].short] ?? ['', '', '', ''])];
+          r[i] = brush;
+          out[ms[k].short] = r;
+        }
+        return out;
+      });
+    } else setSlot(ms[mi].short, i, brush && sameName(cur, brush) ? '' : brush);
+    setLastTap({ mi, i });
+  };
+  // A scout on two robots in the same match can't watch both.
+  const clashes = new Map<string, string[]>();
+  for (const m of ms) {
+    const row = (board.assign[m.short] ?? []).filter(Boolean).map((n) => n.toLowerCase());
+    const dup = row.filter((n, k) => row.indexOf(n) !== k);
+    if (dup.length) clashes.set(m.short, dup);
+  }
+
   const counts = new Map<string, number>();
   for (const row of Object.values(board.assign)) for (const n of row) if (n) counts.set(n.toLowerCase(), (counts.get(n.toLowerCase()) ?? 0) + 1);
   const filled = ms.reduce((a, m) => a + (board.assign[m.short]?.filter(Boolean).length ?? 0), 0);
@@ -175,32 +209,51 @@ export function Assignments({ model }: { model: Model }) {
           </p>
         </Card>
       )}
+      {canEdit && <ByRobot model={model} names={names} save={save} />}
       <Card>
+        {canEdit && (
+          <div className="brushbar">
+            <span className="muted small">{brush == null ? 'Quick assign: tap a name, then tap robots in the table.' : brush ? <>Tap robots for <b>{brush}</b>. Shift-tap fills down the column. Tap again to unassign.</> : 'Tap a robot to clear it.'}</span>
+            <div className="chips pick">
+              {names.map((n) => (
+                <button key={n} aria-pressed={brush != null && sameName(brush, n)} onClick={() => setBrush(brush != null && sameName(brush, n) ? null : n)}>
+                  {n}{counts.get(n.toLowerCase()) ? <small> · {counts.get(n.toLowerCase())}</small> : null}
+                </button>
+              ))}
+              <button className="eraser" aria-pressed={brush === ''} onClick={() => setBrush(brush === '' ? null : '')}>Eraser</button>
+              {brush != null && <button className="ghost small" onClick={() => setBrush(null)}>Done</button>}
+            </div>
+          </div>
+        )}
+        {clashes.size > 0 && <p className="bad small">{clashes.size} match{clashes.size === 1 ? ' has' : 'es have'} a scout on two robots at once (marked in red).</p>}
         <div className="scroll">
-          <table className="rk assign">
+          <table className={`rk assign ${brush != null ? 'painting' : ''}`}>
             <thead><tr><th className="l">Match</th><th className="l">Time</th>{SLOT_NAMES.map((s, i) => <th key={s} className={`l ${i < 2 ? 'red' : 'blue'}`}>{s}</th>)}</tr></thead>
             <tbody>
-              {ms.map((m) => {
+              {ms.map((m, mi) => {
                 const row = board.assign[m.short] ?? ['', '', '', ''];
+                const clash = clashes.get(m.short);
                 return (
                   <tr key={m.key} className={m.played ? 'dim' : ''}>
                     <td className="l"><b>{m.short}</b></td>
                     <td className="l muted">{clock(m.sched)}</td>
-                    {SLOT_NAMES.map((_, i) => (
-                      <td key={i} className="l">
-                        <span className={`tn ${i < 2 ? 'red' : 'blue'}`}>{teamAt(m, i) || '–'}</span>{' '}
-                        {canEdit ? (
-                          <Select className={`slotpick ${sameName(row[i] ?? '', scout) ? 'me' : ''}`} value={names.find((n) => sameName(n, row[i] ?? '')) ?? ''} onChange={(e) => save((a) => {
-                            const r = [...(a[m.short] ?? ['', '', '', ''])];
-                            r[i] = e.target.value;
-                            return { ...a, [m.short]: r };
-                          })}>
-                            <option value="">Nobody</option>
-                            {names.map((n) => <option key={n} value={n}>{n}</option>)}
-                          </Select>
-                        ) : <span className={sameName(row[i] ?? '', scout) ? 'me' : 'muted'}>{row[i] || '–'}</span>}
-                      </td>
-                    ))}
+                    {SLOT_NAMES.map((_, i) => {
+                      const who = row[i] ?? '';
+                      const bad = !!who && !!clash?.some((c) => sameName(c, who));
+                      return (
+                        <td key={i} className={`l ${bad ? 'clash' : ''}`}>
+                          <span className={`tn ${i < 2 ? 'red' : 'blue'}`}>{teamAt(m, i) || '–'}</span>{' '}
+                          {canEdit && brush != null ? (
+                            <button className={`slotpaint ${who ? 'set' : ''} ${sameName(who, scout) ? 'me' : ''}`} onClick={(e) => paint(mi, i, e.shiftKey)}>{who || 'Nobody'}</button>
+                          ) : canEdit ? (
+                            <Select className={`slotpick ${sameName(who, scout) ? 'me' : ''}`} value={names.find((n) => sameName(n, who)) ?? ''} onChange={(e) => setSlot(m.short, i, e.target.value)}>
+                              <option value="">Nobody</option>
+                              {names.map((n) => <option key={n} value={n}>{n}</option>)}
+                            </Select>
+                          ) : <span className={sameName(who, scout) ? 'me' : 'muted'}>{who || '–'}</span>}
+                        </td>
+                      );
+                    })}
                   </tr>
                 );
               })}
@@ -209,5 +262,78 @@ export function Assignments({ model }: { model: Model }) {
         </div>
       </Card>
     </>
+  );
+}
+
+/**
+ * Give a scout a robot: they get every match that team plays (from the next unplayed one on), at its position.
+ * Good for watching a few teams closely, or when scouts sit with one alliance's pits.
+ */
+function ByRobot({ model, names, save }: { model: Model; names: string[]; save: (f: (a: Record<string, string[]>) => Record<string, string[]>) => void }) {
+  const board = useBoard(model.ev.season, model.ev.code);
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const ms = quals(model);
+  const left = ms.filter((m) => !m.played);
+  const use = left.length ? left : ms;
+  const teams = useMemo(() => {
+    const out = new Map<number, { m: MatchRow; slot: number }[]>();
+    for (const m of use) for (let i = 0; i < 4; i++) {
+      const t = teamAt(m, i);
+      if (t) out.set(t, [...(out.get(t) ?? []), { m, slot: i }]);
+    }
+    return [...out.entries()].sort((a, b) => a[0] - b[0]);
+  }, [use]);
+  const who = (plays: { m: MatchRow; slot: number }[]) => {
+    const got = plays.map(({ m, slot }) => board.assign[m.short]?.[slot] ?? '');
+    const set = got.filter(Boolean);
+    if (!set.length) return { value: '', note: '' };
+    if (set.length === got.length && set.every((n) => sameName(n, set[0]))) return { value: names.find((n) => sameName(n, set[0])) ?? set[0], note: '' };
+    return { value: '?', note: `${set.length} of ${got.length} assigned` };
+  };
+  const give = (plays: { m: MatchRow; slot: number }[], name: string) => save((a) => {
+    const out = { ...a };
+    for (const { m, slot } of plays) {
+      const r = [...(out[m.short] ?? ['', '', '', ''])];
+      r[slot] = name;
+      out[m.short] = r;
+    }
+    return out;
+  });
+  const shown = teams.filter(([n]) => !q.trim() || String(n).includes(q.trim()) || (model.teams.get(n)?.name ?? '').toLowerCase().includes(q.trim().toLowerCase()));
+  const covered = teams.filter(([, plays]) => who(plays).value && who(plays).value !== '?').length;
+  return (
+    <Card>
+      <div className="card-head">
+        <h2>Assign by robot</h2>
+        <p className="muted">{covered} of {teams.length} robots have a scout for all their {left.length ? 'remaining ' : ''}matches</p>
+      </div>
+      {!open ? (
+        <p className="muted small">Pick a scout for a team and they get every match it plays. <button className="link" onClick={() => setOpen(true)}>Assign by robot</button></p>
+      ) : (
+        <>
+          <div className="row">
+            <input className="byrobot-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a team" />
+            <button className="ghost small" onClick={() => setOpen(false)}>Hide</button>
+          </div>
+          <ul className="byrobot">
+            {shown.map(([n, plays]) => {
+              const w = who(plays);
+              return (
+                <li key={n}>
+                  <span className="num"><b>{n}</b></span>
+                  <span className="grow muted small">{model.teams.get(n)?.name ?? ''} · {plays.length} match{plays.length === 1 ? '' : 'es'}{w.note ? ` · ${w.note}` : ''}</span>
+                  <Select className="slotpick" value={w.value} onChange={(e) => give(plays, e.target.value)}>
+                    {w.value === '?' && <option value="?" disabled>Mixed</option>}
+                    <option value="">Nobody</option>
+                    {names.map((nm) => <option key={nm} value={nm}>{nm}</option>)}
+                  </Select>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </Card>
   );
 }

@@ -14,6 +14,7 @@ import { syncName, useSync } from '../lib/sync';
 import { Select } from '../components/Select';
 import { Icon, type IconName } from '@/components/Icon';
 import { fieldKeys, useKeys } from '../lib/keys';
+import { useDemo } from '../lib/demo';
 
 type Sub = 'match' | 'pit' | 'assign';
 
@@ -258,9 +259,11 @@ function Rating({ label, v, set, keys }: { label: string; keys: string; v: numbe
 // whether it has arrived. A QR code is still there behind a button, for a venue with no internet at all.
 function SavedBanner({ entry, onClose }: { entry: Entry; onClose: () => void }) {
   const { status, pending } = useSync();
+  const demo = useDemo();
   const [qr, setQr] = useState(false);
   const note =
-    status === 'live' && pending === 0 ? { cls: 'ok', text: 'Sent to your team. Your lead scout already has it.' }
+    demo ? { cls: 'muted', text: 'Practice save: it stays on this device and never goes to your team.' }
+    : status === 'live' && pending === 0 ? { cls: 'ok', text: 'Sent to your team. Your lead scout already has it.' }
     : status === 'live' || status === 'connecting' ? { cls: 'muted', text: 'Sending to your team…' }
     : status === 'offline' ? { cls: 'muted', text: "No internet right now. It's saved on this device and sends by itself when you're back online." }
     : status === 'off' ? { cls: 'muted', text: 'Saved on this device.' }
@@ -272,7 +275,7 @@ function SavedBanner({ entry, onClose }: { entry: Entry; onClose: () => void }) 
           <p className={note.cls}>{note.text}</p></div>
         <button className="ghost" onClick={onClose}>Done</button>
       </div>
-      {qr ? <QR text={toPayload([entry])} />
+      {demo ? null : qr ? <QR text={toPayload([entry])} />
         : <button className="linkbtn small" onClick={() => setQr(true)}>No internet at the venue? Show a QR code instead</button>}
     </Card>
   );
@@ -296,7 +299,7 @@ function PitForm({ model }: { model: Model }) {
       .sort((a, b) => b.at - a.at)[0];
     return old ? { ...old } : {
       id: newId(), kind: 'pit', season: model.ev.season, event: model.ev.code, team, scout,
-      drive: '', caps: [], autos: '', cycle: null, notes: '', at: 0,
+      drive: '', caps: [], autos: '', cycle: null, best: '', food: '', notes: '', at: 0,
     };
   };
   const [p, setP] = useState<PitEntry>(() => blank(teams.find((t) => !pitted.has(t.num))?.num ?? teams[0]?.num ?? 0));
@@ -339,6 +342,8 @@ function PitForm({ model }: { model: Model }) {
         </div>
         <label>Auto routines<input value={p.autos} onChange={(e) => setP((x) => ({ ...x, autos: e.target.value }))} placeholder="Which autos, from which side, how many points" /></label>
         <label>Cycle time (seconds)<input type="number" inputMode="numeric" min={0} value={p.cycle ?? ''} onChange={(e) => setP((x) => ({ ...x, cycle: e.target.value === '' ? null : +e.target.value }))} /></label>
+        <label>What's the best part of your robot?<input value={p.best ?? ''} onChange={(e) => setP((x) => ({ ...x, best: e.target.value }))} placeholder="Ask the team: what are they proudest of?" maxLength={200} /></label>
+        <label>If your robot were a food, what would it be? <span className="muted small">(just for fun)</span><input value={p.food ?? ''} onChange={(e) => setP((x) => ({ ...x, food: e.target.value }))} placeholder="Pizza? A burrito? Spaghetti with too many wires?" maxLength={100} /></label>
         <label><span>Notes <Key k="/" /></span><textarea ref={notes} rows={3} value={p.notes} onChange={(e) => setP((x) => ({ ...x, notes: e.target.value }))} placeholder="Strengths, worries, what they want in a partner" /></label>
         <div className="submitbar">
           <span>{model.teams.get(p.team)?.name}</span>

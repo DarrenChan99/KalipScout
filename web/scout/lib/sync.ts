@@ -6,6 +6,7 @@ import { allEntries, applyRemotePick, importEntries, localPicks, setLocalChangeH
 import { applyRemoteBoard, localBoards, setBoardRemoteHandler } from './board';
 import { loadTeam, type Member } from '../../lib/team-client';
 import { pendingKey, resolveTeam, type Cached } from './syncKeys';
+import { isDemoEvent, isDemoKey } from './sample';
 
 export const syncConfigured = true;
 
@@ -127,14 +128,15 @@ export async function resumeSync() {
     savePending();
   }
   set({ team: r.team, role: r.role, roster: t.members, me: r.me });
-  setLocalChangeHandler((e: Entry) => queue({ kind: 'entry', id: e.id, at: e.at, data: e }));
-  setBoardRemoteHandler((k, b) => queue({ kind: 'board', id: k, at: b.at, data: b }));
-  setPickRemoteHandler((k, p) => queue({ kind: 'pick', id: k, at: p.at ?? Date.now(), data: p }));
+  // Demo scouting (the sample event) stays on this device.
+  setLocalChangeHandler((e: Entry) => { if (!isDemoEvent(e.event)) queue({ kind: 'entry', id: e.id, at: e.at, data: e }); });
+  setBoardRemoteHandler((k, b) => { if (!isDemoKey(k)) queue({ kind: 'board', id: k, at: b.at, data: b }); });
+  setPickRemoteHandler((k, p) => { if (!isDemoKey(k)) queue({ kind: 'pick', id: k, at: p.at ?? Date.now(), data: p }); });
   // First run on this device: send everything it already has (the server keeps the newest per id).
   if (!get(SEEDED)) {
-    for (const e of allEntries()) pending[`entry:${e.id}`] = { kind: 'entry', id: e.id, at: e.at, data: e };
-    for (const [k, b] of localBoards()) if (b.at) pending[`board:${k}`] = { kind: 'board', id: k, at: b.at, data: b };
-    for (const [k, p] of localPicks()) if (p.at) pending[`pick:${k}`] = { kind: 'pick', id: k, at: p.at, data: p };
+    for (const e of allEntries()) if (!isDemoEvent(e.event)) pending[`entry:${e.id}`] = { kind: 'entry', id: e.id, at: e.at, data: e };
+    for (const [k, b] of localBoards()) if (b.at && !isDemoKey(k)) pending[`board:${k}`] = { kind: 'board', id: k, at: b.at, data: b };
+    for (const [k, p] of localPicks()) if (p.at && !isDemoKey(k)) pending[`pick:${k}`] = { kind: 'pick', id: k, at: p.at, data: p };
     savePending();
     put(SEEDED, '1');
   }

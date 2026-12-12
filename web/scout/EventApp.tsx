@@ -156,7 +156,7 @@ export function EventView({ route }: { route: Route }) {
         : tab === 'match' ? (match ? <MatchPage model={model} m={match} look={look} scout={scout} /> : <Card><Empty>No match {route.match} at this event. <a href={`${base}/matches`}>All matches</a></Empty></Card>)
         : tab === 'awards' ? <Awards model={model} />
         : tab === 'matches' ? <MatchesTab model={model} scout={scout} />
-        : guest && ['scout', 'sync', 'picklist', 'data'].includes(tab) ? <Card><Empty>Scouting is for team members. <a href="/login">Sign in</a> to scout, or keep browsing <a href={base}>rankings</a> and <a href={`${base}/matches`}>matches</a>.</Empty></Card>
+        : guest && ['scout', 'sync', 'picklist', 'data'].includes(tab) ? <Card><Empty>Scouting is for team members. <a href="/login">Sign in</a> to scout, <a href="/scout/demo">try the demo</a>, or keep browsing <a href={base}>rankings</a> and <a href={`${base}/matches`}>matches</a>.</Empty></Card>
         : tab === 'scout' ? <Scout model={model} />
         : tab === 'sync' ? <Sync model={model} />
         : tab === 'picklist' ? <Picklist model={model} scout={scout} />

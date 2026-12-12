@@ -20,6 +20,8 @@ const TeamHistory = dynamic(() => import('./views/TeamHistory').then((m) => m.Te
 
 const LeaderboardView = dynamic(() => import('./views/Leaderboard').then((m) => m.Leaderboard), { ssr: false });
 
+const ScoutDemoView = dynamic(() => import('./views/ScoutDemo').then((m) => m.ScoutDemo), { ssr: false });
+
 const ScoutStartView = dynamic(() => import('./views/ScoutStart').then((m) => m.ScoutStart), { ssr: false });
 
 function Ks({ children }: { children: ReactNode }) {
@@ -69,4 +71,9 @@ export function ScoutLeaderboard() {
 /** /scout: jump into match or pit scouting at the event you're at. */
 export function ScoutStartPage() {
   return <Ks><ScoutStartView /></Ks>;
+}
+
+/** /scout/demo: practice scouting on a made-up event, open to anyone, never sent to a team. */
+export function ScoutDemoPage() {
+  return <Ks><ScoutDemoView /></Ks>;
 }

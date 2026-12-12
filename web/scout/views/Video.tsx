@@ -1,6 +1,7 @@
 // Match videos. FIRST lists each event's livestream and when each match actually started.
 // Tell KalipScout where one match starts in the video, and every other match that day lines up from
 // the start times. Leads can also paste a link for a single match.
+import { useDemo } from '../lib/demo';
 import { createContext, useContext, useMemo, useState } from 'react';
 import type { MatchRow, Model } from '../lib/model';
 import { saveBoard, useBoard, type Board } from '../lib/board';
@@ -94,7 +95,8 @@ export const usePlay = () => useContext(PlayContext);
 /** Leads (or anyone, without team sync) can change the team plan. */
 export function useCanEdit() {
   const s = useSync();
-  return !syncConfigured || s.status === 'off' || s.role === 'lead';
+  const demo = useDemo();
+  return demo || !syncConfigured || s.status === 'off' || s.role === 'lead';
 }
 
 /** Floating player, bottom right, so the match list stays in view. */

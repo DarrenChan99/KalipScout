@@ -85,6 +85,7 @@ export function ScoutStart() {
         </section>
       )}
       {pick && <p className="muted small">Scouting somewhere else? <a href="/events">Find the event</a> and open its Scout tab.</p>}
+      <p className="muted small">New to scouting? <a href="/scout/demo">Practice on a demo event</a>. Nothing there is sent to your team.</p>
     </>
   );
 }

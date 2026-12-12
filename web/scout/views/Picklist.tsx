@@ -3,6 +3,7 @@ import { fmt, phi, type Model, type TeamRow } from '../lib/model';
 import { savePick, usePick, type Picklist as PL, type ScoutSummary } from '../lib/store';
 import { Card, Empty, TeamNum } from '../components/ui';
 import { Select } from '../components/Select';
+import { CommentsButton, TeamComments } from './Comments';
 
 const METRICS: { k: string; label: string; get: (t: TeamRow, s?: ScoutSummary) => number | null }[] = [
   { k: 'epa', label: 'Match EPA', get: (t) => t.epa.tot },
@@ -20,6 +21,8 @@ export function Picklist({ model, scout }: { model: Model; scout: Map<number, Sc
   const p = usePick(season, code);
   const update = (f: (x: PL) => PL) => savePick(season, code, f(p));
   const [drag, setDrag] = useState<number | null>(null);
+  const [open, setOpen] = useState<Set<number>>(new Set());
+  const flip = (n: number) => setOpen((o) => { const x = new Set(o); if (x.has(n)) x.delete(n); else x.add(n); return x; });
 
   // Score: weighted average of each metric scaled 0..1 across the event. Missing scouting counts as middle (0.5).
   const scored = useMemo(() => {
@@ -103,7 +106,7 @@ export function Picklist({ model, scout }: { model: Model; scout: Map<number, Sc
                 onDragOver={(e) => { e.preventDefault(); if (drag != null && drag !== i) { move(drag, i); setDrag(i); } }}>
                 <span className="grip" aria-hidden="true">⋮⋮</span>
                 <span className="pos">{i + 1}</span>
-                <span className="who"><TeamNum model={model} num={n} /> <span className="tname">{t.name}</span>{st && <span className={`pktag ${st}`}>{st === 'picked' ? 'PICKED' : 'DECLINED'}</span>}</span>
+                <span className="who"><TeamNum model={model} num={n} /> <span className="tname">{t.name}</span><CommentsButton s={s} open={open.has(n)} onClick={() => flip(n)} />{st && <span className={`pktag ${st}`}>{st === 'picked' ? 'PICKED' : 'DECLINED'}</span>}</span>
                 <span className="score" data-tip="Picklist score (0–100) from your weights"><b className="num">{Math.round(scored.get(n)!)}</b><i><u style={{ width: `${Math.round(scored.get(n)!)}%` }} /></i></span>
                 <span className="pkepa"><b className="epahl">{fmt(t.epa.tot)}</b><span className="muted">{s?.sepa ? <>scout <b className="num">{fmt(s.sepa.tot)}</b></> : null}<br />{s?.n ? `${s.n} scouted` : 'not scouted'}</span></span>
                 {w ? <span className="muted" data-tip={`With ${us!.num}: ${Math.round(w.p * 100)}% to beat an average alliance`}>Together <b className="num">{Math.round(w.sum)}</b></span> : <span />}
@@ -117,6 +120,7 @@ export function Picklist({ model, scout }: { model: Model; scout: Map<number, Sc
                     </button>
                   ))}
                 </span>
+                {open.has(n) && <div className="pkcmts"><TeamComments s={s} /></div>}
               </li>
             );
           })}

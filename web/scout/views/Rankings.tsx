@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { fmt, sosWord, type Model, type TeamRow } from '../lib/model';
 import type { Outlook } from '../lib/sim';
 import type { ScoutSummary } from '../lib/store';
@@ -6,6 +6,7 @@ import { Empty, Spark, TeamNum } from '../components/ui';
 import { Delta, ProbBar, StackBar, StackLegend, EpaNum, Swing } from '../components/charts';
 import { Select } from '../components/Select';
 import { useTeam } from '@/lib/team-client';
+import { CommentsButton, TeamComments } from './Comments';
 
 type Key = 'place' | 'num' | 'epa' | 'swing' | 'auto' | 'tele' | 'eg' | 'opr' | 'rec' | 'sos' | 'other' | 'now' | 'pred' | 'top4';
 export type Source = 'match' | 'scout';
@@ -51,6 +52,8 @@ function value(t: TeamRow, k: Key, src: Source, s: ScoutSummary | undefined, o: 
 
 export function Rankings({ model, scout, look }: { model: Model; scout: Map<number, ScoutSummary>; look: Map<number, Outlook> }) {
   const [sort, setSort] = useState<{ k: Key; asc: boolean }>({ k: 'epa', asc: false });
+  const [open, setOpen] = useState<Set<number>>(new Set()); // teams with their comments showing
+  const flip = (n: number) => setOpen((o) => { const x = new Set(o); if (x.has(n)) x.delete(n); else x.add(n); return x; });
   const [src, setSrc] = useState<Source>(() => (localStorage.getItem('ftcscout:src') === 'scout' ? 'scout' : 'match'));
   const pickSrc = (v: Source) => { setSrc(v); try { localStorage.setItem('ftcscout:src', v); } catch { /* ignore */ } };
   const [details, setDetails] = useState(() => localStorage.getItem('ftcscout:rkview') === 'details');
@@ -134,13 +137,14 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
               <tbody>
                 {rows.map((t) => {
                   const s = scout.get(t.num), e = parts(t), o = look.get(t.num);
-                  return (
-                    <tr key={t.num} className={t.num === mine ? 'mine' : undefined}>
+                  return (<Fragment key={t.num}>
+                    <tr className={t.num === mine ? 'mine' : undefined}>
                       <td className="num label">{place.get(t.num) ?? '–'}</td>
                       <td className="l">
                         <span className="teamcell">
                           <TeamNum model={model} num={t.num} />
                           <span className="tname">{t.name}</span>
+                          <CommentsButton s={s} open={open.has(t.num)} onClick={() => flip(t.num)} />
                         </span>
                       </td>
                       <td className="r num epa"><EpaNum value={fmt(e?.tot)} pct={o?.pct} /></td>
@@ -167,7 +171,8 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                         <td className="l">{o ? <ProbBar p={o.pTop4} /> : '–'}</td>
                       </>}
                     </tr>
-                  );
+                    {open.has(t.num) && <tr className="cmtrow"><td /><td className="l" colSpan={99}><TeamComments s={s} /></td></tr>}
+                  </Fragment>);
                 })}
               </tbody>
             </table>
@@ -193,7 +198,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
           </div>
           <ul className="phonelist">
             {rows.map((t) => {
-              const e = parts(t), o = look.get(t.num);
+              const e = parts(t), o = look.get(t.num), s = scout.get(t.num);
               return (
                 <li key={t.num} className={t.num === mine ? 'mine' : undefined}>
                   <a className="rowlink" href={`/events/${model.ev.season}/${model.ev.code}/team/${t.num}`}>
@@ -216,7 +221,9 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                     <span className="num">{t.w}–{t.l}{t.t ? `–${t.t}` : ''}</span>
                     {t.swing != null && <span>Swing <Swing swing={t.swing} all={swings} n={t.contrib.length} /></span>}
                     {t.sos != null && <span className={`pill outline ${sosClass(t.sos)}`}>{sosWord(t.sos)} <span className="num">{Math.round(t.sos * 100)}</span></span>}
+                    <CommentsButton s={s} open={open.has(t.num)} onClick={() => flip(t.num)} />
                   </div>
+                  {open.has(t.num) && <div className="indent pkcmts"><TeamComments s={s} /></div>}
                 </li>
               );
             })}

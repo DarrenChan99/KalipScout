@@ -73,7 +73,6 @@ export function TeamPage({ model, num, scout, all }: { model: Model; num: number
                 {scout.pit.caps.length > 0 && <p className="chips">{scout.pit.caps.map((c) => <span key={c}>{c}</span>)}</p>}
                 {scout.pit.autos && <p><b>Autos:</b> {scout.pit.autos}</p>}
                 {scout.pit.best && <p><b>Best part:</b> {scout.pit.best}</p>}
-                {scout.pit.food && <p><b>If it were a food:</b> {scout.pit.food}</p>}
                 {scout.pit.notes && <p><b>Notes:</b> {scout.pit.notes}</p>}
               </div>
             )}

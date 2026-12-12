@@ -38,7 +38,6 @@ export interface PitEntry {
   autos: string;
   cycle: number | null;
   best?: string; // "What's the best part of your robot?" in the team's own words
-  food?: string; // "If your robot were a food, what would it be?" (for fun)
   notes: string;
   at: number;
   deleted?: boolean;

@@ -299,7 +299,7 @@ function PitForm({ model }: { model: Model }) {
       .sort((a, b) => b.at - a.at)[0];
     return old ? { ...old } : {
       id: newId(), kind: 'pit', season: model.ev.season, event: model.ev.code, team, scout,
-      drive: '', caps: [], autos: '', cycle: null, best: '', food: '', notes: '', at: 0,
+      drive: '', caps: [], autos: '', cycle: null, best: '', notes: '', at: 0,
     };
   };
   const [p, setP] = useState<PitEntry>(() => blank(teams.find((t) => !pitted.has(t.num))?.num ?? teams[0]?.num ?? 0));
@@ -343,7 +343,6 @@ function PitForm({ model }: { model: Model }) {
         <label>Auto routines<input value={p.autos} onChange={(e) => setP((x) => ({ ...x, autos: e.target.value }))} placeholder="Which autos, from which side, how many points" /></label>
         <label>Cycle time (seconds)<input type="number" inputMode="numeric" min={0} value={p.cycle ?? ''} onChange={(e) => setP((x) => ({ ...x, cycle: e.target.value === '' ? null : +e.target.value }))} /></label>
         <label>What's the best part of your robot?<input value={p.best ?? ''} onChange={(e) => setP((x) => ({ ...x, best: e.target.value }))} placeholder="Ask the team: what are they proudest of?" maxLength={200} /></label>
-        <label>If your robot were a food, what would it be? <span className="muted small">(just for fun)</span><input value={p.food ?? ''} onChange={(e) => setP((x) => ({ ...x, food: e.target.value }))} placeholder="Pizza? A burrito? Spaghetti with too many wires?" maxLength={100} /></label>
         <label><span>Notes <Key k="/" /></span><textarea ref={notes} rows={3} value={p.notes} onChange={(e) => setP((x) => ({ ...x, notes: e.target.value }))} placeholder="Strengths, worries, what they want in a partner" /></label>
         <div className="submitbar">
           <span>{model.teams.get(p.team)?.name}</span>

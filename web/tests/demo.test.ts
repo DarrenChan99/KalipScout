@@ -23,3 +23,9 @@ test("sample event: same schedule however many rounds are played", () => {
   assert.equal(sampleEvent(1).matches.filter((m) => m.hasBeenPlayed).length, 6);
   assert.equal(sampleEvent().matches.filter((m) => m.hasBeenPlayed).length, 30);
 });
+
+test("auto align: on every season's match form, no points, counted on the team summary", async () => {
+  const { gameFor, fieldPoints, AUTO_ALIGN } = await import("../scout/lib/games.ts");
+  for (const s of [2026, 2025, 2024, 2019]) assert.ok(gameFor(s).fields.some((f) => f.id === "align"), `season ${s}`);
+  assert.deepEqual(AUTO_ALIGN.choices!.map((c) => fieldPoints(AUTO_ALIGN, AUTO_ALIGN.choices!.indexOf(c))), [0, 0, 0]);
+});

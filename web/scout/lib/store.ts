@@ -222,6 +222,8 @@ export interface ScoutSummary {
   driving: number | null;
   defense: number | null;
   reliability: number; // share of scouted matches without a no-show or breakdown
+  /** Auto align, over the matches it played: how many every time / sometimes, out of how many. */
+  align: { always: number; some: number; of: number };
   notes: { match: string; text: string; scout: string }[];
   pit: PitEntry | null;
   /**
@@ -243,7 +245,7 @@ export function summarize(entries: Entry[], season: number, event: string, match
   const get = (t: number) => {
     let s = out.get(t);
     if (!s) {
-      s = { n: 0, auto: 0, tele: 0, eg: 0, tot: 0, contrib: null, share: null, driving: null, defense: null, reliability: 1, notes: [], pit: null, sepa: null, games: [] };
+      s = { n: 0, auto: 0, tele: 0, eg: 0, tot: 0, contrib: null, share: null, driving: null, defense: null, reliability: 1, align: { always: 0, some: 0, of: 0 }, notes: [], pit: null, sepa: null, games: [] };
       out.set(t, s);
     }
     return s;
@@ -268,6 +270,11 @@ export function summarize(entries: Entry[], season: number, event: string, match
     if (e.driving) a.d.push(e.driving);
     if (e.defense) a.f.push(e.defense);
     if (e.noShow || e.broke) a.bad++;
+    if (!e.noShow) {
+      s.align.of++;
+      if (e.v.align === 2) s.align.always++;
+      else if (e.v.align === 1) s.align.some++;
+    }
     acc.set(e.team, a);
     if (e.notes.trim()) s.notes.push({ match: e.match, text: e.notes.trim(), scout: e.scout });
     const k = `${e.team}:${e.match}`;

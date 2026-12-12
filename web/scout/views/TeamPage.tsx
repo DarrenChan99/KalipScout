@@ -71,6 +71,7 @@ export function TeamPage({ model, num, scout, all }: { model: Model; num: number
                   <dt>Driving</dt><dd>{scout.driving ? `${fmt(scout.driving)} / 5` : '–'}</dd>
                   <dt>Defense</dt><dd>{scout.defense ? `${fmt(scout.defense)} / 5` : '–'}</dd>
                   <dt>Reliability</dt><dd>{Math.round(scout.reliability * 100)}%</dd>
+                  <dt>Auto align</dt><dd>{!scout.align.of ? '–' : scout.align.always + scout.align.some === 0 ? 'Never seen' : `${scout.align.always + scout.align.some} of ${scout.align.of} matches${scout.align.some ? ` (${scout.align.some} sometimes)` : ''}`}</dd>
                 </dl>
               </div>
             )}

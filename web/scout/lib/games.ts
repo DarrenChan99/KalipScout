@@ -26,6 +26,13 @@ export interface Game {
   note?: string;
 }
 
+/** On every season's form: does the robot line itself up to score (vision/odometry) instead of the driver doing it? No points. */
+export const AUTO_ALIGN: Field = {
+  id: 'align', label: 'Auto align', phase: 'tele', kind: 'choice', points: 0,
+  choices: [{ label: 'No', points: 0 }, { label: 'Sometimes', points: 0 }, { label: 'Every time', points: 0 }],
+  hint: 'Does the robot line itself up to score on its own (camera or odometry), instead of the driver steering it into place?',
+};
+
 const BIOBUZZ: Game = {
   season: 2026,
   name: 'BIOBUZZ',
@@ -76,10 +83,13 @@ const generic = (season: number, name: string): Game => ({
   shots: [],
 });
 
+const withAlign = (g: Game): Game => ({ ...g, fields: [...g.fields, AUTO_ALIGN] });
+const FORMS = new Map<number, Game>([[2026, withAlign(BIOBUZZ)], [2025, withAlign(DECODE)]]);
+
 export function gameFor(season: number): Game {
-  if (season === 2026) return BIOBUZZ;
-  if (season === 2025) return DECODE;
-  return generic(season, { 2024: 'INTO THE DEEP', 2023: 'CENTERSTAGE', 2022: 'POWERPLAY' }[season] ?? String(season));
+  const g = FORMS.get(season);
+  if (g) return g;
+  return withAlign(generic(season, { 2024: 'INTO THE DEEP', 2023: 'CENTERSTAGE', 2022: 'POWERPLAY' }[season] ?? String(season)));
 }
 
 export function fieldPoints(f: Field, v: number) {

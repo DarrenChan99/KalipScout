@@ -11,7 +11,7 @@ test("every season's form fields get their own key, none used by the rest of the
     assert.equal(all.length, fields.length);
     assert.equal(new Set([...all, ..."nbjk1234567890/"]).size, all.length + 15);
   }
-  assert.deepEqual(fieldKeys(gameFor(2026).fields), { aLeave: "q", aPark: "w", aLaunch: "e", tLaunch: "a", tFlower: "s", tGarden: "d", ePark: "z" });
+  assert.deepEqual(fieldKeys(gameFor(2026).fields), { aLeave: "q", aPark: "w", aLaunch: "e", tLaunch: "a", tFlower: "s", tGarden: "d", align: "f", ePark: "z" });
 });
 
 test("shortcuts never fire while typing or on browser shortcuts", () => {

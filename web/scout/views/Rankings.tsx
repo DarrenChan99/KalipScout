@@ -3,11 +3,25 @@ import { fmt, sosWord, type Model, type TeamRow } from '../lib/model';
 import type { Outlook } from '../lib/sim';
 import type { ScoutSummary } from '../lib/store';
 import { Empty, Spark, TeamNum } from '../components/ui';
-import { Delta, MiniCols, ProbBar, StackBar, StackLegend, EpaNum, Swing } from '../components/charts';
+import { Delta, ProbBar, StackBar, StackLegend, EpaNum, Swing } from '../components/charts';
 import { Select } from '../components/Select';
+import { useTeam } from '@/lib/team-client';
 
 type Key = 'place' | 'num' | 'epa' | 'swing' | 'auto' | 'tele' | 'eg' | 'opr' | 'rec' | 'sos' | 'other' | 'now' | 'pred' | 'top4';
 export type Source = 'match' | 'scout';
+/** Schedule pill class: difficulty is the one place green/orange mean something (spec FR-4). */
+export const sosClass = (s: number) => `sos sos-${sosWord(s).toLowerCase()}`;
+
+/** Last 5 played quals: bar height = alliance score, lavender = win, gray = loss. */
+function FormBars({ games, max }: { games: { score: number; won: boolean | null }[]; max: number }) {
+  if (!games.length) return <span className="label">–</span>;
+  return (
+    <span className="formbars" role="img" aria-label={`Last ${games.length}: ${games.map((g) => (g.won ? 'win' : g.won === false ? 'loss' : 'tie')).join(', ')}`}>
+      {games.map((g, i) => <i key={i} className={g.won ? 'w' : 'l'} style={{ height: Math.max(4, (g.score / max) * 22) }} />)}
+    </span>
+  );
+}
+
 // Columns where a smaller number is better sort ascending first.
 const ASC: Key[] = ['place', 'num', 'now', 'pred', 'swing'];
 
@@ -50,10 +64,21 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
     const r = model.rows.map((t) => [t.num, epaOf(t, src, scout.get(t.num))?.tot ?? -Infinity] as const).sort((a, b) => b[1] - a[1]);
     return new Map(r.map(([n, v], i) => [n, v === -Infinity ? null : i + 1]));
   }, [model, scout, src]);
+  const [me] = useTeam();
+  const mine = me?.team?.ftcNumber ?? null;
+  const form = useMemo(() => {
+    const f = new Map<number, { score: number; won: boolean | null }[]>();
+    for (const m of model.matches) {
+      if (!m.quals || !m.played) continue;
+      for (const [side, mineS, theirS] of [[m.red, m.scoreRed!, m.scoreBlue!], [m.blue, m.scoreBlue!, m.scoreRed!]] as const)
+        for (const n of side) f.set(n, [...(f.get(n) ?? []), { score: mineS, won: mineS === theirS ? null : mineS > theirS }]);
+    }
+    return f;
+  }, [model]);
+  const formMax = Math.max(1, ...[...form.values()].flat().map((g) => g.score));
   const scouted = model.rows.filter((t) => scout.get(t.num)?.sepa).length;
   const parts = (t: TeamRow) => epaOf(t, src, scout.get(t.num));
   const maxEpa = Math.max(1, ...model.rows.map((t) => { const e = parts(t); return e ? Math.max(e.auto, 0) + Math.max(e.tele, 0) + Math.max(e.eg, 0) : 0; }));
-  const maxScore = Math.max(1, ...[...look.values()].flatMap((o) => o.scores));
   const quals = model.matches.filter((m) => m.quals);
   const left = quals.filter((m) => !m.played).length;
   const click = (k: Key) => setSort((s) => (s.k === k ? { k, asc: !s.asc } : { k, asc: ASC.includes(k) }));
@@ -75,7 +100,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
             <button role="tab" aria-selected={!details} onClick={() => pickView(false)} data-tip="EPA bars, form, schedule and outlook">Summary</button>
             <button role="tab" aria-selected={details} onClick={() => pickView(true)} data-tip="Auto, teleop and endgame numbers, OPR and EPA trend">Details</button>
           </div>
-          <div className="seg" role="tablist" aria-label="EPA source">
+          <div className="seg neutral" role="tablist" aria-label="EPA source">
             <button role="tab" aria-selected={src === 'match'} onClick={() => pickSrc('match')} data-tip="From official match scores (FIRST)">From matches</button>
             <button role="tab" aria-selected={src === 'scout'} onClick={() => pickSrc('scout')} data-tip="From your scouts' entries, robot by robot">From scouting</button>
           </div>
@@ -94,7 +119,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                   {H('swing', "Swing", 'l', "How erratic a team's scores are: ± points match to match. Steady, Mixed or Erratic compared with the other teams here.")}
                   {details
                     ? <>{H('auto', 'Auto', 'r')}{H('tele', 'Teleop', 'r')}{H('eg', 'Endgame', 'r')}{H('opr', 'OPR', 'r', 'Offensive power rating: least squares over qualification scores, no penalties')}</>
-                    : <th className="l barcol">Auto · Teleop · Endgame</th>}
+                    : <th className="l barcol">Auto · Tele · End</th>}
                   {H('rec', "Form", 'l', "Alliance scores in played quals, and win-loss record")}
                   {H('sos', "Schedule", 'l', "Strength of schedule: 50 is average, higher is harder")}
                   {H('other', other, 'r', src === 'match' ? 'EPA from your scouting, for comparison' : 'EPA from match scores, for comparison')}
@@ -110,7 +135,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                 {rows.map((t) => {
                   const s = scout.get(t.num), e = parts(t), o = look.get(t.num);
                   return (
-                    <tr key={t.num}>
+                    <tr key={t.num} className={t.num === mine ? 'mine' : undefined}>
                       <td className="num label">{place.get(t.num) ?? '–'}</td>
                       <td className="l">
                         <span className="teamcell">
@@ -126,9 +151,9 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                         <td className="r num">{fmt(e?.eg)}</td>
                         <td className="r num muted">{fmt(t.opr)}</td>
                       </> : <td className="l barcol">{e ? <span data-tip={`Auto ${fmt(e.auto)} · Teleop ${fmt(e.tele)} · Endgame ${fmt(e.eg)}`}><StackBar auto={e.auto} tele={e.tele} eg={e.eg} max={maxEpa} /></span> : <span className="label">not scouted</span>}</td>}
-                      <td className="l"><span className="formcol"><MiniCols values={o?.scores ?? []} max={maxScore} /><span className="num label">{t.w}–{t.l}{t.t ? `–${t.t}` : ''}</span></span></td>
+                      <td className="l"><span className="formcol"><FormBars games={(form.get(t.num) ?? []).slice(-5)} max={formMax} /><span className="num label">{t.w}–{t.l}{t.t ? `–${t.t}` : ''}</span></span></td>
                       <td className="l">{t.sos == null ? '–' : (
-                        <span className="pill outline" data-tip={`An average team in these slots would expect ${fmt(t.sosEW)} wins of ${t.sosN}`}>
+                        <span className={`pill outline ${sosClass(t.sos)}`} data-tip={`An average team in these slots would expect ${fmt(t.sosEW)} wins of ${t.sosN}`}>
                           {sosWord(t.sos)} <span className="num">{Math.round(t.sos * 100)}</span>
                         </span>
                       )}</td>
@@ -170,7 +195,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
             {rows.map((t) => {
               const e = parts(t), o = look.get(t.num);
               return (
-                <li key={t.num}>
+                <li key={t.num} className={t.num === mine ? 'mine' : undefined}>
                   <a className="rowlink" href={`/events/${model.ev.season}/${model.ev.code}/team/${t.num}`}>
                     <span className="num label pos">{place.get(t.num) ?? '–'}</span>
                     <span className="who">
@@ -190,7 +215,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                     <span>{e ? <>A <b className="num">{fmt(e.auto)}</b> · T <b className="num">{fmt(e.tele)}</b> · E <b className="num">{fmt(e.eg)}</b></> : 'Not scouted'}</span>
                     <span className="num">{t.w}–{t.l}{t.t ? `–${t.t}` : ''}</span>
                     {t.swing != null && <span>Swing <Swing swing={t.swing} all={swings} n={t.contrib.length} /></span>}
-                    {t.sos != null && <span className="pill outline">{sosWord(t.sos)} <span className="num">{Math.round(t.sos * 100)}</span></span>}
+                    {t.sos != null && <span className={`pill outline ${sosClass(t.sos)}`}>{sosWord(t.sos)} <span className="num">{Math.round(t.sos * 100)}</span></span>}
                   </div>
                 </li>
               );

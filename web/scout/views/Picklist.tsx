@@ -67,7 +67,7 @@ export function Picklist({ model, scout }: { model: Model; scout: Map<number, Sc
     <>
       <Card>
         <div className="card-head">
-          <h2>Picklist</h2>
+          <div className="headleft"><h2>Picklist</h2><span className="muted">What matters in a partner? Drag the weights.</span></div>
           <label className="inline">Our team
             <Select value={p.us ?? ''} onChange={(e) => update((x) => ({ ...x, us: e.target.value ? +e.target.value : null }))}>
               <option value="">Choose…</option>
@@ -103,11 +103,10 @@ export function Picklist({ model, scout }: { model: Model; scout: Map<number, Sc
                 onDragOver={(e) => { e.preventDefault(); if (drag != null && drag !== i) { move(drag, i); setDrag(i); } }}>
                 <span className="grip" aria-hidden="true">⋮⋮</span>
                 <span className="pos">{i + 1}</span>
-                <span className="who"><TeamNum model={model} num={n} /> <span className="tname">{t.name}</span></span>
-                <span className="score" data-tip="Picklist score (0–100) from your weights">{Math.round(scored.get(n)!)}</span>
-                <span className="muted">EPA {fmt(t.epa.tot)}{s?.sepa ? ` · scout ${fmt(s.sepa.tot)}` : ''}</span>
-                <span className="muted">{s?.n ? `${s.n} scouted` : 'not scouted'}</span>
-                {w && <span data-tip={`With ${us!.num}: ${Math.round(w.p * 100)}% to beat an average alliance`}>Together {Math.round(w.sum)}</span>}
+                <span className="who"><TeamNum model={model} num={n} /> <span className="tname">{t.name}</span>{st && <span className={`pktag ${st}`}>{st === 'picked' ? 'PICKED' : 'DECLINED'}</span>}</span>
+                <span className="score" data-tip="Picklist score (0–100) from your weights"><b className="num">{Math.round(scored.get(n)!)}</b><i><u style={{ width: `${Math.round(scored.get(n)!)}%` }} /></i></span>
+                <span className="pkepa"><b className="epahl">{fmt(t.epa.tot)}</b><span className="muted">{s?.sepa ? <>scout <b className="num">{fmt(s.sepa.tot)}</b></> : null}<br />{s?.n ? `${s.n} scouted` : 'not scouted'}</span></span>
+                {w ? <span className="muted" data-tip={`With ${us!.num}: ${Math.round(w.p * 100)}% to beat an average alliance`}>Together <b className="num">{Math.round(w.sum)}</b></span> : <span />}
                 <span className="acts">
                   <button className="ghost small" aria-label="Move up" disabled={i === 0} onClick={() => move(i, i - 1)}>↑</button>
                   <button className="ghost small" aria-label="Move down" disabled={i === order.length - 1} onClick={() => move(i, i + 1)}>↓</button>

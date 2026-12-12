@@ -1,5 +1,5 @@
 "use client";
-// Home: the deep-space scene (black hole and all) with one search box for teams and events.
+// Home: full screen, outside the app shell. The deep-space scene (black hole and all) with one search box for teams and events.
 // Teams come from FTCScout (by number or name) and open their history page (/teams/1234); events come from
 // FIRST and open the event. Public, like events and matches.
 import Link from "next/link";
@@ -22,6 +22,7 @@ const fmtDate = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString
 
 export default function Home() {
   const [word, setWord] = useState("");
+  useEffect(() => { const id = setTimeout(() => setWord("KALIPSCOUT"), 250); return () => clearTimeout(id); }, []);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,7 +70,12 @@ export default function Home() {
   const guest = t?.status === 401;
   const input = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { const id = setTimeout(() => setWord("KALIPSCOUT"), 250); return () => clearTimeout(id); }, []);
+  // "/" focuses the search box, like the key hint says
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) { e.preventDefault(); input.current?.focus(); } };
+    window.addEventListener("keydown", f);
+    return () => window.removeEventListener("keydown", f);
+  }, []);
 
   // Search as you type (debounced). Teams and events in parallel; either can fail on its own.
   useEffect(() => {
@@ -111,25 +117,26 @@ export default function Home() {
     <main className="fixed inset-0 bg-canvas overflow-hidden">
       <DeepSpace />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(11_11_16/0.6),transparent_70%)]" />
-      <div className="relative h-full flex flex-col items-center px-4 pt-[18vh] gap-7 overflow-y-auto pb-16">
+      <div className="relative h-full flex flex-col items-center px-4 pt-[16vh] gap-7 overflow-y-auto pb-16">
         <div className="text-center">
-          <h1 className="num text-[clamp(40px,9vw,76px)] font-medium tracking-[0.18em] leading-none text-text min-h-[1em]" aria-label="KalipScout">
+          <h1 className="display text-[clamp(40px,9vw,80px)] font-extrabold tracking-[0.06em] leading-none text-text min-h-[1em] m-0" aria-label="KalipScout">
             <Scramble text={word} ms={1100} />
           </h1>
-          <p className="mt-3 label tracking-[0.3em] uppercase">Vision scouting for FTC</p>
+          <p className="lbl mt-4 tracking-[0.3em]">Vision scouting for FTC</p>
         </div>
 
-        <div className="w-full max-w-[560px]">
-          <div ref={bar} className={`glass relative rounded-[var(--radius-card)] shadow-[0_0_0_1px_var(--color-hairline),0_30px_80px_rgb(0_0_0/.55)] ${gulp ? "ufo-gulp" : ""} ${glitch ? "ufo-shake" : ""}`}>
-            <label className="flex items-center gap-3 h-14 px-4">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden className="text-text-label shrink-0"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4-4" /></svg>
+        <div className="w-full max-w-[600px]">
+          <div ref={bar} className={`relative rounded-[20px] bg-card/90 backdrop-blur-md border-2 border-control-border shadow-[0_4px_0_var(--color-ink),0_30px_80px_rgb(0_0_0/.55)] focus-within:border-primary ${gulp ? "ufo-gulp" : ""} ${glitch ? "ufo-shake" : ""}`}>
+            <label className="flex items-center gap-3 h-[60px] px-5">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden className="text-primary shrink-0"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4-4" /></svg>
               <input ref={input} autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
                 placeholder="Team number, team name or event" aria-label="Search teams and events"
                 role="combobox" aria-expanded={!!hits?.length} aria-controls="home-hits" autoComplete="off" spellCheck={false}
-                className="flex-1 min-w-0 bg-transparent outline-none text-[16px] text-text placeholder:text-text-label" />
+                className="flex-1 min-w-0 bg-transparent outline-none text-[17px] md:text-[19px] font-medium text-text placeholder:text-text-label" />
+              {!q && <span className="kb hidden md:inline-flex">/</span>}
               {busy && <span className="label">…</span>}
             </label>
-            {glitch && <div className="absolute inset-x-0 top-0 h-14 z-10"><AsciiGlitch text={glitch.text} onDone={glitchDone} /></div>}
+            {glitch && <div className="absolute inset-x-0 top-0 h-[60px] z-10"><AsciiGlitch text={glitch.text} onDone={glitchDone} /></div>}
             {hits && (
               <ul id="home-hits" role="listbox" className="border-t border-hairline max-h-[50vh] overflow-y-auto py-1">
                 {!hits.length && !busy && <li className="px-4 py-3 text-[13px] text-text-secondary">Nothing found. Try a team number, or an event code like USCANOBEQ.</li>}
@@ -151,12 +158,20 @@ export default function Home() {
           </div>
         </div>
 
-        <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-[13px]">
-          <Link href="/events" className="pressable text-text-secondary hover:text-text">Browse events by week →</Link>
-          {guest ? <a href="/login" className="pressable text-text-secondary hover:text-text">Sign in to scout →</a>
+        <div className="flex flex-wrap items-center justify-center gap-2 text-[14px] text-text-label -mt-3">
+          Try
+          {["23346", "San Diego league", "USCAFFFAQ"].map((x) => (
+            <button key={x} onClick={() => { setQ(x); input.current?.focus(); }}
+              className="pressable px-[11px] py-1 rounded-full border-[1.5px] border-control-border text-text-body font-semibold">{x}</button>
+          ))}
+        </div>
+
+        <nav className="flex flex-wrap justify-center gap-3">
+          <Link href="/events" className="pressable btn btn-primary h-11">Browse events →</Link>
+          {guest ? <a href="/login" className="pressable btn btn-secondary h-11">Sign in to scout →</a>
             : t && <>
-              <Link href="/scout" className="pressable text-text-secondary hover:text-text">Scout →</Link>
-              <Link href="/events" className="pressable text-text-secondary hover:text-text">Open the app →</Link>
+              <Link href="/scout" className="pressable btn btn-secondary h-11">Scout →</Link>
+              <Link href="/events" className="pressable btn btn-secondary h-11">Open the app →</Link>
             </>}
         </nav>
       </div>

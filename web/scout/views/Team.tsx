@@ -4,21 +4,8 @@ import { useScout, type MatchEntry } from '../lib/store';
 import { useSync } from '../lib/sync';
 import { Card } from '../components/ui';
 
-/** Sync status and team coverage, for the signed-in member's team, synced via Neon. */
+/** Sync status and team coverage (lead view: who has sent what, how much of the event is covered). */
 export function TeamAccess({ model }: { model: Model }) {
-  return (
-    <>
-      <Card>
-        <div className="card-head"><h2>Team sync</h2><SyncBadge /></div>
-        <p className="muted">Scouting, assignments and the picklist sync to every device signed in to your team. Members and roles are on the <a href="/space">Team</a> page. Entries save on this device first, so scouting keeps working offline and sends when you reconnect.</p>
-      </Card>
-      <Aggregation model={model} />
-    </>
-  );
-}
-
-/** Lead view: who has sent what, and how much of the event is covered. */
-function Aggregation({ model }: { model: Model }) {
   const { entries } = useScout();
   const sync = useSync();
   const { rows, coverage, slots, pits } = useMemo(() => {
@@ -44,32 +31,42 @@ function Aggregation({ model }: { model: Model }) {
     };
   }, [entries, model]);
   return (
-    <Card>
-      <div className="card-head">
-        <h2>Main aggregation</h2>
-        <p className="muted">{sync.received} entries synced across the team</p>
-      </div>
-      <div className="statbox wide">
-        <div data-tip={`${slots.done} of ${slots.total} robot slots in played qualification matches`}><span>Matches covered</span><b>{coverage == null ? '–' : `${Math.round(coverage * 100)}%`}</b></div>
-        <div><span>Pit reports</span><b>{pits}/{model.rows.length}</b></div>
-        <div><span>Scouts</span><b>{rows.length}</b></div>
-      </div>
-      {rows.length ? (
-        <div className="scroll">
-          <table className="rk">
-            <thead><tr><th className="l">Scout</th><th>Match entries</th><th>Pit reports</th><th className="l">Last entry</th></tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.name}>
-                  <td className="l">{r.name}</td><td>{r.match}</td><td>{r.pit}</td>
-                  <td className="l muted">{new Date(r.last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <div className="syncmain">
+      <Card>
+        <div className="card-head"><h2>Team sync</h2><SyncBadge /></div>
+        <p className="muted">Scouting, assignments and the picklist sync to every device signed in to your team. Members and roles are on the <a href="/space">Team</a> page. Entries save on this device first, so scouting keeps working offline and sends when you reconnect.</p>
+        <div className="stiles">
+          <div className="tile" data-tip={`${slots.done} of ${slots.total} robot slots in played qualification matches`}>
+            <div className="lbl">Matches covered</div>
+            <b className="num">{coverage == null ? '–' : `${Math.round(coverage * 100)}%`}</b>
+            <i className="bar"><u style={{ width: `${Math.round((coverage ?? 0) * 100)}%` }} /></i>
+          </div>
+          <div className="tile"><div className="lbl">Pit reports</div><b className="num">{pits}<small>/{model.rows.length}</small></b></div>
+          <div className="tile"><div className="lbl">Scouts</div><b className="num">{rows.length}</b></div>
         </div>
-      ) : <p className="empty">No scouting has arrived for this event yet.</p>}
-    </Card>
+      </Card>
+      <Card className="flush">
+        <div className="card-head pad">
+          <h2>Main aggregation</h2>
+          <p className="muted"><b className="num">{sync.received}</b> entries synced across the team</p>
+        </div>
+        {rows.length ? (
+          <div className="scroll">
+            <table className="rk fieldtbl">
+              <thead><tr><th className="l">Scout</th><th>Match entries</th><th>Pit reports</th><th className="l">Last entry</th></tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.name}>
+                    <td className="l"><b>{r.name}</b></td><td className="num">{r.match}</td><td className="num">{r.pit}</td>
+                    <td className="l muted">{new Date(r.last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <p className="empty">No scouting has arrived for this event yet.</p>}
+      </Card>
+    </div>
   );
 }
 

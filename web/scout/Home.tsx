@@ -48,16 +48,16 @@ export function Home() {
         <nav className="recent" aria-label="Recent events">
           <span className="label">Recent</span>
           {recent.map((r) => (
-            <button key={r.season + r.code} className="chipbtn pressable" onClick={() => open(r.season, r.code)} data-tip={`${r.code} · ${r.season}`}>{r.name}</button>
+            <button key={r.season + r.code} className="chipbtn pressable" onClick={() => open(r.season, r.code)} data-tip={`${r.name} · ${r.code}`}>{r.name}</button>
           ))}
         </nav>
       )}
       <EventList season={season} open={open} />
-      <Card className="hero">
+      <Card className="hero tile">
         <h2>Know the event code?</h2>
         <form className="row" onSubmit={(e) => { e.preventDefault(); if (code.trim()) open(season, code); }}>
-          <label>Event code<input value={code} onChange={(e) => setCode(e.target.value)} placeholder="e.g. USCAFFFAQ" autoCapitalize="characters" spellCheck={false} /></label>
-          <button className="primary" type="submit">Open event</button>
+          <input aria-label="Event code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="e.g. USCAFFFAQ" autoCapitalize="characters" spellCheck={false} />
+          <button className="btn btn-primary" type="submit">Open event</button>
         </form>
         <form className="row" onSubmit={async (e) => {
           e.preventDefault();
@@ -66,8 +66,8 @@ export function Home() {
           try { const h = await searchEvents(season, q.trim(), (s) => setStatus(`Searching… ${s}s`)); setHits(h); setStatus(h.length ? '' : 'No events matched. Try fewer words.'); }
           catch (err) { setStatus((err as Error).message); }
         }}>
-          <label className="grow">Or search by name<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. San Diego league" /></label>
-          <button className="ghost" type="submit">Search</button>
+          <input className="grow" aria-label="Search by name" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Or search by name, e.g. San Diego league" />
+          <button className="btn btn-secondary" type="submit">Search</button>
         </form>
         {status && <p className="muted">{status}</p>}
         {hits && hits.length > 0 && (
@@ -75,7 +75,7 @@ export function Home() {
             <li key={h.code}><button onClick={() => open(season, h.code)}><b>{h.name}</b><span>{h.code} · {h.start} · {h.type}</span></button></li>
           ))}</ul>
         )}
-        <p className="small">Server down or no event handy? <a href={`/events/2026/${SAMPLE_CODE}`}>Open a sample event with made-up data</a>.</p>
+        <p className="small sample">Server down or no event handy? <a href={`/events/2026/${SAMPLE_CODE}`}>Open a sample event with made-up data ▸</a></p>
       </Card>
     </div>
   );

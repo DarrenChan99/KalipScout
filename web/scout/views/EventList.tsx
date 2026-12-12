@@ -1,7 +1,7 @@
 // Season events for a region, grouped by week, with the strongest teams registered for each.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cachedList, cachedStats, fetchList, loadStats, REGIONS, regionFromCode, weekOf, type EventList as List, type ListEvent, type ListTeam, type TeamStat, strengthLine } from '../lib/events';
-import { epaColor } from '../components/charts';
+import { tierLook, tierOf } from '../lib/sim';
 import { cachedNorcal, isNorcal, loadNorcal, matchNorcal } from '../lib/norcal';
 import { Select } from '../components/Select';
 
@@ -178,11 +178,19 @@ export function EventList({ season, open }: { season: number; open: (season: num
               </ul>
             </section>
           ))}
-          <p className="label">Strength is each team's best single-event OPR this season (from FIRST's results), compared with all {list.active.toLocaleString()} active teams: Elite top 5%, Strong top 25%. Teams with no results yet this season (dashed) are projected from their rank in the last two seasons, pulled toward average and placed on this season's scoring scale. Up to 4 of the strongest teams going are shown. Click an event to open it.{hasNorcal ? <> For NorCal events FIRST has no team list for yet, teams come from the registrations on <a href="https://www.norcalftc.org/qualifying-tournament-status/" target="_blank" rel="noreferrer">norcalftc.org</a>.</> : null}</p>
+          <p className="label foot">
+            Strength is each team's best single-event OPR this season (from FIRST's results), compared with all {list.active.toLocaleString()} active teams:
+            {(['Elite', 'Strong', 'Average', 'Developing'] as const).map((t) => { const k = tierLook(t); return <span key={t} className="legend" style={{ color: k.fg }}><TierIcon k={k} /><b>{t}</b></span>; })}
+            Elite top 5%, Strong top 25%. Teams with no results yet this season (dashed) are projected from their rank in the last two seasons, pulled toward average and placed on this season's scoring scale. Up to 4 of the strongest teams going are shown. Click an event to open it.{hasNorcal ? <> For NorCal events FIRST has no team list for yet, teams come from the registrations on <a href="https://www.norcalftc.org/qualifying-tournament-status/" target="_blank" rel="noreferrer">norcalftc.org</a>.</> : null}
+          </p>
         </>
       )}
     </section>
   );
+}
+
+function TierIcon({ k }: { k: ReturnType<typeof tierLook> }) {
+  return <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden fill={k.stroke ? 'none' : 'currentColor'} stroke={k.stroke ? 'currentColor' : 'none'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={k.icon} /></svg>;
 }
 
 function Strong({ teams, stats }: { teams: ListTeam[]; stats: Map<number, TeamStat | null> }) {
@@ -195,12 +203,15 @@ function Strong({ teams, stats }: { teams: ListTeam[]; stats: Map<number, TeamSt
   const more = (strong.length || rated.length) - show.length;
   return (
     <span className="strong">
-      {show.map((t) => (
-        <span key={t.num} className={`tchip num${t.proj ? ' proj' : ''}`} data-tip={`${t.name || `Team ${t.num}`}\n${strengthLine(t)}`}
-          style={{ color: epaColor(100 * t.pct), background: `color-mix(in oklab, ${epaColor(100 * t.pct)} 14%, var(--inset))` }}>
-          {t.num}
-        </span>
-      ))}
+      {show.map((t) => {
+        const k = tierLook(tierOf(100 * t.pct));
+        return (
+          <span key={t.num} className={`tchip num${t.proj ? ' proj' : ''}`} data-tip={`${t.name || `Team ${t.num}`}\n${strengthLine(t)}`}
+            style={{ color: k.fg, background: k.bg, boxShadow: k.ring ? `inset 0 0 0 1.5px ${k.ring}` : undefined }}>
+            <TierIcon k={k} />{t.num}
+          </span>
+        );
+      })}
       {more > 0 && <span className="label">+{more}</span>}
     </span>
   );

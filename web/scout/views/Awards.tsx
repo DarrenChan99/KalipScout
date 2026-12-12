@@ -12,6 +12,29 @@ import { isNorcal } from '../lib/norcal';
 import { Card, Empty } from '../components/ui';
 import { ProbBar } from '../components/charts';
 
+type Tint = React.CSSProperties & { '--tone'?: string };
+const tint = (type: string): Tint => ({ '--tone': awardLook(type).color });
+
+/** Real finals result from the playoff matches already loaded: the alliance with 2 wins (best of 3), or the lone double-elim final. */
+export function finalsResult(model: Model): { winner: number[]; finalist: number[] } | null {
+  const po = model.matches.filter((m) => !m.quals && m.played && m.scoreRed !== m.scoreBlue);
+  let fin = po.filter((m) => m.raw.tournamentLevel === 'Finals');
+  const last = po[po.length - 1];
+  if (!fin.length && last?.raw.tournamentLevel === 'DoubleElim') fin = [last];
+  if (!fin.length) return null;
+  const key = (t: number[]) => [...t].sort((a, b) => a - b).join(',');
+  const wins = new Map<string, { teams: number[]; w: number }>(), seen = new Map<string, number[]>();
+  for (const m of fin) {
+    seen.set(key(m.red), m.red); seen.set(key(m.blue), m.blue);
+    const w = m.scoreRed! > m.scoreBlue! ? m.red : m.blue;
+    wins.set(key(w), { teams: w, w: (wins.get(key(w))?.w ?? 0) + 1 });
+  }
+  const top = [...wins.values()].sort((a, b) => b.w - a.w)[0];
+  if (!top || (top.w < 2 && fin.length > 1)) return null;
+  const other = [...seen.entries()].find(([k]) => k !== key(top.teams));
+  return { winner: top.teams, finalist: other?.[1] ?? [] };
+}
+
 const pct = (p: number) => (p > 0 && p < 0.01 ? '<1%' : `${Math.round(p * 100)}%`);
 const yrs = (s: number) => `${s}–${String(s + 1).slice(2)}`;
 const sign = (x: number) => `${x < 0 ? '−' : ''}${Math.abs(x).toFixed(1)}`;
@@ -39,6 +62,7 @@ export function Awards({ model }: { model: Model }) {
   if (data === 'err') return <Card><Empty>Couldn't load award history. Check your connection and reload.</Empty></Card>;
   if (!pred || !data) return <Card><Empty>Loading award history…</Empty></Card>;
 
+  const final = finalsResult(model);
   const close = new Set(pred.awards.filter((a) => a.close).map((a) => a.award));
   const name = (t: number) => model.teams.get(t)?.name ?? '';
   const base = `/events/${season}/${encodeURIComponent(code)}`;
@@ -62,27 +86,42 @@ export function Awards({ model }: { model: Model }) {
         </ul>
       </Card>
       <div className="aw-cards">
+        {(['Winner', 'Finalist'] as const).map((type) => {
+          const teams = final?.[type === 'Winner' ? 'winner' : 'finalist'] ?? [];
+          return (
+            <section key={type} className="card awcard" style={tint(type)}>
+              <div className="aw-title"><span className="icontile"><Icon k={awardLook(type).icon} size={22} /></span><h2>{type === 'Winner' ? 'Winning' : 'Finalist'} Alliance</h2></div>
+              {teams.length ? (
+                <ul className="aw-top">
+                  {teams.map((t) => (
+                    <li key={t} className="aw-hold"><a href={`${base}/team/${t}`}><b className="num">{t}</b> <span className="muted">{name(t)}</span></a>{type === 'Winner' ? <span className="awtag">Winner</span> : null}</li>
+                  ))}
+                </ul>
+              ) : <p className="muted small">Decided in the finals; shown here once the results are in.</p>}
+            </section>
+          );
+        })}
         {pred.awards.map(({ award, close: tooClose, top }) => {
-          const { icon, tone } = awardLook(award);
+          const { icon } = awardLook(award);
           const mark = marks[award], winners = posted.filter((a) => a[0] === award).map((a) => a[2]);
           const p = new Map(pred.teams.map((t) => [t.team, t.by[award]]));
-          const line = (team: number, pr: number | null, pill?: string) => (
+          const line = (team: number, pr: number | null, pill?: string, rank = 0) => (
             <Hold key={team} as="li" onMenu={(x, y) => open(team, x, y)}>
               <a href={`${base}/team/${team}`}><b className="num">{team}</b> <span className="muted">{name(team)}</span></a>
-              {pill ? <span className="pill pill-done">{pill}</span> : null}
-              {pr == null ? null : <ProbBar p={pr} width={48} />}
+              {pill ? <span className="awtag">{pill}</span> : null}
+              {pr == null ? null : <span className="awodds"><span className="awbar"><i style={{ width: `${Math.max(pr, 0.015) * 100}%`, opacity: [1, 0.6, 0.35][rank] ?? 0.35 }} /></span><span className="num">{pct(pr)}</span></span>}
             </Hold>
           );
           return (
-            <Card key={award} className={`tone-${tone}`}>
+            <section key={award} className="card awcard" style={tint(award)}>
               <div className="aw-title"><span className="icontile"><Icon k={icon} size={22} /></span><h2>{award} Award</h2></div>
               {mark != null ? <ul className="aw-top">{line(mark, null, 'Marked')}</ul>
                 : winners.length > 0 || !tooClose ? <ul className="aw-top">
                   {winners.map((t) => line(t, tooClose ? null : p.get(t) ?? null, 'Winner'))}
-                  {!tooClose && top.filter((x) => !winners.includes(x.team)).map((x) => line(x.team, x.p))}
+                  {!tooClose && top.filter((x) => !winners.includes(x.team)).map((x, i) => line(x.team, x.p, undefined, winners.length + i))}
                 </ul> : null}
               {mark == null && !winners.length && tooClose && <p className="muted small">Too close to call</p>}
-            </Card>
+            </section>
           );
         })}
       </div>
@@ -132,13 +171,13 @@ function Row({ t, name, close, won, awards, onMenu }: { t: TeamChance; name: str
         <span className="num aw-jsr"><span className="aw-lab label">JSR </span>{sign(t.jsr)}{t.sd ? <span className="muted"> ± {t.sd.toFixed(1)}</span> : null}</span>
         <span className="aw-any"><span className="sr">Any award </span><ProbBar p={t.any} /></span>
         <span className="num aw-insp"><span className="aw-lab label">Inspire </span>{pct(t.by.Inspire ?? 0)}</span>
-        <span className="aw-likely">{likely.map(([a, p]) => <span key={a} className={`pill tone-${awardLook(a).tone}`}><Icon k={awardLook(a).icon} size={16} />{a} {pct(p)}</span>)}</span>
+        <span className="aw-likely">{likely.map(([a, p]) => <span key={a} className="pill" style={tint(a)}><Icon k={awardLook(a).icon} size={16} />{a} {pct(p)}</span>)}</span>
       </button>
       <button className="aw-more" aria-label={`Mark ${t.team} as a winner`} aria-haspopup="menu" onClick={fromButton}>⋯</button>
       {open && (
         <div className="aw-past">
           <p>{jsrText(t)}: about {times(Math.exp(t.jsr))} the odds of a returning team with no awards{t.sd ? ', give or take' : ''}.</p>
-          <ul className="aw-by">{awards.map((a) => <li key={a}><span className={`tone-${awardLook(a).tone}`}><Icon k={awardLook(a).icon} size={16} /></span>{a}<span className="num">{close.has(a) ? '–' : pct(t.by[a] ?? 0)}</span></li>)}</ul>
+          <ul className="aw-by">{awards.map((a) => <li key={a}><span style={tint(a)}><Icon k={awardLook(a).icon} size={16} /></span>{a}<span className="num">{close.has(a) ? '–' : pct(t.by[a] ?? 0)}</span></li>)}</ul>
           {t.past.length
             ? <ul>{t.past.map((a, i) => <li key={i}>{awardName(a.award, a.placement)} · {yrs(a.season)}</li>)}</ul>
             : <p>No judged awards at NorCal events since 2021.</p>}

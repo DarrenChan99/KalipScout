@@ -1,0 +1,83 @@
+/* Spec 012 screen styles (app screens). Scoped under .ks like scout.css. */
+
+/* ---- Events / Home (board J) ---- */
+.ks .pagehead .display { font: 800 56px/1 var(--display); letter-spacing: -0.04em; margin: 8px 0 0; }
+.ks .pagehead .label { text-transform: uppercase; letter-spacing: .12em; font-size: 12px; font-weight: 600; }
+.ks .recent { gap: 14px; flex-wrap: nowrap; min-width: 0; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); scrollbar-width: none; padding: 4px 4px 6px; }
+.ks .recent::-webkit-scrollbar { display: none; }
+.ks .recent .label { flex: none; text-transform: uppercase; letter-spacing: .12em; }
+.ks .recent .chipbtn { flex: none; height: 34px; border-radius: 999px; font-size: 14px; font-weight: 600; color: #E4E4E7; box-shadow: 0 0 0 2px #2E2E35, 0 3px 0 2px var(--color-ink); margin: 0 2px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; line-height: 34px; padding: 0 14px; }
+.ks .chipsel select, .ks .chipsel .selbtn, .ks .chipbtn:not(.recent .chipbtn) { height: 38px; border-radius: 12px; font-weight: 600; color: #D4D4D8; box-shadow: inset 0 0 0 2px #2E2E35; }
+.ks .chipbtn.on { background: #2A2540; color: #E0D8FF; box-shadow: inset 0 0 0 2px #6C5BC0; }
+.ks .chipbtn.on:not(.recent .chipbtn)::before { content: '✓ '; }
+.ks .evfilter { height: 38px; min-height: 38px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 2px var(--control-border); }
+.ks .home .hero { border: 2px solid var(--color-ink); box-shadow: 4px 4px 0 var(--color-ink); border-radius: 18px; background: var(--tile); padding: 18px 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
+.ks .home .hero h2 { font: 700 19px var(--display); margin: 0; flex: none; }
+.ks .home .hero .row { flex: 1 1 300px; display: flex; gap: 8px; margin: 0; }
+.ks .home .hero .row input { flex: 1; height: 46px; border-radius: 12px; background: var(--inset); box-shadow: inset 0 0 0 2px var(--control-border); }
+.ks .home .hero .row .btn { height: 46px; flex: none; }
+.ks .home .hero .sample { margin: 0; flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 600; }
+.ks .home .hero .muted, .ks .home .hero .hits { flex-basis: 100%; margin: 0; }
+.ks .weekbar { top: 12px; border-radius: 16px; border: 2px solid #2E2E35; background: rgb(28 28 32 / .86); box-shadow: 0 4px 0 var(--color-ink); }
+.ks .weekbar-row b { font: 700 18px var(--display); }
+.ks .weekbar-row .pill { background: var(--primary); color: var(--on-primary); font-weight: 800; font-size: 12px; text-transform: uppercase; border-radius: 999px; padding: 3px 10px; }
+.ks .weekbar .iconbtn { width: 36px; height: 34px; border-radius: 10px; background: var(--tile); box-shadow: inset 0 0 0 2px var(--control-border), 0 3px 0 var(--color-ink); }
+.ks .weekbar .iconbtn:disabled { opacity: .4; }
+.ks .weekprog { height: 4px; border-radius: 2px; margin: 0 16px 12px; background: #2A2A31; }
+.ks .weekprog i { border-radius: 2px; background: var(--primary); }
+.ks .evlist .week { border-radius: 24px; background: var(--card); }
+.ks .weekhead { padding: 16px 20px 10px; }
+.ks .evrow { display: grid; grid-template-columns: minmax(220px, 1fr) auto 170px; gap: 16px; padding: 14px 56px 14px 20px; }
+.ks .evname b { font-size: 17px; font-weight: 700; }
+.ks .evname .label { font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.ks .evwhere { width: auto; text-align: left; }
+.ks .evdate { width: auto; text-align: left; display: block; color: var(--text); font-weight: 600; }
+.ks .evwhere { display: block; }
+.ks .evstream { width: 36px; height: 36px; right: 14px; font-size: 12px; color: var(--primary); background: var(--tile); box-shadow: inset 0 0 0 2px var(--control-border), 0 3px 0 var(--color-ink); }
+.ks .tchip { min-width: 54px; height: 26px; justify-content: center; padding: 0 7px; border-radius: 8px; font: 600 13px var(--display); box-shadow: none; }
+.ks .tchip.proj { box-shadow: none; outline: 1.5px dashed currentColor; outline-offset: -1.5px; }
+.ks .strong { justify-content: flex-start; }
+.ks .foot .legend { display: inline-flex; align-items: center; gap: 4px; margin: 0 6px; vertical-align: middle; }
+.ks .foot .legend b { font-weight: 700; }
+@media (max-width: 720px) {
+  .ks .pagehead .display { font-size: 40px; }
+  .ks .evrow { display: flex; flex-wrap: wrap; padding: 12px 56px 12px 16px; }
+  .ks .evwhere, .ks .evdate { display: inline; }
+  .ks .home .hero .row { flex-basis: 100%; }
+}
+
+/* ---- Team history (board Q) ---- */
+.ks .th-head h1 { font: 800 60px/1 var(--display); letter-spacing: -0.04em; margin: 10px 0 0; overflow-wrap: anywhere; }
+.ks .th-head .label { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 400; }
+.ks .th-head .muted { font-size: 15px; }
+.ks .th-years { gap: 4px; padding: 4px; border-radius: 14px; background: var(--inset); align-self: flex-start; max-width: 100%; }
+.ks .th-year { display: inline-flex; align-items: center; gap: 10px; min-width: 0; height: 48px; padding: 0 12px; border-radius: 10px; background: none; box-shadow: none; color: var(--text-secondary); font-weight: 600; }
+.ks .th-year b { color: inherit; font-size: 14px; }
+.ks .th-game { font-size: 14px; font-weight: 500; letter-spacing: 0; opacity: .75; color: inherit; }
+.ks .th-year .th-rank { padding: 2px 8px; border-radius: 7px; font-size: 13px; background: var(--tile); }
+.ks .th-year[aria-pressed='true'] { background: var(--primary); color: var(--on-primary); font-weight: 700; box-shadow: 0 3px 0 var(--color-primary-lip); }
+.ks .th-year[aria-pressed='true'] .th-rank { color: var(--on-primary) !important; background: rgb(21 17 43 / .12); }
+.ks .stats.th-stats .stat { border: 2px solid var(--color-ink); background: var(--tile); border-radius: 18px; box-shadow: 4px 4px 0 var(--color-ink); padding: 16px 20px; }
+.ks .th-awards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.ks .th-awards li { padding: 12px 14px; border-radius: 14px; background: var(--tile); border: 2px solid #2A2A30; min-width: 0; }
+.ks .th-awards li > span:last-child { min-width: 0; }
+.ks .th-awards b { font-size: 15px; }
+.ks .th-awards .icontile { width: 40px; height: 40px; border-radius: 11px; background: var(--tone); color: var(--on-primary); box-shadow: 0 3px 0 var(--color-ink); }
+.ks .th-event { border-radius: 24px; }
+.ks .th-event .card-head h2 { font: 700 22px var(--display); }
+.ks .th-evstats { gap: 22px; flex-wrap: wrap; }
+.ks .th-evstats b { font-size: 22px; font-weight: 700; }
+.ks .th-evstats .label { display: block; font-size: 11px; }
+.ks .th-matches thead th { border-top: 2px solid var(--raised); }
+.ks .th-matches td { height: 46px; }
+.ks .th-teams a, .ks .th-teams b { display: inline-block; min-width: 46px; text-align: center; padding: 4px 8px; border-radius: 8px; font-size: 13px; font-weight: 600; margin-right: 5px; }
+.ks .th-teams.red a, .ks .th-teams.red b { background: rgb(242 85 90 / .16); color: #FF9A9D; }
+.ks .th-teams.blue a, .ks .th-teams.blue b { background: rgb(59 158 255 / .16); color: #8CC8FF; }
+.ks .th-teams .th-us { text-decoration: none; box-shadow: inset 0 0 0 1.5px currentColor; }
+.ks .th-teams.red.won a, .ks .th-teams.blue.won a { color: inherit; }
+.ks .th-teams.red.won a { color: #FF9A9D; } .ks .th-teams.blue.won a { color: #8CC8FF; }
+@media (max-width: 720px) {
+  .ks .th-head h1 { font-size: 40px; }
+  .ks .th-years { overflow-x: auto; flex-wrap: nowrap; }
+  .ks .th-year { flex: none; }
+}

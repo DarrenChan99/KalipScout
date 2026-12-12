@@ -297,7 +297,7 @@ export function Calibrator({ id, width, height, initial, onSaved, onCancel }: {
         })}
         {corners.map((c, i) => (
           <g key={i}>
-            <circle cx={c[0]} cy={c[1]} r={9 * u} fill="none" stroke={sel === i ? "#F4F3F8" : "#6E50FF"} strokeWidth={2 * u} />
+            <circle cx={c[0]} cy={c[1]} r={9 * u} fill="none" stroke={sel === i ? "#F4F3F8" : "#8466FF"} strokeWidth={2 * u} />
             <circle cx={c[0]} cy={c[1]} r={1.5 * u} fill="#F4F3F8" />
             <text x={c[0] + 13 * u} y={c[1] - 8 * u} fill="#F4F3F8" fontSize={14 * u} fontFamily="monospace">{i + 1}</text>
           </g>

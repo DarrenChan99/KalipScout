@@ -73,7 +73,7 @@ export function JobView({ id }: { id: string }) {
       <header>
         <Link href="/record" className="text-link text-[12px]">← Record</Link>
         <div className="flex items-center gap-3 flex-wrap mt-1">
-          <h1 className="text-[26px] md:text-[30px] font-bold display leading-[1.1]">{job.matches.map((m) => m.match).join(", ")}</h1>
+          <h1 className="text-[30px] md:text-[40px] font-extrabold display leading-[1.05] tracking-[-0.03em]">{job.matches.map((m) => m.match).join(", ")}</h1>
           <StatusPill status={job.status} live={job.worker.state === "this"} />
         </div>
         <p className="label mt-1">{job.event} · {job.source === "youtube" ? <a className="text-link" href={job.url ?? "#"} target="_blank" rel="noreferrer">YouTube</a> : "Upload"}</p>
@@ -85,15 +85,15 @@ export function JobView({ id }: { id: string }) {
         )}
       </header>
 
-      <ol className="flex flex-wrap gap-x-5 gap-y-2 text-[13px]" aria-label="Progress">
+      <ol className="seg flex-wrap !inline-flex max-w-full" aria-label="Progress">
         {STEPS.map((s, i) => (
-          <li key={s.label} className={i === step ? "text-text font-medium" : i < step ? "text-text-secondary" : "text-text-secondary opacity-60"} aria-current={i === step ? "step" : undefined}>
+          <li key={s.label} className={`!h-9 !text-[13px] ${i < step ? "!text-text" : i > step ? "opacity-60" : ""}`} aria-current={i === step ? "page" : undefined}>
             <span className="num mr-1.5">{i < step ? "✓" : i + 1}</span>{s.label}
           </li>
         ))}
       </ol>
 
-      {job.error && <p role="alert" className="card p-4 text-[14px] text-bad">{job.error}</p>}
+      {job.error && <p role="alert" className="card p-4 text-[14px] text-bad !shadow-[0_0_0_2px_var(--color-bad-muted)]">{job.error}</p>}
       {error && <p role="alert" className="text-[13px] text-bad">{error}</p>}
 
       {["uploading", "queued", "fetching", "processing"].includes(job.status) && <Waiting job={job} />}
@@ -124,7 +124,7 @@ export function JobView({ id }: { id: string }) {
       )}
 
       {["processing", "done", "failed"].includes(job.status) && (
-        <section className="card p-5" aria-label="Matches">
+        <section className="card !rounded-3xl p-5" aria-label="Matches">
           <ul className="divide-y divide-hairline">
             {job.matches.map((m) => (
               <li key={m.match} className="py-3 flex items-start justify-between gap-3">
@@ -176,7 +176,7 @@ function TapRobots({ id, m, onSaved }: { id: string; m: JobMatch; onSaved: () =>
   const nat = img.current ? [img.current.naturalWidth, img.current.naturalHeight] : [1920, 1080];
 
   return (
-    <div className="card p-4 space-y-3">
+    <div className="tile p-4 space-y-3">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <h3 className="num text-[15px] font-semibold">{m.match}</h3>
         <p className="text-[13px] text-text-secondary" aria-live="polite">

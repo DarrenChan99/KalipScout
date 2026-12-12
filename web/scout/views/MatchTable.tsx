@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { RP_NAMES } from '../lib/api';
 import { fmt, type MatchRow, type Model } from '../lib/model';
 import type { ScoutGame, ScoutSummary } from '../lib/store';
 import { useBoard } from '../lib/board';
-import { Odds, RpDots, TeamNum } from '../components/ui';
+import { RpDots, TeamNum } from '../components/ui';
 import { usePlay, videoFor } from './Video';
 
 /** Alliance scored clearly more or less than predicted (no penalties): 1.5× the event's typical miss, and 10+ points. */
@@ -44,8 +45,9 @@ export function MatchTable({ model, matches, focus, scout }: { model: Model; mat
                 <th colSpan={2}>Red</th>
                 <th colSpan={2}>Blue</th>
                 <th colSpan={4}>Final</th>
-                <th>Odds</th>
+                <th>Win chance</th>
                 <th colSpan={2}>Pred</th>
+                {focus != null && <th>Result</th>}
                 <th aria-label="Video" />
               </tr>
               {(list as MatchRow[]).map((m) => <Row key={m.key} m={m} model={model} focus={focus} rpNames={rpNames} scout={scout} />)}
@@ -53,6 +55,41 @@ export function MatchTable({ model, matches, focus, scout }: { model: Model; mat
           ) : null,
         )}
       </table>
+    </div>
+  );
+}
+
+/** Win chance bar (red vs blue only) with a hover/focus card: each team's number, name and EPA. */
+function WinChance({ m, model }: { m: MatchRow; model: Model }) {
+  const [at, setAt] = useState<{ x: number; y: number; up: boolean } | null>(null);
+  const pr = Math.round(m.pRed * 100), pb = 100 - pr;
+  const open = (e: React.SyntheticEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const up = r.bottom + 230 > innerHeight && r.top > 240;
+    setAt({ x: Math.max(8, Math.min(r.left + r.width / 2 - 190, innerWidth - 388)), y: up ? r.top - 8 : r.bottom + 8, up });
+  };
+  const side = (name: 'Red' | 'Blue', nums: number[], p: number, sum: number) => (
+    <div className={`wc-side ${name.toLowerCase()}`}>
+      <div className="wc-sidehead"><span>{name.toUpperCase()} · {p}%</span><span className="num">{Math.round(sum)} pred</span></div>
+      {nums.map((n) => {
+        const t = model.teams.get(n);
+        return <div key={n} className="wc-team"><b className="num">{n}</b><span>{t?.name || '–'}</span><b className="num epa">{t ? fmt(t.epa.tot) : '–'}</b></div>;
+      })}
+    </div>
+  );
+  return (
+    <div className="winch" tabIndex={0} onMouseEnter={open} onFocus={open} onMouseLeave={() => setAt(null)} onBlur={() => setAt(null)}
+      onKeyDown={(e) => { if (e.key === 'Escape') setAt(null); }}
+      aria-label={`${m.label} win chance: red ${pr}%, blue ${pb}%`}>
+      <div className="wc-pcts"><span className="r num" style={{ opacity: pr >= 50 ? 1 : 0.6 }}>{pr}%</span><span className="b num" style={{ opacity: pb >= 50 ? 1 : 0.6 }}>{pb}%</span></div>
+      <div className="wc-bar"><i style={{ width: `${pr}%` }} /></div>
+      {at && (
+        <div className="wc-pop" role="tooltip" style={{ left: at.x, top: at.y, transform: at.up ? 'translateY(-100%)' : undefined }}>
+          <div className="wc-title"><b>{m.label} prediction</b><span>{pr === pb ? 'Toss-up' : `${pr > pb ? 'Red' : 'Blue'} favored`}</span></div>
+          <div className="wc-grid">{side('Red', m.red, pr, m.predRed)}{side('Blue', m.blue, pb, m.predBlue)}</div>
+          <p>EPA sum per alliance = predicted score</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -99,11 +136,14 @@ function Row({ m, model, focus, rpNames, scout }: { m: MatchRow; model: Model; f
       {score('Blue', blueWon)}
       <td className="rp l"><RpDots rp={m.rpBlue} color="blue" names={rpNames} /></td>
       <td className="oddcell">
-        <Odds pRed={m.pRed} focusSide={side} />
-        {upset && <span className="upset" data-tip="Upset: the predicted underdog won" />}
+        <WinChance m={m} model={model} />
+        {upset && <span className="upsetpill" data-tip="Upset: the predicted underdog won">Upset · {Math.round((redWon ? m.pRed : 1 - m.pRed) * 100)}%</span>}
       </td>
       <td className={`pred ${predRedWins ? 'won' : ''}`}>{Math.round(m.predRed)}</td>
       <td className={`pred ${!predRedWins ? 'won' : ''}`}>{Math.round(m.predBlue)}</td>
+      {focus != null && <td className="res">{m.played && side && m.scoreRed !== m.scoreBlue
+        ? ((side === 'Red') === redWon ? <span className="respill win">Win</span> : <span className="respill loss">Loss</span>)
+        : m.played && side ? <span className="respill">Tie</span> : null}</td>}
       <td className="vid">
         {video ? (
           <button className={`playbtn ${video.exact ? '' : 'rough'}`} onClick={() => play(m)} aria-label={`Watch ${m.label}`}

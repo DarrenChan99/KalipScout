@@ -43,10 +43,10 @@ export function MyMatches({ model, onPick, current }: { model: Model; onPick: (m
   const past = mine.filter(({ m }) => m.played);
   const next = upcoming[0];
   return (
-    <Card className="mine">
+    <section className="tile mine">
       <div className="card-head">
         <h2>{scout ? `${scout}'s matches` : 'Your matches'}</h2>
-        <p className="muted">{mine.length ? `${upcoming.length} to go · ${past.length} played` : ''}</p>
+        <p className="muted">{mine.length ? <><b className="num">{upcoming.length}</b> to go · <b className="num">{past.length}</b> played</> : ''}</p>
       </div>
       {!scout.trim() ? <Empty>Enter your name at the top to see the matches assigned to you.</Empty>
         : !mine.length ? <Empty>No matches assigned to {scout}. Check the spelling matches what your lead used.</Empty> : (
@@ -69,7 +69,7 @@ export function MyMatches({ model, onPick, current }: { model: Model; onPick: (m
                   <li key={m.key + slot}>
                     <button className={`${current === m.short ? 'cur' : ''} ${m.played ? 'past' : ''}`} onClick={() => onPick(m.short, slot)}>
                       <b>{m.short}</b>
-                      <span className={slot < 2 ? 'red' : 'blue'}>{SLOT_NAMES[slot]} · {team || '?'}</span>
+                      <span className={`pos ${slot < 2 ? 'red' : 'blue'}`}>{SLOT_NAMES[slot]}</span><span className="num">{team || '?'}</span>
                       <span className="muted">{clock(m.sched)}</span>
                       {ok && <span className="ok">Saved</span>}
                     </button>
@@ -77,10 +77,10 @@ export function MyMatches({ model, onPick, current }: { model: Model; onPick: (m
                 );
               })}
             </ul>
-            {past.length > 0 && <button className="link small" onClick={() => setShowDone(!showDone)}>{showDone ? 'Hide played matches' : `Show ${past.length} played`}</button>}
+            {past.length > 0 && <button className="linkbtn small" onClick={() => setShowDone(!showDone)}>{showDone ? 'Hide played matches' : `Show ${past.length} played`}</button>}
           </>
         )}
-    </Card>
+    </section>
   );
 }
 
@@ -157,12 +157,12 @@ export function Assignments({ model }: { model: Model }) {
       {canEdit && (
         <Card>
           <div className="card-head">
-            <h2>Assign matches</h2>
-            <p className="muted">{filled} of {ms.length * 4} robot slots assigned</p>
+            <h2>Who's scouting?</h2>
+            <p className="muted"><b className="num">{filled}</b> of <b className="num">{ms.length * 4}</b> robot slots assigned</p>
           </div>
           {syncConfigured && sync.status === 'off' && <p className="bad small">Team sync is off, so these stay on this device. Join your team in the Team tab so scouts get them automatically.</p>}
-          <div className="field">
-            <span>Who's scouting? <span className="muted small">Tap to include. Names come from people who joined the team.</span></span>
+          <div className="whobox">
+            <span className="muted small">Tap to include. Names come from people who joined the team.</span>
             <div className="chips pick">
               {names.map((n) => (
                 <button key={n} aria-pressed={chosen.some((c) => sameName(c, n))}
@@ -185,8 +185,8 @@ export function Assignments({ model }: { model: Model }) {
               </form>
             </div>
           </div>
-          <div className="row">
-            <label>Starting at
+          <div className="row fillrow">
+            <label className="inline">Starting at
               <Select value={from} onChange={(e) => setFrom(+e.target.value)}>
                 {ms.map((m, i) => <option key={m.key} value={i}>{m.label}{m.played ? ' (played)' : ''}{m.sched ? ` · ${clock(m.sched)}` : ''}</option>)}
               </Select>
@@ -201,7 +201,7 @@ export function Assignments({ model }: { model: Model }) {
                 <button className="ghost small" onClick={() => setAsk(false)}>Keep</button></span>
             ) : <button className="ghost" disabled={!filled} onClick={() => setAsk(true)}>Clear all</button>}
           </div>
-          <p className="muted small">
+          <p className="muted small fillnote">
             {chosen.length < 4 ? `With ${chosen.length} scout${chosen.length === 1 ? '' : 's'}, ${4 - chosen.length} robot${4 - chosen.length === 1 ? '' : 's'} per match go unscouted.`
               : chosen.length > 4 ? `With ${chosen.length} scouts, people take turns: each scouts about ${Math.round((4 / chosen.length) * 100)}% of matches and keeps the same position when they can.`
               : 'Four scouts: everyone scouts every match, each on one position.'}
@@ -210,9 +210,9 @@ export function Assignments({ model }: { model: Model }) {
         </Card>
       )}
       {canEdit && <ByRobot model={model} names={names} save={save} />}
-      <Card>
+      <Card className="flush">
         {canEdit && (
-          <div className="brushbar">
+          <div className="brushbar pad">
             <span className="muted small">{brush == null ? 'Quick assign: tap a name, then tap robots in the table.' : brush ? <>Tap robots for <b>{brush}</b>. Shift-tap fills down the column. Tap again to unassign.</> : 'Tap a robot to clear it.'}</span>
             <div className="chips pick">
               {names.map((n) => (
@@ -225,9 +225,9 @@ export function Assignments({ model }: { model: Model }) {
             </div>
           </div>
         )}
-        {clashes.size > 0 && <p className="bad small">{clashes.size} match{clashes.size === 1 ? ' has' : 'es have'} a scout on two robots at once (marked in red).</p>}
+        {clashes.size > 0 && <p className="bad small pad">{clashes.size} match{clashes.size === 1 ? ' has' : 'es have'} a scout on two robots at once (marked in red).</p>}
         <div className="scroll">
-          <table className={`rk assign ${brush != null ? 'painting' : ''}`}>
+          <table className={`rk fieldtbl assign ${brush != null ? 'painting' : ''}`}>
             <thead><tr><th className="l">Match</th><th className="l">Time</th>{SLOT_NAMES.map((s, i) => <th key={s} className={`l ${i < 2 ? 'red' : 'blue'}`}>{s}</th>)}</tr></thead>
             <tbody>
               {ms.map((m, mi) => {
@@ -235,8 +235,8 @@ export function Assignments({ model }: { model: Model }) {
                 const clash = clashes.get(m.short);
                 return (
                   <tr key={m.key} className={m.played ? 'dim' : ''}>
-                    <td className="l"><b>{m.short}</b></td>
-                    <td className="l muted">{clock(m.sched)}</td>
+                    <td className="l"><b className="num">{m.short}</b></td>
+                    <td className="l muted num">{clock(m.sched)}</td>
                     {SLOT_NAMES.map((_, i) => {
                       const who = row[i] ?? '';
                       const bad = !!who && !!clash?.some((c) => sameName(c, who));
@@ -260,6 +260,7 @@ export function Assignments({ model }: { model: Model }) {
             </tbody>
           </table>
         </div>
+        <p className="muted small foot pad">Played matches are dimmed. Only lead scouts and admins can change assignments.</p>
       </Card>
     </>
   );

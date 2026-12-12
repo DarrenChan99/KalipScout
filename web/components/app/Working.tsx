@@ -8,17 +8,17 @@ export function WorkingPanel({ orb, title, detail, progress, stopped }: {
 }) {
   const pct = progress == null ? null : Math.round(progress * 100);
   return (
-    <div className="card p-5 flex items-center gap-4" style={stopped ? { boxShadow: "inset 3px 0 0 var(--color-review-text), 0 0 0 1px var(--color-hairline)" } : undefined}>
+    <div className={`tile px-5 py-[18px] flex items-center gap-4 ${stopped ? "!border-review-text/60" : ""}`}>
       <ThinkingOrb state={orb} size={64} theme="dark" paused={stopped} aria-hidden className={`shrink-0 ${stopped ? "opacity-40" : ""}`} />
       <div className="min-w-0 flex-1 space-y-1.5" role="status" aria-live="polite">
-        <p className="text-[15px] font-semibold text-text">{title}</p>
+        <p className="text-[15px] font-bold text-text">{title}</p>
         {detail && <p className="text-[13px] text-text-secondary break-words">{detail}</p>}
         {pct !== null && (
           <div className="flex items-center gap-2.5 pt-1">
-            <div className="h-1 flex-1 rounded-full bg-inset overflow-hidden" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-full bg-action rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none" style={{ width: `${pct}%` }} />
+            <div className="h-1.5 flex-1 rounded-full bg-inset overflow-hidden" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-full bg-primary rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none" style={{ width: `${pct}%` }} />
             </div>
-            <span className="num text-[12px] text-text-secondary w-9 text-right">{pct}%</span>
+            <span className="num text-[12px] font-bold text-text-secondary w-9 text-right">{pct}%</span>
           </div>
         )}
       </div>

@@ -63,28 +63,31 @@ export function ScoutStart() {
           </Card>
         ) : (
           <section className="card scoutstart">
-            <div className="label">{why}{pick.when ? ` · ${day(pick.when)}` : ''}</div>
-            <h2 className="big">{pick.name}</h2>
-            <p className="muted small num">{pick.code}</p>
+            <div className="ss-why"><i /><b>{why}</b>{pick.when ? ` · ${day(pick.when)}` : ''}</div>
+            <div className="ss-name"><h2>{pick.name}</h2><span className="num">{pick.code}</span></div>
             <div className="scoutgo">
-              <a className="scoutbig pressable tone-match" href={href(pick)}><span className="icontile"><Icon k="match" size={26} /></span><span><b>Match scouting</b><small>One robot, one match at a time</small></span><Icon k="next" /></a>
-              <a className="scoutbig pressable tone-robot" href={href(pick, 'pit')}><span className="icontile"><Icon k="pit" size={26} /></span><span><b>Pit scouting</b><small>Robot, drivetrain, what it can do</small></span><Icon k="next" /></a>
+              <a className="scoutbig main" href={href(pick)}><Icon k="match" size={34} /><span><b>Match scouting</b><small>One robot, one match at a time</small></span></a>
+              <a className="scoutbig" href={href(pick, 'pit')}><Icon k="pit" size={34} /><span><b>Pit scouting</b><small>Robot, drivetrain, what it can do</small></span></a>
             </div>
-            <MyAssignments ev={pick} />
-            <p className="small"><a className="icolink tone-people" href={href(pick, 'assign')}><Icon k="assign" size={16} />Scouting assignments</a> <a className="icolink" href={`/events/${pick.season}/${encodeURIComponent(pick.code)}`}><Icon k="rank" size={16} />Event rankings</a></p>
+            <p className="small ss-links"><a href={href(pick, 'assign')}>Scouting assignments ▸</a><a href={`/events/${pick.season}/${encodeURIComponent(pick.code)}`}>Event rankings ▸</a></p>
           </section>
         )}
-      {others.length > 0 && (
-        <section>
-          <div className="label">Other events</div>
-          <ul className="scoutother">
-            {others.map((e) => (
-              <li key={`${e.season}/${e.code}`}><a href={href(e)}><b>{e.name}</b> <span className="muted small num">{e.code}{e.when ? ` · ${day(e.when)}` : ''}</span></a> <a className="icolink small tone-robot" href={href(e, 'pit')}><Icon k="pit" size={16} />Pit</a></li>
-            ))}
-          </ul>
-        </section>
+      {pick && (
+        <div className="ss-cols">
+          <MyAssignments ev={pick} />
+          {others.length > 0 && (
+            <section className="card flush ss-others" aria-label="Other events">
+              <h2 className="pad">Other events</h2>
+              <ul className="scoutother">
+                {others.map((e) => (
+                  <li key={`${e.season}/${e.code}`}><a href={href(e)}><b>{e.name}</b><span className="muted small num">{e.code}{e.when ? ` · ${day(e.when)}` : ''}</span></a> <a href={href(e, 'pit')}>Pit</a></li>
+                ))}
+              </ul>
+              <p className="muted small pad foot">Scouting somewhere else? <a href="/events">Find the event</a> and open its Scout tab.</p>
+            </section>
+          )}
+        </div>
       )}
-      {pick && <p className="muted small">Scouting somewhere else? <a href="/events">Find the event</a> and open its Scout tab.</p>}
       <p className="muted small">New to scouting? <a href="/scout/demo">Practice on a demo event</a>. Nothing there is sent to your team.</p>
     </>
   );
@@ -121,12 +124,12 @@ function MyAssignments({ ev }: { ev: Ev }) {
   }, [board, name, matches, entries, ev.code, ev.season]);
   const anyAssigned = Object.keys(board.assign).length > 0;
   if (!anyAssigned) return null;
-  if (!name) return <p className="small muted myassign-note">Your lead has made assignments. <a href={href(ev)}>Enter your name</a> to see yours.</p>;
-  if (!mine.length) return <p className="small muted myassign-note">Nothing left assigned to {name} here.</p>;
+  if (!name) return <section className="card myassign"><p className="small muted myassign-note">Your lead has made assignments. <a href={href(ev)}>Enter your name</a> to see yours.</p></section>;
+  if (!mine.length) return <section className="card myassign"><p className="small muted myassign-note">Nothing left assigned to {name} here.</p></section>;
   const onField = matches?.findIndex((m) => !m.played) ?? -1;
   return (
-    <div className="myassign">
-      <div className="label">Assigned to {name} · {mine.length} to go</div>
+    <section className="card flush myassign" aria-label="My assignments">
+      <div className="card-head pad"><h2>My assignments</h2><span className="muted small">Assigned to <b>{name}</b> · <b className="num">{mine.length}</b> to go</span></div>
       <ul>
         {mine.slice(0, 8).map((a, i) => {
           const away = a.m && onField >= 0 ? (matches ?? []).indexOf(a.m) - onField : null;
@@ -134,7 +137,7 @@ function MyAssignments({ ev }: { ev: Ev }) {
             <li key={`${a.short}:${a.slot}`}>
               <a className={i === 0 ? 'next' : ''} href={`${href(ev)}?match=${encodeURIComponent(a.short)}&slot=${a.slot}`}>
                 <b className="num">{a.m?.label ?? a.short}</b>
-                <span className={a.slot < 2 ? 'red' : 'blue'}>{SLOT_NAMES[a.slot]}</span>
+                <span className={`pos ${a.slot < 2 ? 'red' : 'blue'}`}>{SLOT_NAMES[a.slot]}</span>
                 {a.team ? <span className="num">{a.team}</span> : null}
                 <span className="muted small">{[i === 0 ? 'Next' : '', a.m?.sched ? clock(a.m.sched) : '', away === 0 ? 'on the field now' : away && away > 0 ? `${away} away` : ''].filter(Boolean).join(' · ')}</span>
                 <span className="go" aria-hidden>Scout →</span>
@@ -143,7 +146,7 @@ function MyAssignments({ ev }: { ev: Ev }) {
           );
         })}
       </ul>
-      {mine.length > 8 && <p className="small muted">and {mine.length - 8} more in <a href={href(ev, 'assign')}>Assignments</a></p>}
-    </div>
+      {mine.length > 8 && <p className="small muted pad foot">and {mine.length - 8} more in <a href={href(ev, 'assign')}>Assignments</a></p>}
+    </section>
   );
 }

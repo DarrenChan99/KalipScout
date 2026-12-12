@@ -122,7 +122,7 @@ export function MatchPage({ model, m, look, scout }: { model: Model; m: MatchRow
           <h2>{m.played ? 'Scouted robots' : 'Scouting'}</h2>
           <a className="btn primary" href={`${base}/scout`}>Scout{m.played ? '' : ` ${m.short}`}</a>
         </div>
-        <table className="data">
+        <div className="scroll"><table className="data mp">
           <thead>
             <tr>
               <th className="l">Slot</th><th className="l">Team</th><th className="l">Scout</th>
@@ -150,7 +150,7 @@ export function MatchPage({ model, m, look, scout }: { model: Model; m: MatchRow
               );
             })}
           </tbody>
-        </table>
+        </table></div>
       </Card>
     </>
   );

@@ -4,6 +4,8 @@ import { savePick, usePick, type Picklist as PL, type ScoutSummary } from '../li
 import { Card, Empty, TeamNum } from '../components/ui';
 import { Select } from '../components/Select';
 import { CommentsButton, TeamComments } from './Comments';
+import { allianceCount, bestPicks, qualPoints } from '../lib/advance';
+import type { Outlook } from '../lib/sim';
 
 const METRICS: { k: string; label: string; get: (t: TeamRow, s?: ScoutSummary) => number | null }[] = [
   { k: 'epa', label: 'Match EPA', get: (t) => t.epa.tot },
@@ -16,7 +18,7 @@ const METRICS: { k: string; label: string; get: (t: TeamRow, s?: ScoutSummary) =
   { k: 'def', label: 'Defense (scouted)', get: (_t, s) => s?.defense ?? null },
 ];
 
-export function Picklist({ model, scout }: { model: Model; scout: Map<number, ScoutSummary> }) {
+export function Picklist({ model, scout, look }: { model: Model; scout: Map<number, ScoutSummary>; look?: Map<number, Outlook> }) {
   const { season, code } = model.ev;
   const p = usePick(season, code);
   const update = (f: (x: PL) => PL) => savePick(season, code, f(p));
@@ -89,6 +91,7 @@ export function Picklist({ model, scout }: { model: Model; scout: Map<number, Sc
         </div>
         <p className="muted small">Scores rescale each stat from worst (0) to best (1) at this event, then weight them. Teams nobody scouted get a middle value for scouted stats.</p>
       </Card>
+      {us && <AdvancementPick model={model} us={us.num} look={look} status={p.status} onOrder={(o) => update((x) => ({ ...x, order: o }))} />}
       <Card>
         <div className="card-head">
           <p className="muted">Drag rows (or use the arrows) to set your own order. Tap Picked or Declined during alliance selection.</p>
@@ -127,5 +130,93 @@ export function Picklist({ model, scout }: { model: Model; scout: Map<number, Sc
         </ol>
       </Card>
     </>
+  );
+}
+
+/**
+ * Which robot to pick for the most advancement points (Competition Manual section 4).
+ * For each robot we could pick: (21 − our alliance #) + Σ P(we finish k-th) × {40, 20, 10, 5}[k],
+ * with P(finish) from FIRST's double-elimination bracket and each match won by EPA (lib/advance.ts).
+ */
+function AdvancementPick({ model, us, look, status, onOrder }: {
+  model: Model; us: number; look?: Map<number, Outlook>; status: Record<number, string>; onOrder: (o: number[]) => void;
+}) {
+  const N = model.rows.length;
+  const official = model.rows.some((t) => t.rank != null && t.rs != null);
+  // Rank order: FIRST's ranking once posted, else where the simulations expect teams to finish, else EPA.
+  const order = useMemo(() => [...model.rows].sort((a, b) =>
+    (a.rank ?? look?.get(a.num)?.pred ?? a.epaRank) - (b.rank ?? look?.get(b.num)?.pred ?? b.epaRank)).map((t) => t.num), [model, look]);
+  const [alliances, setAlliances] = useState(() => allianceCount(N));
+  const myRank = order.indexOf(us) + 1;
+  const [mine, setMine] = useState(() => Math.min(Math.max(1, myRank), allianceCount(N)));
+  const k = Math.min(mine, alliances);
+  const unavailable = useMemo(() => new Set(Object.keys(status).map(Number)), [status]);
+  const plan = useMemo(() => bestPicks({
+    us, alliance: k, alliances, order, unavailable,
+    epa: (n) => model.teams.get(n)?.epa.tot ?? 0,
+    pWin: (x, y) => phi((x - y) / (model.sigma * Math.SQRT2)),
+  }), [us, k, alliances, order, unavailable, model]);
+  const [more, setMore] = useState(false);
+  const top = plan.options.slice(0, more ? 20 : 6);
+  const name = (n: number) => model.teams.get(n)?.name ?? '';
+  const qp = myRank ? qualPoints(myRank, N) : null;
+  const best = plan.options[0];
+  return (
+    <Card>
+      <div className="card-head">
+        <div className="headleft"><h2>Best pick for advancement points</h2>
+          <span className="muted">Which robot gets {us} the most advancement points from alliance selection and playoffs</span></div>
+        <div className="row adv-ctrl">
+          <label className="inline">We lead alliance
+            <Select value={k} onChange={(e) => setMine(+e.target.value)}>
+              {Array.from({ length: alliances }, (_, i) => <option key={i} value={i + 1}>#{i + 1}</option>)}
+            </Select>
+          </label>
+          <label className="inline">out of
+            <Select value={alliances} onChange={(e) => setAlliances(+e.target.value)}>
+              {[2, 4, 6, 8].map((n) => <option key={n} value={n}>{n}{n === allianceCount(N) ? ' (this event)' : ''}</option>)}
+            </Select>
+          </label>
+        </div>
+      </div>
+      {!best ? <p className="muted">Not enough teams left to fill {alliances} alliances.</p> : (
+        <>
+          <p className="adv-sum">
+            Pick <b className="num">{best.team}</b> {name(best.team)}: about <b className="num">{best.points.toFixed(1)}</b> advancement points
+            ({plan.selection} for alliance selection + {best.playoff.toFixed(1)} expected from playoffs), and a <b>{Math.round(best.win * 100)}%</b> chance to win the event.
+            {qp != null && <span className="muted"> On top of that, rank {myRank} of {N} is worth {qp} qualification points{official ? '' : ' (predicted rank)'}.</span>}
+          </p>
+          {myRank > alliances && <p className="small adv-warn">{us} is {official ? '' : 'expected to be '}ranked {myRank}, below the {alliances} alliance leads, so another lead would need to pick you. This shows what you'd get if you led alliance #{k}.</p>}
+          {plan.gone.length > 0 && <p className="muted small">Assumes the {plan.alliance - 1} alliance{plan.alliance > 2 ? 's' : ''} ahead of you take{plan.alliance === 2 ? 's' : ''} {plan.gone.map((n) => <span key={n} className="num">{n} </span>)}first (each lead picks the highest-EPA robot left), and leads after you do the same.</p>}
+          <div className="scroll">
+            <table className="rk adv">
+              <thead><tr>
+                <th className="l">Pick</th>
+                <th className="r" data-tip={`${plan.selection} for alliance selection (21 − ${plan.alliance}) + expected playoff points`}>Adv. points</th>
+                <th className="r" data-tip="Expected from playoffs: 40 for 1st, 20 for 2nd, 10 for 3rd, 5 for 4th, weighted by the chance of each">From playoffs</th>
+                <th className="r" data-tip="Chance your alliance wins the event">Win event</th>
+                <th className="r" data-tip="Predicted alliance score: your EPA plus theirs">Alliance EPA</th>
+              </tr></thead>
+              <tbody>
+                {top.map((o, i) => (
+                  <tr key={o.team} className={i === 0 ? 'mine' : undefined}>
+                    <td className="l"><TeamNum model={model} num={o.team} /> <span className="tname">{name(o.team)}</span></td>
+                    <td className="r num"><b>{o.points.toFixed(1)}</b></td>
+                    <td className="r num muted">{o.playoff.toFixed(1)}</td>
+                    <td className="r num">{Math.round(o.win * 100)}%</td>
+                    <td className="r num muted">{fmt(o.alliance)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="row">
+            {plan.options.length > 6 && <button className="link small" onClick={() => setMore(!more)}>{more ? 'Show fewer' : `Show ${Math.min(20, plan.options.length) - 6} more`}</button>}
+            <button className="ghost small" onClick={() => onOrder([...plan.options.map((o) => o.team), ...order.filter((n) => n !== us && !plan.options.some((o) => o.team === n))])}>Order my list by advancement points</button>
+          </div>
+          <p className="muted small">Advancement points follow the Competition Manual (section 4): alliance selection is 21 − your alliance number, playoffs pay 40 / 20 / 10 / 5 for 1st–4th. Playoff odds run FIRST's double-elimination bracket with each match's win chance from EPA. Teams marked Picked or Declined below are left out.</p>
+        </>
+      )}
+    </Card>
   );
 }

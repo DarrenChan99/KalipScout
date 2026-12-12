@@ -794,3 +794,10 @@ button.aw-row:hover { background: var(--row-hover); }
 .cmts .notes { margin: 4px 0 0; }
 tr.cmtrow td { padding-top: 4px; padding-bottom: 14px; }
 .pkcmts { grid-column: 1 / -1; flex-basis: 100%; padding: 6px 0 4px 34px; }
+
+/* Best pick for advancement points (Picklist) */
+.adv-ctrl { gap: 10px; flex-wrap: wrap; align-items: center; }
+.adv-ctrl > label > .selbtn { width: auto; }
+.adv-sum { margin: 4px 0 8px; }
+table.adv td .tname { margin-left: 6px; }
+.adv-warn { color: var(--warn, var(--amber, inherit)); margin: 0 0 6px; }

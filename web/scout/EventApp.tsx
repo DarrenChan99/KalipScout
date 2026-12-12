@@ -168,7 +168,7 @@ export function EventView({ route }: { route: Route }) {
         : guest && ['scout', 'sync', 'picklist', 'data'].includes(tab) ? <Card><Empty>Scouting is for team members. <a href="/login">Sign in</a> to scout, <a href="/scout/demo">try the demo</a>, or keep browsing <a href={base}>rankings</a> and <a href={`${base}/matches`}>matches</a>.</Empty></Card>
         : tab === 'scout' ? <Scout model={model} />
         : tab === 'sync' ? <Sync model={model} />
-        : tab === 'picklist' ? <Picklist model={model} scout={scout} />
+        : tab === 'picklist' ? <Picklist model={model} scout={scout} look={look} />
         : tab === 'data' ? <DataCheck model={model} entries={entries} />
         : model.played === 0 ? <Preview model={model} s={strength} />
         : <Rankings model={model} scout={scout} look={look} />}

@@ -18,7 +18,8 @@ export type FMatch = {
   teams: { teamNumber: number | null; station: string; noShow: boolean; dq: boolean }[];
 };
 export type FScore = { matchLevel: string; matchSeries: number; matchNumber: number; alliances: ({ alliance: Alliance } & Record<string, unknown>)[] };
-type FRank = { teamNumber: number; rank: number; wins: number; losses: number; ties: number };
+// sortOrder1: ranking score (average RP; total RP before 2025). sortOrder2: first tiebreaker (average match points; TBP before 2025).
+type FRank = { teamNumber: number; rank: number; wins: number; losses: number; ties: number; sortOrder1?: number; sortOrder2?: number; matchesPlayed?: number };
 
 /** FIRST type code → the event type names the screens use. Anything listed counts as a competition. */
 const TYPE: Record<string, string> = {
@@ -102,7 +103,7 @@ export function toEvent(season: number, e: FEvent, teams: FTeam[], sched: FMatch
     location: { venue: e.venue, city: e.city, state: e.stateprov },
     teams: nums.map((n) => {
       const r = rk.get(n);
-      return { teamNumber: n, team: { name: names.get(n) ?? "" }, stats: r ? { rank: r.rank, wins: r.wins, losses: r.losses, ties: r.ties } : null };
+      return { teamNumber: n, team: { name: names.get(n) ?? "" }, stats: r ? { rank: r.rank, wins: r.wins, losses: r.losses, ties: r.ties, rs: r.sortOrder1 ?? null, tb: r.sortOrder2 ?? null, mp: r.matchesPlayed ?? null } : null };
     }),
     matches,
   };

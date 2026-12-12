@@ -15,7 +15,7 @@ const m = (lvl: string, series: number, n: number, [r1, r2, b1, b2]: number[], r
 test("FIRST → FTCScout shape: ids, stations, no-penalty scores, UTC times", () => {
   const e = toEvent(2026, ev, [{ teamNumber: 1, nameShort: "One" }], [m("QUALIFICATION", 0, 3, [1, 2, 3, 4], 61, 70, 20), m("PLAYOFF", 2, 1, [1, 2, 3, 4], 50, 40)],
     [{ matchLevel: "QUALIFICATION", matchSeries: 0, matchNumber: 3, alliances: [{ alliance: "Red", teleopParkPoints: 5, swarmRP: true, pollinator1RP: false, pollinator2RP: true }] }],
-    [{ teamNumber: 1, rank: 2, wins: 1, losses: 0, ties: 0 }]);
+    [{ teamNumber: 1, rank: 2, wins: 1, losses: 0, ties: 0, sortOrder1: 2.5, sortOrder2: 61.3, matchesPlayed: 4 }]);
   const [q, p] = e.matches;
   assert.equal(e.name, "Test QT");
   assert.equal(e.type, "Qualifier");
@@ -25,7 +25,7 @@ test("FIRST → FTCScout shape: ids, stations, no-penalty scores, UTC times", ()
   assert.deepEqual(q.scores!.blue, { total: 70, np: 50, auto: 5, eg: 0 });
   assert.deepEqual(q.scores!.red, { total: 61, np: 61, auto: 10, eg: 5, rpA: true, rpB: false, rpC: true });
   assert.equal(q.actualStartTime, "2026-12-06T19:10:03.677Z"); // PST is UTC-8
-  assert.deepEqual(e.teams[0].stats, { rank: 2, wins: 1, losses: 0, ties: 0 });
+  assert.deepEqual(e.teams[0].stats, { rank: 2, wins: 1, losses: 0, ties: 0, rs: 2.5, tb: 61.3, mp: 4 }); // FIRST's ranking score and first tiebreaker
   assert.equal(utc("2026-07-01T12:00:00", "America/Los_Angeles"), "2026-07-01T19:00:00.000Z"); // PDT
 });
 

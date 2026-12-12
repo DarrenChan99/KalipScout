@@ -32,7 +32,8 @@ export interface RawMatch {
 export interface RawTeam {
   teamNumber: number;
   team: { name: string } | null;
-  stats: { rank?: number; wins?: number; losses?: number; ties?: number } | null;
+  /** FIRST's official ranking. rs: ranking score (sortOrder1), tb: first tiebreaker (sortOrder2), mp: matches played. */
+  stats: { rank?: number; wins?: number; losses?: number; ties?: number; rs?: number | null; tb?: number | null; mp?: number | null } | null;
 }
 
 export interface RawEvent {
@@ -66,6 +67,12 @@ export const SEASONS = [
 ];
 
 // Bonus ranking point names, in the order shown as dots (rpA, rpB, rpC).
+/** What FIRST ranks by, in order: its ranking score, then the first tiebreaker. */
+export const rankLabels = (season: number) =>
+  season >= 2025
+    ? { rs: 'RS', rsTip: 'Ranking score: average ranking points per match. FIRST ranks by this first.', tb: 'Avg pts', tbTip: 'Average match points: FIRST\'s first tiebreaker when ranking scores tie.' }
+    : { rs: 'RP', rsTip: 'Ranking points. FIRST ranks by this first.', tb: 'TBP', tbTip: 'Tiebreaker points: FIRST\'s first tiebreaker when RP tie.' };
+
 export const RP_NAMES: Record<number, string[]> = {
   2025: ['Movement', 'Goal', 'Pattern'],
   2026: ['Swarm', 'Pollinator 1', 'Pollinator 2'],

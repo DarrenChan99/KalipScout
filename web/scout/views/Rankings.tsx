@@ -2,13 +2,14 @@ import { Fragment, useMemo, useState } from 'react';
 import { fmt, sosWord, type Model, type TeamRow } from '../lib/model';
 import type { Outlook } from '../lib/sim';
 import type { ScoutSummary } from '../lib/store';
+import { rankLabels } from '../lib/api';
 import { Empty, Spark, TeamNum } from '../components/ui';
 import { Delta, ProbBar, StackBar, StackLegend, EpaNum, Swing } from '../components/charts';
 import { Select } from '../components/Select';
 import { useTeam } from '@/lib/team-client';
 import { CommentsButton, TeamComments } from './Comments';
 
-type Key = 'place' | 'num' | 'epa' | 'swing' | 'auto' | 'tele' | 'eg' | 'opr' | 'rec' | 'sos' | 'other' | 'now' | 'pred' | 'top4';
+type Key = 'place' | 'num' | 'epa' | 'swing' | 'auto' | 'tele' | 'eg' | 'opr' | 'rec' | 'sos' | 'other' | 'now' | 'rs' | 'tb' | 'pred' | 'top4';
 export type Source = 'match' | 'scout';
 /** Schedule pill class: difficulty is the one place green/orange mean something (spec FR-4). */
 export const sosClass = (s: number) => `sos sos-${sosWord(s).toLowerCase()}`;
@@ -44,7 +45,9 @@ function value(t: TeamRow, k: Key, src: Source, s: ScoutSummary | undefined, o: 
     case 'rec': return t.w + t.t / 2;
     case 'sos': return t.sos ?? -1;
     case 'other': return (src === 'match' ? s?.sepa?.tot : t.epa.tot) ?? -1;
-    case 'now': return o?.now ?? 9999;
+    case 'now': return t.rank ?? o?.now ?? 9999;
+    case 'rs': return t.rs ?? -1;
+    case 'tb': return t.tb ?? -1;
     case 'pred': return o?.pred ?? 9999;
     case 'top4': return o?.pTop4 ?? -1;
   }
@@ -91,6 +94,10 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
     </th>
   );
   const other = src === 'match' ? 'Scout EPA' : 'Match EPA';
+  const official = model.rows.some((t) => t.rs != null); // FIRST has posted rankings
+  const L = rankLabels(model.ev.season);
+  const rs = (t: TeamRow) => (t.rs == null ? '–' : t.rs.toFixed(model.ev.season >= 2025 ? 2 : 0));
+  const tb = (t: TeamRow) => (t.tb == null ? '–' : t.tb.toFixed(model.ev.season >= 2025 ? 1 : 0));
   const swings = model.rows.map((t) => t.swing);
 
   return (
@@ -126,7 +133,8 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                   {H('rec', "Form", 'l', "Alliance scores in played quals, and win-loss record")}
                   {H('sos', "Schedule", 'l', "Strength of schedule: 50 is average, higher is harder")}
                   {H('other', other, 'r', src === 'match' ? 'EPA from your scouting, for comparison' : 'EPA from match scores, for comparison')}
-                  {H('now', "Now", 'r', "Official rank now")}
+                  {H('now', official ? 'Rank' : 'Now', 'r', official ? "FIRST's official rank: ranking score first, then tiebreakers" : 'Rank now from played quals (wins, then points). FIRST hasn\'t posted its rankings yet.')}
+                  {official && <>{H('rs', L.rs, 'r', L.rsTip)}{H('tb', L.tb, 'r', L.tbTip)}</>}
                   {details && <th className="l">Trend</th>}
                   {left > 0 && <>
                     {H('pred', 'Predicted', 'r', `Average final rank over 2,000 simulations of the ${left} remaining quals`)}
@@ -164,7 +172,8 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                       <td className="r num muted">{src === 'match'
                         ? (s?.sepa ? <span data-tip={`${s.n} scouted match${s.n > 1 ? 'es' : ''}`}>{fmt(s.sepa.tot)}</span> : '–')
                         : fmt(t.epa.tot)}</td>
-                      <td className="r num muted">{o?.now ?? '–'}</td>
+                      <td className="r num">{t.rank ?? o?.now ?? '–'}</td>
+                      {official && <><td className="r num">{rs(t)}</td><td className="r num muted">{tb(t)}</td></>}
                       {details && <td className="l spk" data-tip="EPA after each match"><Spark h={t.hist} /></td>}
                       {left > 0 && <>
                         <td className="r">{o ? <span className="predcell"><span className="num">{o.pred.toFixed(1)}</span><Delta from={o.now} to={o.pred} /></span> : '–'}</td>
@@ -190,6 +199,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                 <option value="sos:a">Easiest schedule</option>
                 <option value="rec:d">Record</option>
                 <option value="now:a">Official rank</option>
+                {official && <option value="rs:d">{L.rs} (ranking score)</option>}
                 {left > 0 && <option value="top4:d">Chance of top 4</option>}
                 <option value="other:d">{other}</option>
                 <option value="num:a">Team number</option>
@@ -212,7 +222,7 @@ export function Rankings({ model, scout, look }: { model: Model; scout: Map<numb
                   {e && <div className="indent"><StackBar auto={e.auto} tele={e.tele} eg={e.eg} max={maxEpa} height={6} /></div>}
                   {o && (
                     <div className="indent phonemeta label">
-                      <span>Rank <b className="num">{o.now ?? '–'}</b>{left ? <> → <b className="num">{o.pred.toFixed(1)}</b> <Delta from={o.now} to={o.pred} /></> : null}</span>
+                      <span>Rank <b className="num">{t.rank ?? o.now ?? '–'}</b>{t.rs != null ? <> · {L.rs} <b className="num">{rs(t)}</b> · {L.tb} <b className="num">{tb(t)}</b></> : null}{left ? <> → <b className="num">{o.pred.toFixed(1)}</b> <Delta from={o.now} to={o.pred} /></> : null}</span>
                       {left ? <span className="probline">Top 4 <ProbBar p={o.pTop4} width={44} /></span> : null}
                     </div>
                   )}

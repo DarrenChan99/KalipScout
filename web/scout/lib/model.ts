@@ -14,6 +14,9 @@ export interface TeamRow {
   num: number;
   name: string;
   rank: number | null;
+  /** FIRST's ranking score and first tiebreaker (see rankLabels); null until FIRST posts rankings. */
+  rs: number | null;
+  tb: number | null;
   w: number;
   l: number;
   t: number;
@@ -104,7 +107,7 @@ export function computeModel(ev: RawEvent, prior?: Map<number, Comp>): Model {
       const p = prior?.get(num);
       const e: Comp = p ? { ...p } : { tot: mean.tot / 2, auto: mean.auto / 2, tele: mean.tele / 2, eg: mean.eg / 2 };
       t = {
-        num, name, rank: stats?.rank ?? null, w: stats?.wins ?? -1, l: stats?.losses ?? 0, t: stats?.ties ?? 0,
+        num, name, rank: stats?.rank ?? null, rs: stats?.rs ?? null, tb: stats?.tb ?? null, w: stats?.wins ?? -1, l: stats?.losses ?? 0, t: stats?.ties ?? 0,
         n: 0, epa: e, hist: [e.tot], contrib: [], swing: null, opr: null, sos: null, sosN: 0, sosEW: 0, epaRank: 0,
       };
       teams.set(num, t);

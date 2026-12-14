@@ -99,7 +99,6 @@
 .pr .pre-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
 .pr .pre { display: flex; flex-direction: column; gap: 18px; }
 .pr .hero { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0; }
-.pr .hive-art { width: 100%; max-width: 340px; height: 132px; position: relative; }
 .pr .space-hero { position: relative; width: 100%; height: 300px; border-radius: 20px; overflow: hidden; background: #0B0B10;
   box-shadow: inset 0 0 0 1px rgb(199 184 255 / .08); cursor: crosshair; touch-action: pan-y; }
 .pr .space-hero canvas { display: block; }
@@ -120,7 +119,6 @@
 @media (min-width: 768px) {
   .pr .pr-pre { padding: 24px 28px 28px; }
   .pr .pre { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 40px; align-items: center; }
-  .pr .hive-art { max-width: 480px; height: 220px; }
   .pr .space-hero { height: 400px; }
   .pr .ttl input { font-size: 30px; }
 }

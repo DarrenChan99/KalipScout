@@ -4,8 +4,8 @@
 //    stars, click ripples);
 //  - paintPixels(): the planet, its ring and the clock as real square pixels on a canvas laid over it (glyph
 //    blocks leave seams between rows, so solid shapes are drawn with fillRect instead).
-// Both read `live`, kept current by the caller: the planet's day side turns toward the cursor, the ring tilts
-// with it, and clicks send a ripple across sky and planet alike.
+// Both read `live`, kept current by the caller: the planet stays put while its day side turns toward the
+// cursor, stars dodge the cursor, and clicks send a ripple across sky and planet alike.
 import { fbm, hash, noise2, twinkle } from "ascii.rest/kit";
 import type { Piece } from "ascii.rest";
 
@@ -48,9 +48,9 @@ function view(cols: number, rows: number, live: SceneLive) {
   const has = live.px != null && live.py != null;
   const mx = has ? live.px! : cols / 2, my = has ? live.py! : rows * 0.3;
   const ux = Math.max(-1, Math.min(1, (mx - cols / 2) / (cols / 2))), uy = Math.max(-1, Math.min(1, (my - cy0) / rows));
-  const tilt = -0.14 + ux * 0.1;
+  const tilt = -0.14; // fixed: the planet stays put; only its light follows the cursor
   const lx = 0.35 + ux * 0.75, ly = -0.45 + uy * 0.5, lz = 0.75;
-  return { clockTop, R, cy0, has, mx, my, ux, uy, cx: cols / 2 + ux * 1.6, cy: cy0 + uy * 0.8,
+  return { clockTop, R, cy0, has, mx, my, ux, uy, cx: cols / 2, cy: cy0,
     lx, ly, lz, ll: Math.hypot(lx, ly, lz), ca: Math.cos(tilt), sa: Math.sin(tilt), K: 0.36 };
 }
 

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { TIMING, f1, type RunType } from '@/scout/lib/practice';
-import { HiveArt, Seg } from './bits';
+import { Seg } from './bits';
 import { ShotStrip } from './Charts';
 import { pct, usePractice, when, type Run } from './RunPage';
 import { useTeamSync } from './useTeamSync';
@@ -37,7 +37,6 @@ export function List() {
       <div className="pr" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {header}
         <section className="panel" style={{ alignItems: 'center', textAlign: 'center' }}>
-          <HiveArt />
           <div className="find">No practice runs yet</div>
           <p className="sub" style={{ maxWidth: 380 }}>Start a run, tap MADE or MISSED for each ball, and see your volleys, tips and cycle times here.</p>
           <Link href="/practice/new" className="btn pri">Start your first run</Link>

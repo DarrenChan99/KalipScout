@@ -2,7 +2,6 @@
 // Small pieces shared by the practice screens (spec 013).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { mount } from 'ascii.rest';
-import { hive } from '@/components/ascii/hive';
 import { hoverBold } from '@/components/ascii/hover';
 import { paintPixels, ringedPlanet, type SceneLive } from '@/components/ascii/ringedPlanet';
 import { AlienShip } from '@/components/AlienShip';
@@ -67,20 +66,6 @@ export function Volt({ value, onChange }: { value: number | null; onChange: (v: 
       <span>V</span>
     </label>
   );
-}
-
-/** The ASCII hive (decoration): a canvas sized to its box, still frame under reduced motion (mount handles it). */
-export function HiveArt() {
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const canvas = document.createElement('canvas');
-    canvas.setAttribute('aria-hidden', 'true');
-    canvas.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block;color:#F2F2F4';
-    box.current!.append(canvas);
-    const stop = mount(canvas, hive());
-    return () => { stop(); canvas.remove(); };
-  }, []);
-  return <div ref={box} className="hive-art" />;
 }
 
 const CELL = 7; // px per column (rows are twice as tall)

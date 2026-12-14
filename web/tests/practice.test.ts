@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { derive, drivers, stats, streak, TIMING, type Tap } from "../scout/lib/practice.ts";
+import { derive, drivers, dropShot, stats, streak, TIMING, type Tap } from "../scout/lib/practice.ts";
 
 const made = (...ts: number[]): Tap[] => ts.map((t) => [t, "m"]);
 
@@ -84,4 +84,21 @@ test("timing per match type uses the game clock", () => {
 test("drivers: names from earlier runs, newest first, no blanks or repeats", () => {
   const e = (driver: string, at: number) => ({ kind: "practice", driver, at });
   assert.deepEqual(drivers([e("Sam", 1), e("Alex", 3), e("", 4), e("Sam", 2), { kind: "match", at: 9 }]), ["Alex", "Sam"]);
+});
+
+test("Enter ('e') ends a volley regardless of timing; the volley stays open until then", () => {
+  const taps: Tap[] = [[1, "m"], [9, "m"], [20, "x"], [21, "e"], [22, "m"], [22.5, "e"], [23, "e"], [30, "x"]];
+  const d = derive(taps, 100);
+  assert.deepEqual(d.V.map((v) => `${v.made}/${v.shot}`), ["2/3", "1/1", "0/1"]);
+  assert.equal(d.open, d.V[2]);
+  assert.equal(derive(taps.slice(0, 7), 100).open, null);
+});
+
+test("dropShot removes the last shot call and reopens its volley", () => {
+  const taps: Tap[] = [[1, "m"], [2, "m"], [3, "x"], [4, "e"]];
+  const t = dropShot(taps);
+  assert.deepEqual(t, [[1, "m"], [2, "m"]]);
+  const d = derive([...t, [5, "m"], [6, "e"]], 10, true);
+  assert.deepEqual(d.V.map((v) => `${v.made}/${v.shot}`), ["3/3"]);
+  assert.deepEqual(dropShot([[1, "t"]]), [[1, "t"]]);
 });

@@ -79,6 +79,8 @@
 .pr .vol .k { font-size: 12px; color: var(--lab); }
 .pr .vol .big { font: 700 30px var(--font-mono); color: var(--tx); white-space: nowrap; }
 .pr .vol .big i { font-style: normal; color: var(--lab); font-size: 20px; }
+.pr .vol .end { flex: none; }
+.pr .vol .end:disabled { opacity: .45; }
 .pr .balls { display: flex; gap: 5px; margin-top: 4px; min-height: 18px; flex-wrap: wrap; }
 .pr .balls i { width: 16px; height: 16px; border-radius: 50%; }
 .pr .balls .m { background: var(--data); }

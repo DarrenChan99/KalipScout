@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type Mou
 import { flushSync } from 'react-dom';
 import { Scramble } from '@/components/ascii/Loader';
 import { FLOWER_UNLOCK } from '@/lib/game';
-import { AUTO_END, LEAD, MATCH_END, TELEOP_START, TIMING, derive, drivers, f1, fmt, stats, streak, type RunType, type Tap } from '@/scout/lib/practice';
+import { AUTO_END, LEAD, MATCH_END, TELEOP_START, TIMING, derive, drivers, dropShot, f1, fmt, stats, streak, type RunType, type Tap } from '@/scout/lib/practice';
 import { PRACTICE_EVENT, newId, upsert, useScout, type PracticeEntry } from '@/scout/lib/store';
 import * as audio from './audio';
 import { Drivers, I, Seg, SpaceHero, Volt, reduced } from './bits';
@@ -57,7 +57,7 @@ export function Live() {
   }, [state, startAt]);
   const countdown = (t: number) => (state === 'run' && timed && t < startAt ? Math.ceil(startAt - t) : 0);
 
-  const t = T(), d = derive(taps, t), cd = countdown(t), paused = clk.current.paused != null;
+  const t = T(), d = derive(taps, t, true), cd = countdown(t), paused = clk.current.paused != null;
 
   // ---- actions ----
   const start = () => vt(() => {
@@ -96,6 +96,7 @@ export function Live() {
   const tap = (k: Kind, e?: { clientX: number; clientY: number }) => {
     const now = T();
     if (state !== 'run' || clk.current.paused != null || countdown(now)) return;
+    if (k === 'e' && !derive(taps, now, true).open) return;
     const next: Tap[] = [...taps, [Math.round(now * 100) / 100, k]];
     const before = derive(taps).T.length, after = derive(next).T;
     setTaps(next);
@@ -104,6 +105,7 @@ export function Live() {
     if (after.length > before) { fx.current.k = 't'; if (after[after.length - 1].auto) setToast(after.length); }
   };
   const undo = () => { setTaps((x) => x.slice(0, -1)); setToast(null); };
+  const delShot = () => { setTaps(dropShot); setToast(null); };
   const undoTip = () => { tap('u'); setToast(null); };
   const toggleSound = () => { const m = !muted; audio.setMuted(m); setMuted(m); if (!m && state === 'run' && !paused && timed) audio.playAt(T()); };
 
@@ -117,7 +119,7 @@ export function Live() {
       const now = T();
       if (now >= endAt + 0.4) { finishRef.current(true); return; }
       const p = phase(type, now, countdown(now));
-      const key = `${p.tm}|${p.warn}|${countdown(now)}|${!!derive(taps, now).open}`;
+      const key = `${p.tm}|${p.warn}|${countdown(now)}`;
       if (key !== keyRef.current) { keyRef.current = key; bump(); }
       raf = requestAnimationFrame(loop);
     };
@@ -135,10 +137,11 @@ export function Live() {
     if (k === 'escape') { setMenu(false); return; }
     if ((e.metaKey || e.ctrlKey) && k === 'z') { e.preventDefault(); undo(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const a = ({ arrowup: 'm', m: 'm', arrowdown: 'x', x: 'x', t: 't', z: 'undo', ' ': 'pause' } as Record<string, Kind | 'undo' | 'pause'>)[k];
-    if (!a) return;
+    // Left hand calls shots (Space made, X missed; arrows also work), right hand closes the volley (Enter) or fixes it (Delete).
+    const a = ({ ' ': 'm', arrowup: 'm', x: 'x', arrowdown: 'x', enter: 'e', backspace: 'del', delete: 'del', t: 't', p: 'pause' } as Record<string, Kind | 'del' | 'pause'>)[k];
+    if (!a || (e.repeat && a !== 'del')) return;
     e.preventDefault();
-    if (a === 'undo') undo(); else if (a === 'pause') togglePause(); else tap(a);
+    if (a === 'del') delShot(); else if (a === 'pause') togglePause(); else tap(a);
   };
   useEffect(() => { const h = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, []);
 
@@ -252,7 +255,7 @@ export function Live() {
       <div className="top">
         <button type="button" className="btn sm ic" aria-label="Run menu" aria-expanded={menu} onClick={() => { setMenu(!menu); setConfirm(false); }}>{I.dots}</button>
         <div className="t"><b>{name || nextName()}</b><span>{sub}</span></div>
-        <button type="button" className="btn sm" onClick={togglePause}>{paused ? 'Resume' : 'Pause'}<kbd className="desk-only">Space</kbd></button>
+        <button type="button" className="btn sm" onClick={togglePause}>{paused ? 'Resume' : 'Pause'}<kbd className="desk-only">P</kbd></button>
         <button type="button" className="btn sm" onClick={() => finish(true)}>Stop</button>
       </div>
       <div className="clock">
@@ -265,14 +268,15 @@ export function Live() {
     <>
       <div className="vol">
         <div>
-          <div className="k">{d.open ? `Volley ${d.V.length} · open` : v ? 'Last volley' : 'Tap each time a ball leaves the robot'}</div>
+          <div className="k">{d.open ? `Volley ${d.V.length} · open` : v ? 'Last volley' : 'Call each ball, then end the volley'}</div>
           <div className="balls">{v?.seq.map((m, i) => <i key={i} className={m ? 'm' : 'x'} />)}</div>
         </div>
         <b className="big pn">{v?.made ?? 0}<i>/{v?.shot ?? 0}</i></b>
+        <button type="button" className="btn sm end" disabled={!d.open} onClick={() => tap('e')}>End volley<kbd className="desk-only">Enter</kbd></button>
       </div>
       <div className="pads">
-        <button type="button" className="pad mk" style={{ viewTransitionName: 'pr-pad' }} {...padBtn('m')}>MADE<kbd className="desk-only">↑ M</kbd></button>
-        <button type="button" className="pad ms" {...padBtn('x')}><span className="x">✕</span> MISSED<kbd className="desk-only">↓ X</kbd></button>
+        <button type="button" className="pad mk" style={{ viewTransitionName: 'pr-pad' }} {...padBtn('m')}>MADE<kbd className="desk-only">Space</kbd></button>
+        <button type="button" className="pad ms" {...padBtn('x')}><span className="x">✕</span> MISSED<kbd className="desk-only">X</kbd></button>
       </div>
       <div className="hive">
         <span className="l pn">{d.cnt}/8 to tip {d.T.length + 1}</span>
@@ -300,15 +304,18 @@ export function Live() {
             <div className="chips" style={{ flex: 3 }}>{chips.length ? chips : <span className="chip">no volleys yet</span>}</div>
             <button type="button" className="btn sm" style={{ flex: 1 }} onClick={undo} aria-label="Undo last tap">{I.undo}</button>
           </div>
-          <button type="button" className="btn sm desk-only" onClick={undo}>{I.undo} Undo last tap <kbd>Z</kbd></button>
+          <div className="row desk-only" style={{ flex: 'none' }}>
+            <button type="button" className="btn sm" style={{ flex: 1 }} onClick={delShot}>Delete last shot <kbd>Delete</kbd></button>
+            <button type="button" className="btn sm" style={{ flex: 1 }} onClick={undo}>{I.undo} Undo <kbd>⌘Z</kbd></button>
+          </div>
         </div>
         <div className="rgt">
           <ShotTimeline d={d} from={startAt} span={timed ? endAt : Math.max(60, t + 15)} timed={timed} live={Math.max(startAt, t)} height={220} />
           <table className="vt">
             <thead><tr><th>Volley</th><th>Time</th><th>Made/shot</th><th>To next</th></tr></thead>
-            <tbody>{rows.length ? rows : <tr><td colSpan={4} style={{ textAlign: 'left', color: 'var(--lab)' }}>Volleys show up here as you tap.</td></tr>}</tbody>
+            <tbody>{rows.length ? rows : <tr><td colSpan={4} style={{ textAlign: 'left', color: 'var(--lab)' }}>Volleys show up here as you end them with Enter.</td></tr>}</tbody>
           </table>
-          <div className="keys"><span><kbd>↑</kbd><kbd>M</kbd>made</span><span><kbd>↓</kbd><kbd>X</kbd>missed</span><span><kbd>T</kbd>tip</span><span><kbd>Z</kbd>undo</span><span><kbd>Space</kbd>pause</span></div>
+          <div className="keys"><span><kbd>Space</kbd><kbd>↑</kbd>made</span><span><kbd>X</kbd><kbd>↓</kbd>missed</span><span><kbd>Enter</kbd>end volley</span><span><kbd>Delete</kbd>last shot</span><span><kbd>⌘Z</kbd>undo</span><span><kbd>T</kbd>tip</span><span><kbd>P</kbd>pause</span></div>
         </div>
       </div>
 

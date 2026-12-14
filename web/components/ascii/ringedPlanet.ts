@@ -48,8 +48,8 @@ function view(cols: number, rows: number, live: SceneLive) {
   const has = live.px != null && live.py != null;
   const mx = has ? live.px! : cols / 2, my = has ? live.py! : rows * 0.3;
   const ux = Math.max(-1, Math.min(1, (mx - cols / 2) / (cols / 2))), uy = Math.max(-1, Math.min(1, (my - cy0) / rows));
-  const tilt = -0.14; // fixed: the planet stays put; only its light follows the cursor
-  const lx = 0.35 + ux * 0.75, ly = -0.45 + uy * 0.5, lz = 0.75;
+  const tilt = -0.14; // fixed: the planet and its light stay put; only stars and ripples react to the cursor
+  const lx = 0.35, ly = -0.45, lz = 0.75;
   return { clockTop, R, cy0, has, mx, my, ux, uy, cx: cols / 2, cy: cy0,
     lx, ly, lz, ll: Math.hypot(lx, ly, lz), ca: Math.cos(tilt), sa: Math.sin(tilt), K: 0.36 };
 }

@@ -2,11 +2,11 @@
 // (tests/practice.test.ts) and vision shots can be fed through derive() later.
 import { AUTO_END, MATCH_END, TELEOP_START } from '../../lib/game.ts';
 
-/** [match seconds, kind]: m made, x missed, t tip by hand, u undo the last auto tip. */
-export type Tap = [number, 'm' | 'x' | 't' | 'u'];
+/** [match seconds, kind]: m made, x missed, e end the volley (Enter), t tip by hand, u undo the last auto tip. */
+export type Tap = [number, 'm' | 'x' | 'e' | 't' | 'u'];
 export type RunType = 'full' | 'auto' | 'tele' | 'free';
 
-export const GAP = 3; // s between taps that still counts as the same volley
+export const GAP = 3; // s: manual tip this soon after an auto tip is the same tip; also splits volleys in old runs without 'e'
 export const TIP_BALLS = 8; // made balls that flip the hive
 export const SHORT = 3; // a volley with fewer shots than this is kept but left out of medians
 export const LEAD = 3.1; // s of countdown before a timed run starts
@@ -29,13 +29,16 @@ export interface Stats {
   tips: number; cyc: number[]; cmed: number | null;
 }
 
-/** Volleys and tips from taps. `now` (match s) decides whether the last volley is still open. */
-export function derive(taps: readonly Tap[], now?: number): Derived {
+/** Volleys and tips from taps. A volley ends on an 'e' tap. Runs saved before 'e' existed split volleys on GAP
+ *  instead, and there `now` (match s) decides whether the last volley is still open. */
+export function derive(taps: readonly Tap[], now?: number, ended = taps.some((x) => x[1] === 'e')): Derived {
   const V: Volley[] = [], T: Tip[] = [];
-  let open: Volley | null = null, cnt = 0;
+  let open: Volley | null = null, cnt = 0, closed = false;
   for (const [t, k] of taps) {
-    if (k === 'm' || k === 'x') {
-      if (!open || t - open.last > GAP) V.push((open = { t, last: t, made: 0, miss: 0, shot: 0, short: true, seq: [] }));
+    if (k === 'e') closed = true;
+    else if (k === 'm' || k === 'x') {
+      if (!open || (ended ? closed : t - open.last > GAP)) V.push((open = { t, last: t, made: 0, miss: 0, shot: 0, short: true, seq: [] }));
+      closed = false;
       open.last = t;
       open.seq.push(k === 'm');
       open.shot++;
@@ -51,7 +54,7 @@ export function derive(taps: readonly Tap[], now?: number): Derived {
       cnt = 0;
     } else if (T[T.length - 1]?.auto) { T.pop(); cnt += TIP_BALLS; }
   }
-  return { V, T, cnt, open: open && now != null && now - open.last <= GAP ? open : null };
+  return { V, T, cnt, open: open && (ended ? !closed : now != null && now - open.last <= GAP) ? open : null };
 }
 
 export function quantile(xs: number[], p: number): number | null {
@@ -77,6 +80,13 @@ export function stats(d: Derived, start = 0): Stats {
     gaps, med: quantile(good, 0.5), q1, q3, spread: q1 != null && q3 != null ? (q3 - q1) / 2 : null,
     tips: T.length, cyc, cmed: quantile(cyc, 0.5),
   };
+}
+
+/** Delete key: drop the last shot call and reopen its volley (removes any 'e' after it) so it can be fixed and re-ended. */
+export function dropShot(taps: readonly Tap[]): Tap[] {
+  let i = taps.length - 1;
+  while (i >= 0 && taps[i][1] !== 'm' && taps[i][1] !== 'x') i--;
+  return i < 0 ? [...taps] : taps.filter((x, j) => j < i || (j > i && x[1] !== 'e'));
 }
 
 /** Trailing volley gaps within 15% of the run's median gap ("on pace ×N"). 0 until there are 3 gaps. */

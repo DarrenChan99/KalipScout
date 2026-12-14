@@ -86,12 +86,13 @@ test("drivers: names from earlier runs, newest first, no blanks or repeats", () 
   assert.deepEqual(drivers([e("Sam", 1), e("Alex", 3), e("", 4), e("Sam", 2), { kind: "match", at: 9 }]), ["Alex", "Sam"]);
 });
 
-test("Enter ('e') ends a volley regardless of timing; the volley stays open until then", () => {
-  const taps: Tap[] = [[1, "m"], [9, "m"], [20, "x"], [21, "e"], [22, "m"], [22.5, "e"], [23, "e"], [30, "x"]];
-  const d = derive(taps, 100);
-  assert.deepEqual(d.V.map((v) => `${v.made}/${v.shot}`), ["2/3", "1/1", "0/1"]);
-  assert.equal(d.open, d.V[2]);
-  assert.equal(derive(taps.slice(0, 7), 100).open, null);
+test("a volley ends on Enter ('e') or, if Enter is forgotten, after a GAP without shots", () => {
+  const taps: Tap[] = [[1, "m"], [2, "m"], [3, "x"], [3.5, "e"], [4, "m"], [4.5, "e"], [5, "e"], [6, "x"], [6.5, "m"], [20, "m"]];
+  const d = derive(taps, 21);
+  assert.deepEqual(d.V.map((v) => `${v.made}/${v.shot}`), ["2/3", "1/1", "1/2", "1/1"]);
+  assert.equal(d.open, d.V[3]);
+  assert.equal(derive(taps, 23.5).open, null); // forgot Enter: closes itself after GAP
+  assert.equal(derive(taps.slice(0, 7), 5).open, null);
 });
 
 test("dropShot removes the last shot call and reopens its volley", () => {

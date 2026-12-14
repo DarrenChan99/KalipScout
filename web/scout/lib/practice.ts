@@ -6,7 +6,7 @@ import { AUTO_END, MATCH_END, TELEOP_START } from '../../lib/game.ts';
 export type Tap = [number, 'm' | 'x' | 'e' | 't' | 'u'];
 export type RunType = 'full' | 'auto' | 'tele' | 'free';
 
-export const GAP = 3; // s: manual tip this soon after an auto tip is the same tip; also splits volleys in old runs without 'e'
+export const GAP = 3; // s: manual tip this soon after an auto tip is the same tip; also ends a volley when Enter is forgotten
 export const TIP_BALLS = 8; // made balls that flip the hive
 export const SHORT = 3; // a volley with fewer shots than this is kept but left out of medians
 export const LEAD = 3.1; // s of countdown before a timed run starts
@@ -29,15 +29,16 @@ export interface Stats {
   tips: number; cyc: number[]; cmed: number | null;
 }
 
-/** Volleys and tips from taps. A volley ends on an 'e' tap. Runs saved before 'e' existed split volleys on GAP
- *  instead, and there `now` (match s) decides whether the last volley is still open. */
+/** Volleys and tips from taps. A volley ends on an 'e' tap (Enter) or, as a fallback for a forgotten Enter, after
+ *  more than GAP s without a shot. `now` (match s) applies the same GAP to the last volley; without it, a run with
+ *  'e' taps keeps its last volley open until Enter (old runs without 'e' close it). */
 export function derive(taps: readonly Tap[], now?: number, ended = taps.some((x) => x[1] === 'e')): Derived {
   const V: Volley[] = [], T: Tip[] = [];
   let open: Volley | null = null, cnt = 0, closed = false;
   for (const [t, k] of taps) {
     if (k === 'e') closed = true;
     else if (k === 'm' || k === 'x') {
-      if (!open || (ended ? closed : t - open.last > GAP)) V.push((open = { t, last: t, made: 0, miss: 0, shot: 0, short: true, seq: [] }));
+      if (!open || closed || t - open.last > GAP) V.push((open = { t, last: t, made: 0, miss: 0, shot: 0, short: true, seq: [] }));
       closed = false;
       open.last = t;
       open.seq.push(k === 'm');
@@ -54,7 +55,7 @@ export function derive(taps: readonly Tap[], now?: number, ended = taps.some((x)
       cnt = 0;
     } else if (T[T.length - 1]?.auto) { T.pop(); cnt += TIP_BALLS; }
   }
-  return { V, T, cnt, open: open && (ended ? !closed : now != null && now - open.last <= GAP) ? open : null };
+  return { V, T, cnt, open: open && !closed && (now != null ? now - open.last <= GAP : ended) ? open : null };
 }
 
 export function quantile(xs: number[], p: number): number | null {

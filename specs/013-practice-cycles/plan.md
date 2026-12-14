@@ -57,7 +57,7 @@ web/practice/                    # client-only views (loaded with ssr:false), sc
 ├── audio.ts                     # match track control (seek, play, pause) + wake lock
 └── useTeamSync.ts               # start team sync on these pages
 web/components/ascii/hive.ts     # ASCII hive + bee piece (decorative, US5)
-web/app/(app)/space/practice/page.tsx, new/page.tsx, [id]/page.tsx
+web/app/(app)/practice/page.tsx, new/page.tsx, [id]/page.tsx
 web/app/(app)/space/page.tsx     # + Practice card
 web/scout/views/ScoutStart.tsx   # + Practice shortcut
 web/public/sounds/match.mp3      # the team's match track

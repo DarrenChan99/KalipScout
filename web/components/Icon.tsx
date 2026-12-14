@@ -18,6 +18,7 @@ const PATHS = {
   auto: <><rect x="4.5" y="8.5" width="15" height="11" rx="3.2"/><path d="M12 8.5V5.3M9.8 16.3h4.4"/><circle cx="12" cy="4.3" r="1.3" fill="currentColor" stroke="none"/><circle cx="9.2" cy="13" r="1.25" fill="currentColor" stroke="none"/><circle cx="14.8" cy="13" r="1.25" fill="currentColor" stroke="none"/></>,
   tele: <><path d="M7.5 7.5h9a4.6 4.6 0 014.5 5.6l-.7 3.4a2.3 2.3 0 01-4.1 1L14.8 15.5H9.2l-1.4 2a2.3 2.3 0 01-4.1-1L3 13.1a4.6 4.6 0 014.5-5.6ZM8.2 10v3.2M6.6 11.6h3.2"/><circle cx="15.8" cy="11.6" r="1.3" fill="currentColor" stroke="none"/></>,
   end: <><path d="M6 21V3.8M6 4.8h12l-2.8 4.1 2.8 4.1H6"/></>,
+  practice: <><path d="M19.2 12a7.2 7.2 0 1 1-2.1-5.1"/><path d="M19.4 3.9v3.6h-3.6"/><path d="M10.4 9.2v5.6l4.6-2.8z"/></>,
   gauge: <><path d="M5.2 18a8.7 8.7 0 1113.6 0M12 14.2l3.6-4.4"/><circle cx="12" cy="14.4" r="1.5" fill="currentColor" stroke="none"/></>,
   next: <><path d="M9.5 6l6 6-6 6"/></>,
   save: <><path d="M5 12.5l4.5 4.5L19 7.5"/></>,

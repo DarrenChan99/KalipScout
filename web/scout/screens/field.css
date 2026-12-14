@@ -170,6 +170,18 @@
 .ks .scoutbig:active { transform: translateY(6px); box-shadow: none; }
 .ks .ss-links { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 14px 0 0; }
 .ks .ss-links a { font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; }
+.ks .ss-switch { margin-bottom: 18px; }
+.ks .ss-practice { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; align-items: center; gap: 12px 14px; padding: 16px 20px; border-radius: 22px; }
+.ks .ss-practice-ic { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--selected); color: var(--primary); }
+.ks .ss-practice-tx b { display: block; font: 700 18px var(--display); color: var(--text); }
+.ks .ss-practice-tx small { display: block; margin-top: 2px; font-size: 14px; color: var(--text-secondary); }
+.ks .ss-practice > a { justify-content: center; }
+@media (max-width: 600px) {
+  .ks .ss-practice { grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr); }
+  .ks .ss-practice-tx { grid-column: 2 / -1; }
+  .ks .ss-practice > a { grid-row: 2; }
+  .ks .ss-practice > a.ghost { grid-column: 1 / 3; }
+}
 .ks .ss-cols { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
 .ks .ss-cols > * { flex: 1 1 280px; min-width: 0; }
 .ks .ss-cols > .myassign { flex: 2 1 520px; }

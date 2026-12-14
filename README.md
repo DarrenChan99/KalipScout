@@ -75,7 +75,7 @@ Vercel → Project → **Storage → Create → Blob** → connect to all enviro
 Uploads are deleted from Blob as soon as the Mac has them; the worker keeps 480p copies of the newest 25 matches plus
 pinned ones (Pin in Match Review). Without the token, YouTube jobs still produce stats, just no web video.
 
-## 2c. Practice runs (Team → Practice, `/space/practice`)
+## 2c. Practice runs (Team → Practice, `/practice`)
 
 Time your own robot's practice: Full / Auto / Teleop runs play the match sounds (`web/public/sounds/match.mp3`) after
 a 3-2-1, Free runs are a stopwatch. Tap MADE or MISSED per ball (laptop: ↑/M, ↓/X, T tip, Z undo, Space pause); the

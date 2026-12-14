@@ -9,6 +9,7 @@ import { HiveArt, Seg } from './bits';
 import { ShotStrip } from './Charts';
 import { pct, usePractice, when, type Run } from './RunPage';
 import { useTeamSync } from './useTeamSync';
+import { ScoutSwitch } from '@/components/app/ScoutSwitch';
 
 export function List() {
   useTeamSync();
@@ -23,11 +24,11 @@ export function List() {
   const header = (
     <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
       <div>
-        <Link href="/space" className="back">← Team</Link>
-        <h1 style={{ font: '800 44px/1 var(--font-display)', letterSpacing: '-.04em', marginTop: 10 }}>Practice</h1>
-        <p className="sub" style={{ marginTop: 8 }}>Your team&apos;s practice runs. Only teammates can see them.</p>
+        <ScoutSwitch />
+        <h1 className="pr-h1">Practice</h1>
+        <p className="sub" style={{ marginTop: 8 }}>Your team&apos;s practice runs{all.length ? ` · ${all.length} so far` : ''}. Only teammates can see them.</p>
       </div>
-      <Link href="/space/practice/new" className="btn pri">New run</Link>
+      <Link href="/practice/new" className="btn pri">New run</Link>
     </header>
   );
 
@@ -39,7 +40,7 @@ export function List() {
           <HiveArt />
           <div className="find">No practice runs yet</div>
           <p className="sub" style={{ maxWidth: 380 }}>Start a run, tap MADE or MISSED for each ball, and see your volleys, tips and cycle times here.</p>
-          <Link href="/space/practice/new" className="btn pri">Start your first run</Link>
+          <Link href="/practice/new" className="btn pri">Start your first run</Link>
         </section>
       </div>
     );
@@ -57,7 +58,7 @@ export function List() {
     </div>
   );
   const span = (r: Run) => TIMING[r.e.type].end ?? Math.max(60, r.e.dur);
-  const go = (r: Run) => router.push(`/space/practice/${r.e.id}`);
+  const go = (r: Run) => router.push(`/practice/${r.e.id}`);
 
   return (
     <div className="pr" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -81,7 +82,7 @@ export function List() {
                 <tbody>
                   {runs.map((r) => (
                     <tr key={r.e.id} onClick={() => go(r)}>
-                      <td className="nm"><Link href={`/space/practice/${r.e.id}`} onClick={(x) => x.stopPropagation()} style={{ textDecoration: 'none' }}><b>{r.e.name}</b></Link><span>{when(r.e.started)} · {TIMING[r.e.type].label}{r.e.driver ? ` · ${r.e.driver}` : ''}</span></td>
+                      <td className="nm"><Link href={`/practice/${r.e.id}`} onClick={(x) => x.stopPropagation()} style={{ textDecoration: 'none' }}><b>{r.e.name}</b></Link><span>{when(r.e.started)} · {TIMING[r.e.type].label}{r.e.driver ? ` · ${r.e.driver}` : ''}</span></td>
                       <td><ShotStrip d={r.d} name={r.e.name} span={span(r)} /></td>
                       <td className={`v ${best(r, 'tips')}`}>{r.s.tips}</td>
                       <td><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span className={`v ${best(r, 'med')}`} style={{ width: 52 }}>{f1(r.s.med)}</span><div style={{ flex: 1 }}>{rng(r)}</div></div></td>
@@ -94,7 +95,7 @@ export function List() {
             </div>
             <div className="cards narrow-only">
               {runs.map((r) => (
-                <Link key={r.e.id} href={`/space/practice/${r.e.id}`} className="rc">
+                <Link key={r.e.id} href={`/practice/${r.e.id}`} className="rc">
                   <div className="hd"><b>{r.e.name}</b><span className="sub">{when(r.e.started)} · {TIMING[r.e.type].label}</span></div>
                   <ShotStrip d={r.d} name={r.e.name} span={span(r)} />
                   <div className="ln">

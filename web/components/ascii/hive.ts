@@ -27,7 +27,7 @@ export function hive(): Piece {
     return out;
   };
   return {
-    meta: { name: "hive", category: "creatures", note: "a honeycomb filling cell by cell with a bee circling it", cols: COLS, rows: ROWS, fps: 10, palette: P, ground: "#121214", still: 6.5 },
+    meta: { name: "hive", category: "creatures", note: "a honeycomb filling cell by cell with a bee circling it", cols: COLS, rows: ROWS, fps: 10, palette: P, still: 6.5 },
     default: () => frame,
   };
 }

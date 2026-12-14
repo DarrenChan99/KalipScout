@@ -10,7 +10,7 @@ import { FLOWER_UNLOCK } from '@/lib/game';
 import { AUTO_END, LEAD, MATCH_END, TELEOP_START, TIMING, derive, drivers, f1, fmt, stats, streak, type RunType, type Tap } from '@/scout/lib/practice';
 import { PRACTICE_EVENT, newId, upsert, useScout, type PracticeEntry } from '@/scout/lib/store';
 import * as audio from './audio';
-import { Drivers, HiveArt, I, Seg, Volt, reduced } from './bits';
+import { Drivers, I, Seg, SpaceHero, Volt, reduced } from './bits';
 import { ShotTimeline } from './Charts';
 import { useTeamSync } from './useTeamSync';
 
@@ -187,16 +187,19 @@ export function Live() {
 
   if (state === 'pre') {
     return (
-      <div className="pr-live" ref={root}>
-        <Link href="/space/practice" className="back">← Practice runs</Link>
+      <div className="pr-pre" ref={root}>
+        <div className="pre-hd">
+          <Link href="/practice" className="back">← All practice runs</Link>
+        </div>
         <div className="pre">
           <div className="hero">
-            <HiveArt />
-            <div className="ttl">
-              <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Run name" maxLength={40} />
-              <span aria-hidden className="pn" style={{ color: 'var(--lab)' }}>{I.pen}</span>
-            </div>
-            <p className="note">{sub}</p>
+            <SpaceHero clock={TIMING[type].end == null ? '0:00' : TIMING[type].len}
+              span={TIMING[type].end == null ? null : [TIMING[type].start, TIMING[type].end]} />
+            <label className="ttl">
+              <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Run name" maxLength={40}
+                style={{ width: `${Math.max(5, name.length) + 1}ch` }} onFocus={(e) => e.currentTarget.select()} />
+              <span aria-hidden className="pen">{I.pen}</span>
+            </label>
           </div>
           <div className="form">
             <div><p className="fl">Match</p>
@@ -234,7 +237,7 @@ export function Live() {
             <div><b>{s.acc == null ? '–' : `${Math.round(s.acc * 100)}%`}</b><span>accuracy {s.made}/{s.shot}</span></div>
           </div>
           <div className="row">
-            <Link className="btn" href={`/space/practice/${saved.id}`}>See breakdown</Link>
+            <Link className="btn" href={`/practice/${saved.id}`}>See breakdown</Link>
             <button type="button" className="btn pri" style={{ viewTransitionName: 'pr-pad' }} onClick={reset}>Next run</button>
           </div>
           <p className="note">Saved on this device and synced to your team when online.</p>

@@ -4,9 +4,9 @@ import { usePathname } from "next/navigation";
 import { useTeam } from "@/lib/team-client";
 import { Icon } from "@/components/Icon";
 
-type Key = "home" | "events" | "teams" | "scout" | "record" | "team";
+type Key = "home" | "events" | "teams" | "scout" | "practice" | "record" | "team";
 // Record is a video camera everywhere (spec 012 FR-10).
-const ICON = { home: "home", events: "events", scout: "scout", teams: "teams", record: "video", team: "team" } as const;
+const ICON = { home: "home", events: "events", scout: "scout", practice: "practice", teams: "teams", record: "video", team: "team" } as const;
 
 // Match and pit scouting live in each event's Scout tab; the Scout button jumps straight there.
 const SCOUTING = (p: string) => /^\/events\/[^/]+\/[^/]+\/scout/.test(p);
@@ -15,12 +15,15 @@ const TABS: { key: Key; label: string; href: string; on: (p: string) => boolean 
   { key: "home", label: "Home", href: "/", on: (p) => p === "/" },
   { key: "events", label: "Events", href: "/events", on: (p) => p.startsWith("/events") && !SCOUTING(p) },
   { key: "scout", label: "Scout", href: "/scout", on: (p) => p === "/scout" || SCOUTING(p) },
+  { key: "practice", label: "Practice", href: "/practice", on: (p) => p.startsWith("/practice") },
   { key: "teams", label: "Teams", href: "/teams", on: (p) => p === "/teams" },
   { key: "record", label: "Record", href: "/record", on: (p) => p.startsWith("/record") },
   { key: "team", label: "Team", href: "/space", on: (p) => p.startsWith("/space") },
 ];
 
-// Phone order keeps the round Record button in the middle.
+// Phone order keeps the round Record button in the middle. Practice has no slot of its own there: it lives under
+// Scout (the Scouting · Practice switch at the top of both screens), so Scout stays lit on /practice.
+const phoneOn = (k: Key, p: string) => TABS.find((x) => x.key === k)!.on(p) || (k === "scout" && p.startsWith("/practice"));
 const PHONE: Key[] = ["home", "events", "record", "scout", "team"];
 
 export function Sidebar() {
@@ -92,7 +95,7 @@ export function TabBar() {
     <nav className="md:hidden glass fixed bottom-0 inset-x-0 z-40 border-t-2 border-raised pb-[max(env(safe-area-inset-bottom),8px)]">
       <ul className="grid grid-cols-5 h-[60px]">
         {PHONE.map((k) => TABS.find((x) => x.key === k)!).map((t) => {
-          const on = t.on(p);
+          const on = phoneOn(t.key, p);
           if (t.key === "record")
             return (
               <li key={t.key} className="grid place-items-center">

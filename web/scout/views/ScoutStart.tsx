@@ -14,6 +14,7 @@ import { sameName, useBoard } from '../lib/board';
 import { useScout, type MatchEntry } from '../lib/store';
 import { resumeSync, useSync } from '../lib/sync';
 import { Icon } from '@/components/Icon';
+import { ScoutSwitch } from '@/components/app/ScoutSwitch';
 import { SLOT_NAMES, teamAt } from './Assign';
 
 type Ev = { season: number; code: string; name: string; when?: string };
@@ -51,6 +52,7 @@ export function ScoutStart() {
   return (
     <>
       <header>
+        <ScoutSwitch className="ss-switch" />
         <div className="label">Match and pit scouting</div>
         <h1 className="display">Scout</h1>
       </header>
@@ -72,7 +74,7 @@ export function ScoutStart() {
             <p className="small ss-links"><a href={href(pick, 'assign')}>Scouting assignments ▸</a><a href={`/events/${pick.season}/${encodeURIComponent(pick.code)}`}>Event rankings ▸</a></p>
           </section>
         )}
-      <p className="small muted ss-links">Practicing with your own robot? <a href="/space/practice/new">Time a practice run ▸</a></p>
+      <PracticeCard />
       {pick && (
         <div className="ss-cols">
           <MyAssignments ev={pick} />
@@ -148,6 +150,23 @@ function MyAssignments({ ev }: { ev: Ev }) {
         })}
       </ul>
       {mine.length > 8 && <p className="small muted pad foot">and {mine.length - 8} more in <a href={href(ev, 'assign')}>Assignments</a></p>}
+    </section>
+  );
+}
+
+/** Your own robot's practice runs, one tap away from match scouting (spec 013). */
+function PracticeCard() {
+  const runs = useScout().entries.filter((e) => e.kind === 'practice').sort((a, b) => b.at - a.at);
+  const last = runs[0];
+  return (
+    <section className="card ss-practice" aria-label="Practice runs">
+      <span className="ss-practice-ic" aria-hidden><Icon k="practice" size={26} /></span>
+      <div className="ss-practice-tx">
+        <b>Practice runs</b>
+        <small>{last ? `${runs.length} run${runs.length === 1 ? '' : 's'} · last: ${last.name}` : 'Time your own robot with match sounds and see cycle times'}</small>
+      </div>
+      <a className="ghost" href="/practice">All runs</a>
+      <a className="primary" href="/practice/new">New run</a>
     </section>
   );
 }

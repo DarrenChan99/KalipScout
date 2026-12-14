@@ -1,8 +1,11 @@
 'use client';
 // Small pieces shared by the practice screens (spec 013).
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { mount } from 'ascii.rest';
 import { hive } from '@/components/ascii/hive';
+import { hoverBold } from '@/components/ascii/hover';
+import { paintPixels, ringedPlanet, type SceneLive } from '@/components/ascii/ringedPlanet';
+import { AlienShip } from '@/components/AlienShip';
 
 const ic = (p: ReactNode) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{p}</svg>
@@ -18,9 +21,21 @@ export const I = {
 
 export const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** Segmented choice with a purple pill that slides to the picked option (measured, so any label width works). */
 export function Seg<T extends string>({ value, opts, onChange, label }: { value: T; opts: [T, string, string?][]; onChange: (v: T) => void; label: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const place = () => { const b = el.querySelector<HTMLElement>('[aria-pressed=true]'); setPill(b ? { x: b.offsetLeft, w: b.offsetWidth } : null); };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [value]);
   return (
-    <div className="psg" role="group" aria-label={label}>
+    <div className="psg" ref={box} role="group" aria-label={label}>
+      {pill && <i className="psg-pill" aria-hidden style={{ transform: `translateX(${pill.x}px)`, width: pill.w }} />}
       {opts.map(([v, l, d]) => (
         <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}>{l}{d && <small>{d}</small>}</button>
       ))}
@@ -60,10 +75,86 @@ export function HiveArt() {
   useEffect(() => {
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-hidden', 'true');
-    canvas.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block';
+    canvas.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block;color:#F2F2F4';
     box.current!.append(canvas);
     const stop = mount(canvas, hive());
     return () => { stop(); canvas.remove(); };
   }, []);
   return <div ref={box} className="hive-art" />;
+}
+
+const CELL = 7; // px per column (rows are twice as tall)
+
+/** Start-screen scene: the ringed planet over the match clock, plus the alien to throw around.
+ *  clock/span follow the picked match type; the cursor and clicks go into `live` for the scene to react to. */
+export function SpaceHero({ clock, span }: { clock: string; span: [number, number] | null }) {
+  const box = useRef<HTMLDivElement>(null);
+  const live = useRef<SceneLive>({ clock, span, changed: 0, px: null, py: null, ripples: [] });
+  const n = useRef({ hits: 0, best: 0 }); // bounce count this throw, best ever
+  const [hits, setHits] = useState(0);
+  const [best, setBest] = useState(0);
+
+  useEffect(() => { // a new match type: new digits, with a quick scramble
+    const l = live.current;
+    if (l.clock !== clock) l.changed = performance.now();
+    l.clock = clock; l.span = span;
+  }, [clock, span]);
+
+  useEffect(() => {
+    try { n.current.best = Number(localStorage.getItem('ks-alien-best')) || 0; setBest(n.current.best); } catch { /* storage blocked */ }
+    const el = box.current!;
+    let stop = () => {}, size = '', timer = 0;
+    const build = () => {
+      const cols = Math.ceil(el.clientWidth / CELL), rows = Math.ceil(el.clientHeight / (CELL * 2));
+      if (cols < 20 || rows < 14 || `${cols}x${rows}` === size) return;
+      size = `${cols}x${rows}`;
+      stop();
+      el.querySelectorAll('canvas').forEach((c) => c.remove());
+      const sky = document.createElement('canvas'), px = document.createElement('canvas');
+      sky.setAttribute('aria-hidden', 'true'); px.setAttribute('aria-hidden', 'true');
+      px.className = 'px';
+      el.prepend(sky, px);
+      const stopSky = mount(sky, hoverBold(ringedPlanet(cols, rows, live.current), sky));
+      // Pixel layer on top, same grid: planet, ring and clock.
+      const cell = el.clientWidth / cols, dpr = devicePixelRatio || 1;
+      px.width = Math.round(cols * cell * dpr); px.height = Math.round(rows * cell * 2 * dpr);
+      px.style.cssText = `width:${cols * cell}px;height:${rows * cell * 2}px`;
+      const ctx = px.getContext('2d')!;
+      ctx.scale(dpr, dpr);
+      const t0 = performance.now();
+      let raf = 0;
+      const paint = () => { paintPixels(ctx, cols, rows, cell, live.current, (performance.now() - t0) / 1000); raf = requestAnimationFrame(paint); };
+      if (reduced()) paintPixels(ctx, cols, rows, cell, live.current, 3.4); else paint();
+      stop = () => { stopSky(); cancelAnimationFrame(raf); };
+    };
+    build();
+    const ro = new ResizeObserver(() => { clearTimeout(timer); timer = window.setTimeout(build, 150); });
+    ro.observe(el);
+    return () => { ro.disconnect(); clearTimeout(timer); stop(); };
+  }, []);
+
+  const cell = (e: React.PointerEvent) => {
+    const r = box.current!.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / CELL, y: (e.clientY - r.top) / (CELL * 2) };
+  };
+  const onHit = (hard: number) => {
+    if (hard < 0.08) return; // a nudge against the wall isn't a bounce
+    const k = n.current;
+    setHits(++k.hits);
+    if (k.hits > k.best) {
+      setBest(k.best = k.hits);
+      try { localStorage.setItem('ks-alien-best', String(k.best)); } catch { /* storage blocked */ }
+    }
+  };
+  const onGrab = () => { n.current.hits = 0; setHits(0); };
+
+  return (
+    <div className="space-hero" ref={box}
+      onPointerMove={(e) => { const c = cell(e); live.current.px = c.x; live.current.py = c.y; }}
+      onPointerLeave={() => { live.current.px = live.current.py = null; }}
+      onPointerDown={(e) => { const c = cell(e); live.current.ripples.push({ ...c, at: performance.now() }); }}>
+      {hits > 0 && <span className="bounces" aria-live="polite">{hits} {hits === 1 ? 'bounce' : 'bounces'}{best > hits ? ` · best ${best}` : ' · best!'}</span>}
+      <AlienShip look="pixel" home={box} onHit={onHit} onGrab={onGrab} />
+    </div>
+  );
 }

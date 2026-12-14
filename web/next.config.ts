@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/explore", destination: "/teams", permanent: false },
       { source: "/album", destination: "/events", permanent: false },
+      { source: "/space/practice/:path*", destination: "/practice/:path*", permanent: true }, // spec 013 moved it to its own tab
     ];
   },
   partialPrefetching: true,

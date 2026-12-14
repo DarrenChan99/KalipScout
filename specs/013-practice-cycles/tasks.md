@@ -25,7 +25,7 @@
 - [X] T010 [US1] Clock + countdown in `web/practice/Live.tsx`: timestamp clock, phase label (AUTO/TRANSITION/TELEOP/FLOWERS OPEN/ENDGAME), full-screen 3·2·1, taps ignored during countdown, auto-stop at the type's end, audio via `audio.ts` (FR-5, FR-6)
 - [X] T011 [US1] Pad in `web/practice/Live.tsx`: volley card (balls + made/shot), MADE over MISSED, hive bar with count to next tip + TIP, auto-tip toast with Undo tip, recent volley chips, Undo; laptop layout adds live shot timeline + volley table + key legend; keyboard per contracts/ui.md
 - [X] T012 [US1] Save on Stop in `web/practice/Live.tsx`: `upsert()` a PracticeEntry (data-model.md `PracticeEntry.taps`, `PracticeEntry.dur`, `PracticeEntry.started`), saved screen with KPIs and "See breakdown"
-- [X] T013 [US1] Route `web/app/(app)/space/practice/new/page.tsx` loading `Live` client-only
+- [X] T013 [US1] Route `web/app/(app)/practice/new/page.tsx` loading `Live` client-only
 
 ## Phase 4: US2 See the run (P1)
 
@@ -33,7 +33,7 @@
 
 - [X] T014 [P] [US2] `ShotTimeline` (balls at true time, tip bands + cycle seconds, long gaps, phase shading, ticks as match clock, optional playhead) and `PaceChart` in `web/practice/Charts.tsx`
 - [X] T015 [US2] `web/practice/RunPage.tsx`: finding sentence, settings line, KPIs with ▲▼ vs median of the previous five runs, timeline, Compare tab with `PaceChart`, rename and delete (FR-10)
-- [X] T016 [US2] Route `web/app/(app)/space/practice/[id]/page.tsx`; unknown id → not-found card
+- [X] T016 [US2] Route `web/app/(app)/practice/[id]/page.tsx`; unknown id → not-found card
 
 ## Phase 5: US3 Compare runs (P2)
 
@@ -41,7 +41,7 @@
 
 - [X] T017 [P] [US3] `ShotStrip` in `web/practice/Charts.tsx`
 - [X] T018 [US3] `web/practice/List.tsx`: header finding, filters (driver, session), report table (strip, tips, gap range, made/volley, accuracy, best in green), phone cards, empty state, New run
-- [X] T019 [US3] Route `web/app/(app)/space/practice/page.tsx`; Practice card on `web/app/(app)/space/page.tsx`; Practice shortcut on `web/scout/views/ScoutStart.tsx`
+- [X] T019 [US3] Route `web/app/(app)/practice/page.tsx`; Practice card on `web/app/(app)/space/page.tsx`; Practice shortcut on `web/scout/views/ScoutStart.tsx`
 
 ## Phase 6: US4 Run menu (P2)
 

@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { MATCH_END, TIMING, derive, f1, fmt, quantile, stats, type Derived, type Stats } from '@/scout/lib/practice';
 import { remove, upsert, useScout, type PracticeEntry } from '@/scout/lib/store';
-import { I } from './bits';
+import { I, Seg } from './bits';
 import { PaceChart, ShotTimeline } from './Charts';
 import { useTeamSync } from './useTeamSync';
 
@@ -43,7 +43,7 @@ export function RunPage({ id }: { id: string }) {
       <div className="pr"><div className="panel" style={{ maxWidth: 480 }}>
         <div className="find">Run not found</div>
         <p className="sub">It may have been deleted, or it hasn&apos;t synced to this device yet.</p>
-        <Link className="btn" href="/space/practice" style={{ alignSelf: 'flex-start' }}>← Practice runs</Link>
+        <Link className="btn" href="/practice" style={{ alignSelf: 'flex-start' }}>← Practice runs</Link>
       </div></div>
     );
   }
@@ -72,13 +72,13 @@ export function RunPage({ id }: { id: string }) {
   return (
     <div className="pr" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <Link href="/space/practice" className="back" style={{ flex: 1 }}>← Practice runs</Link>
+        <Link href="/practice" className="back" style={{ flex: 1 }}>← Practice runs</Link>
         <button type="button" className="btn sm" onClick={() => setEditing(true)}>{I.pen} Rename</button>
         {confirm
           ? <><button type="button" className="btn sm" onClick={() => setConfirm(false)}>Keep</button>
-              <button type="button" className="btn sm dz" onClick={() => { remove(e.id); router.push('/space/practice'); }}>Delete {e.name}?</button></>
+              <button type="button" className="btn sm dz" onClick={() => { remove(e.id); router.push('/practice'); }}>Delete {e.name}?</button></>
           : <button type="button" className="btn sm" onClick={() => setConfirm(true)} aria-label="Delete run">{I.bin}</button>}
-        <Link href="/space/practice/new" className="btn sm pri">New run</Link>
+        <Link href="/practice/new" className="btn sm pri">New run</Link>
       </div>
       <section className="panel" aria-label="Run breakdown">
         <div>
@@ -90,9 +90,8 @@ export function RunPage({ id }: { id: string }) {
         </div>
         <div className="kpis">{kp.map(([b, l, dl]) => <div key={l}><b className="pn">{b}{dl}</b><span>{l}</span></div>)}</div>
         {e.type !== 'free' && (
-          <div className="tabs" role="tablist">
-            <button type="button" role="tab" className="tab" aria-selected={tab === 'time'} onClick={() => setTab('time')}>Timeline</button>
-            <button type="button" role="tab" className="tab" aria-selected={tab === 'pace'} onClick={() => setTab('pace')}>Compare</button>
+          <div style={{ width: 'min(100%, 280px)' }}>
+            <Seg label="View" value={tab} onChange={setTab} opts={[['time', 'Timeline'], ['pace', 'Compare']]} />
           </div>
         )}
         {tab === 'time' || e.type === 'free' ? (

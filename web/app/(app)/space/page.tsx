@@ -1,6 +1,7 @@
 "use client";
 // Team screen: who's on, roles (owner, admins, lead scouts, members), kick/promote, the join code, sign out.
 import { useState } from "react";
+import Link from "next/link";
 import { PageTitle } from "@/components/ui";
 import { canKick, canSetRole, isAdmin, ROLE_LABEL } from "@/lib/roles";
 import { useTeam, type Member } from "@/lib/team-client";
@@ -88,6 +89,11 @@ export default function Space() {
           </ul>
         </section>
         <aside className="grid gap-4">
+          <Link href="/space/practice" className="pressable card !rounded-3xl p-5 block no-underline hover:bg-row-hover">
+            <div className="lbl">Practice</div>
+            <div className="mt-2 text-[20px] font-bold display text-text">Practice runs</div>
+            <p className="mt-1.5 text-[14px] leading-normal text-text-secondary">Time a run with match sounds, tap each ball, and see volleys, tips and cycle times. Team only.</p>
+          </Link>
           {lead && t.team.joinCode && (
             <section className="card !rounded-3xl p-5">
               <div className="lbl">Join code</div>

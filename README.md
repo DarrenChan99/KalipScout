@@ -75,6 +75,14 @@ Vercel → Project → **Storage → Create → Blob** → connect to all enviro
 Uploads are deleted from Blob as soon as the Mac has them; the worker keeps 480p copies of the newest 25 matches plus
 pinned ones (Pin in Match Review). Without the token, YouTube jobs still produce stats, just no web video.
 
+## 2c. Practice runs (Team → Practice, `/space/practice`)
+
+Time your own robot's practice: Full / Auto / Teleop runs play the match sounds (`web/public/sounds/match.mp3`) after
+a 3-2-1, Free runs are a stopwatch. Tap MADE or MISSED per ball (laptop: ↑/M, ↓/X, T tip, Z undo, Space pause); the
+hive tips itself at 8 made. Each run is saved on Stop as a `practice` scouting entry, synced to your team only and
+never mixed into event stats. The run page shows volleys, tip-to-tip cycles and spread against your previous runs.
+Logic and its tests: `web/scout/lib/practice.ts`, `web/tests/practice.test.ts`.
+
 ## 3. Web on Vercel + Neon (one-time, ~5 min, all in the browser)
 
 1. vercel.com → **Add New → Project** → import `DarrenChan99/KalipScout`.

@@ -72,6 +72,7 @@ export function ScoutStart() {
             <p className="small ss-links"><a href={href(pick, 'assign')}>Scouting assignments ▸</a><a href={`/events/${pick.season}/${encodeURIComponent(pick.code)}`}>Event rankings ▸</a></p>
           </section>
         )}
+      <p className="small muted ss-links">Practicing with your own robot? <a href="/space/practice/new">Time a practice run ▸</a></p>
       {pick && (
         <div className="ss-cols">
           <MyAssignments ev={pick} />

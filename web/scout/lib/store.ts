@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { fieldPoints, gameFor, type Phase } from './games';
 import type { MatchRow } from './model';
+import type { RunType, Tap } from './practice';
 
 export interface MatchEntry {
   id: string;
@@ -43,7 +44,29 @@ export interface PitEntry {
   uid?: string; // device that wrote it (set when synced)
 }
 
-export type Entry = MatchEntry | PitEntry;
+/** A practice run (spec 013): raw taps, everything else is derived in practice.ts. event is always 'PRACTICE'. */
+export interface PracticeEntry {
+  id: string;
+  kind: 'practice';
+  season: number;
+  event: string;
+  team: number; // 0: the run belongs to the signed-in team through sync scoping
+  name: string;
+  type: RunType;
+  session: 'practice' | 'scrim';
+  driver: string;
+  volt: number | null;
+  scout: string;
+  started: number; // epoch ms at Start
+  dur: number; // s of run time, pauses excluded
+  taps: Tap[];
+  at: number;
+  deleted?: boolean;
+  uid?: string;
+}
+export const PRACTICE_EVENT = 'PRACTICE';
+
+export type Entry = MatchEntry | PitEntry | PracticeEntry;
 
 interface Data {
   /** Everything, including deleted entries (tombstones) */
@@ -143,7 +166,7 @@ export function importEntries(list: unknown[]): number {
 
 function isEntry(x: unknown): x is Entry {
   const e = x as Entry;
-  return !!e && typeof e.id === 'string' && (e.kind === 'match' || e.kind === 'pit') &&
+  return !!e && typeof e.id === 'string' && (e.kind === 'match' || e.kind === 'pit' || (e.kind === 'practice' && Array.isArray(e.taps))) &&
     typeof e.team === 'number' && typeof e.event === 'string' && typeof e.season === 'number' && typeof e.at === 'number';
 }
 
@@ -247,7 +270,7 @@ export function summarize(entries: Entry[], season: number, event: string, match
   const latest = new Map<string, MatchEntry>();
   const acc = new Map<number, { d: number[]; f: number[]; bad: number }>();
   for (const e of entries) {
-    if (e.season !== season || e.event !== event) continue;
+    if (e.season !== season || e.event !== event || e.kind === 'practice') continue;
     const s = get(e.team);
     if (e.kind === 'pit') {
       if (!s.pit || s.pit.at < e.at) s.pit = e;

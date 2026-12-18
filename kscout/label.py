@@ -183,7 +183,81 @@ def ls_push(model: Path = Path("models/kscout.pt"), project: int = 1, conf: floa
                 "value": {"x": 100 * x1 / w, "y": 100 * y1 / h, "width": 100 * (x2 - x1) / w,
                           "height": 100 * (y2 - y1) / h, "rectanglelabels": [m.names[int(c)]]}}
                for (x1, y1, x2, y2), c, sc in zip(r.boxes.xyxy.tolist(), r.boxes.cls.tolist(), r.boxes.conf.tolist())]
-        s.post(f"{LS_URL}/api/predictions/", json={"task": t["id"], "result": res, "model_version": ver}).raise_for_status()
+        # score = mean box confidence, so Data Manager sorted by prediction score ascending = least-sure frames first
+        score = sum(r.boxes.conf.tolist()) / len(res) if res else 0.0
+        s.post(f"{LS_URL}/api/predictions/", json={"task": t["id"], "result": res, "model_version": ver,
+                                                   "score": score}).raise_for_status()
     # Make the labeling UI pre-load this version instead of the YOLO-World one.
     s.patch(f"{LS_URL}/api/projects/{project}/", json={"model_version": ver}).raise_for_status()
     print(f"{len(todo)} unlabeled tasks got '{ver}' predictions")
+
+
+def sample_shots(videos: list[Path], model: Path, out: Path, n: int = 200, background: float = 0.2) -> None:
+    """Label frames built around shots: launch, mid-air and arrival of every ball arc the detector + color
+    tracker find, plus `background` share of evenly spaced frames so ordinary play stays in the set."""
+    import os
+
+    import cv2
+    import numpy as np
+
+    from . import balls, shots
+    from .process import _device
+
+    os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
+    from ultralytics import YOLO
+
+    m, dev = YOLO(str(model)), _device()
+    names = m.names
+    robot = {i for i, c in names.items() if c == "robot"}
+    picks: dict[Path, set[int]] = {}
+    for v in videos:
+        cap = cv2.VideoCapture(str(v))
+        fps, total = cap.get(cv2.CAP_PROP_FPS) or 30.0, int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        saved = out.parent / f"flights_{v.stem.replace(' ', '_')}.json"
+        if saved.exists():  # detection already ran (e.g. on Colab): just pick frames
+            cap.release()
+            fl = [[shots.Ball(t, x, y, r, k, 0.5, src) for t, x, y, r, k, src in w] for w in json.loads(saved.read_text())]
+            _pick(picks, v, fl, fps, total, background, np)
+            continue
+        stride = max(1, round(fps / 30))
+        color, arcs, i = balls.ColorMotion(), shots.ArcTracker(), -1
+        while True:
+            ok, frame = cap.read()
+            i += 1
+            if not ok:
+                break
+            if i % stride:
+                continue
+            t = i / fps
+            if i % (stride * 900) == 0:
+                print(f"  {v.name} {i / total:.0%}", flush=True)
+            r = m.predict(frame, imgsz=1280, conf=0.25, device=dev, verbose=False)[0]
+            boxes = {k: tuple(b) for k, (b, c) in enumerate(zip(r.boxes.xyxy.tolist(), r.boxes.cls.tolist()))
+                     if int(c) in robot}
+            arcs.step(t, balls.merge(color(t, frame), balls.from_yolo(t, r.boxes, names)), boxes)
+        cap.release()
+        fl = shots.flights(arcs.finish())
+        saved.write_text(json.dumps([[[b.t, b.x, b.y, b.r, b.kind, b.src] for b in w] for w in fl]))
+        _pick(picks, v, fl, fps, total, background, np)
+
+    allp = [(v, k) for v, ks in picks.items() for k in sorted(ks)]
+    if len(allp) > n:  # ponytail: even thinning across clips; rank by flight confidence if the cap bites hard
+        allp = [allp[int(j)] for j in np.linspace(0, len(allp) - 1, n)]
+    out.mkdir(parents=True, exist_ok=True)
+    for v in picks:
+        cap = cv2.VideoCapture(str(v))
+        for k in sorted(k for vv, k in allp if vv == v):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, k)
+            ok, img = cap.read()
+            if ok:
+                cv2.imwrite(str(out / f"{v.stem.replace(' ', '_')}_{k:06d}.jpg"), img)
+        cap.release()
+    print(f"{len(list(out.glob('*.jpg')))} frames in {out}")
+
+
+def _pick(picks, v, fl, fps, total, background, np):
+    # launch (a beat before the arc, ball still near the robot), mid-air, arrival
+    picks[v] = {max(0, round((w[0].t - 0.1) * fps)) for w in fl} | {round(w[len(w) // 2].t * fps) for w in fl} \
+        | {round(w[-1].t * fps) for w in fl}
+    picks[v] |= {int(k) for k in np.linspace(0, total - 1, 2 + int(len(fl) * background))}
+    print(f"{v.name}: {len(fl)} flights, {len(picks[v])} frames", flush=True)

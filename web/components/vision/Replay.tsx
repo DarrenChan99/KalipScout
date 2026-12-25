@@ -79,17 +79,9 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
     } catch { setMessage("Couldn’t submit your fix. Try again."); }
   }
 
-  const toCheck = (list: Reviewed[]) => {
-    const n = list.filter(needsCheck).length;
-    return n > 0 && n+" to check";
-  };
-  function total(list: Reviewed[], big = false) {
-    return <button className="num hover:text-link disabled:text-text-secondary" disabled={!list.length}
-      onClick={() => seek(list.at(-1)!)} title="Jump to the latest contributing event">
-      <span className={big ? "block text-[38px] font-semibold leading-tight" : "font-semibold"}>{list.length}</span>
-      {big && <span className="block h-8 text-xs text-review-text">{toCheck(list)}
-        {list.some(e => e.inferred) && <span className="block text-text-secondary">{list.filter(e => e.inferred).length} hidden</span>}</span>}
-    </button>;
+  function total(list: Reviewed[], label: string, big = false) {
+    return <button className={"num hover:text-link disabled:text-text-secondary "+(big ? "text-[38px] font-semibold leading-tight px-2" : "min-h-9 min-w-9 text-right")}
+      disabled={!list.length} onClick={() => seek(list.at(-1)!)} aria-label={`${list.length} ${label}. Jump to the latest`} title="Jump to the latest">{list.length}</button>;
   }
   function row(e: Reviewed, check = false, open = false) {
     const options = data.robots.filter(r => !e.alliance || r.alliance === e.alliance);
@@ -98,7 +90,7 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
         <span className="num text-link text-[13px] w-11 shrink-0">{clock(e.t)}</span>
         <span className="flex-1"><span className={e.correction?.action === "wrong" ? "line-through" : "font-semibold"}>{names[e.kind]}</span>
           <span className={"ml-2 first-letter:uppercase inline-block "+(e.alliance ? ink[e.alliance] : "")}>{e.slot ? robotName(data,e.slot) : e.alliance ?? "Alliance unclear"}</span>
-          {e.kind !== "tip" && !e.slot && <span className="text-text-secondary"> · {e.inferred ? "Hidden, worked out from the hive" : "Shooter unclear"}</span>}
+          {e.kind !== "tip" && !e.slot && <span className="text-text-secondary"> · {e.inferred ? "Hidden ball" : "Shooter unclear"}</span>}
         </span>
         {e.correction ? <span className="text-xs text-text-secondary">{e.correction.action === "wrong" ? "Removed" : "Checked"}</span> :
           needsCheck(e) && <span className="text-xs text-review-text">{check && e.conf != null ? Math.round(e.conf*100)+"% sure" : "To check"}</span>}
@@ -107,9 +99,9 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
         {e.correction ? <button className="text-link font-semibold h-8" onClick={() => save(e.id)}>Undo correction</button> : <>
           <button className="btn btn-primary" onClick={() => save(e.id,{action:"accept"})}>Accept</button>
           <button className="btn" onClick={() => save(e.id,{action:"wrong"})}>Wrong</button>
-          {e.kind !== "tip" && <select className="rounded-control bg-raised px-2 h-10" aria-label="Reassign robot" value=""
+          {e.kind !== "tip" && <select className="rounded-control bg-raised px-2 h-10 border-r-8 border-transparent" aria-label="Change robot" value=""
             onChange={ev => save(e.id,{ action:"assign", slot:ev.target.value === "unknown" ? null : ev.target.value as Slot })}>
-            <option value="" disabled>Reassign</option>
+            <option value="" disabled>Change robot</option>
             {options.map(r => <option key={r.slot} value={r.slot}>{robotName(data,r.slot)}</option>)}
             <option value="unknown">Shooter unclear</option>
           </select>}
@@ -130,7 +122,7 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
       <section className="card py-4 px-1">
         <div className="px-3 flex items-center justify-between mb-2">
           <h2 className="font-semibold text-lg">Events</h2>
-          <select aria-label="Filter events" className="bg-raised rounded-control px-3 h-10" value={filter} onChange={e => { setFilter(e.target.value); setLimit(40); }}>
+          <select aria-label="Filter events" className="bg-raised rounded-control pl-3 pr-1 h-10 border-r-8 border-transparent" value={filter} onChange={e => { setFilter(e.target.value); setLimit(40); }}>
             <option value="all">All events</option><option value="score">Scores</option><option value="tip">Tips</option><option value="checked">Corrections</option>
           </select>
         </div>
@@ -152,12 +144,12 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
       <div className="contents min-[1120px]:block min-w-0 space-y-5">
         <div className="min-w-0">
         <Player {...{ data,video,youtube,time,controls }} events={paths} onTime={setTime}>
-          {!fix && <Timeline events={reviewed} time={time} onSeek={jump}/>}
+          {!fix && <Timeline events={reviewed} now={now} time={time} onSeek={jump}/>}
         </Player>
         <div className="hidden md:flex gap-4 mt-2 text-text-secondary items-center">
-          <button onClick={() => controls.current?.toggle()}>Play / pause <kbd className="kb">Space</kbd></button>
-          <button onClick={() => jump(Math.max(-data.video_offset_s,time-5))}>Back 5s <kbd className="kb">←</kbd></button>
-          <button onClick={() => jump(time+5)}>Forward 5s <kbd className="kb">→</kbd></button>
+          <button className="min-h-9 hover:text-text" onClick={() => controls.current?.toggle()}>Play / pause <kbd className="kb">Space</kbd></button>
+          <button className="min-h-9 hover:text-text" onClick={() => jump(Math.max(-data.video_offset_s,time-5))}>Back 5s <kbd className="kb">←</kbd></button>
+          <button className="min-h-9 hover:text-text" onClick={() => jump(time+5)}>Forward 5s <kbd className="kb">→</kbd></button>
         </div>
         </div>
         {!fix && robots.some(r => r.samples?.length) && <div className="min-w-0 order-last"><FieldMap {...{ data,robots,time }} events={reviewed}/></div>}
@@ -165,7 +157,7 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
       {fix ? <section className="card p-5 space-y-4">
         <h2 className="text-lg">Needs one fix</h2>
         <p>{fix.message}</p>
-        {n === 0 ? <p>Pause at the match start, then save this frame.</p> : <>
+        {n === 0 ? <p>Play or drag the video to the moment the match starts, then save it.</p> : <>
           <p>{n === 4 ? "Tap near left, near right, far right, then far left." : "Tap the center of "+fix.slot+"."}</p>
           <button className="relative w-full" onClick={e => {
             const b = e.currentTarget.getBoundingClientRect();
@@ -177,38 +169,60 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
           </button>
           <button className="text-link mr-3" onClick={() => setPoints([])}>Reset</button>
         </>}
-        <button className="btn btn-primary" disabled={points.length !== n} onClick={sendFix}>Save fix</button>
+        <button className="btn btn-primary" disabled={points.length !== n} onClick={sendFix}>{n ? "Save fix" : "Match starts at "+clock(time+data.video_offset_s)}</button>
       </section> : <div className="min-w-0 space-y-5 min-[1120px]:sticky min-[1120px]:top-5 min-[1120px]:max-h-[calc(100vh-40px)] min-[1120px]:overflow-y-auto min-[1120px]:-m-0.5 min-[1120px]:p-0.5">
         <section className="card p-4">
           <div className="flex items-center justify-between mb-4"><h2 className="font-semibold text-lg">Running count</h2><span className="num text-link">{clock(time)}</span></div>
           <div className="grid grid-cols-2 gap-3">
-            {sides.map(side => <div key={side} className="bg-inset rounded-panel p-3">
-              <h3 className={"capitalize font-semibold "+ink[side]}>{side}</h3>
-              <div className="grid grid-cols-2 text-center mt-1">
-                {(["score","tip"] as const).map(kind => <div key={kind}>
-                  <div className="text-text-secondary text-xs">{kind === "score" ? "Balls" : "Tips"}</div>{total(now(side,kind),true)}
-                </div>)}
-              </div>
-            </div>)}
+            {sides.map(side => {
+              const balls = now(side,"score"), hidden = balls.filter(e => e.inferred).length, check = balls.filter(needsCheck).length;
+              return <div key={side} className="bg-inset rounded-panel p-3">
+                <h3 className={"capitalize font-semibold "+ink[side]}>{side}</h3>
+                <div className="grid grid-cols-2 text-center mt-1">
+                  {(["score","tip"] as const).map(kind => <div key={kind}>
+                    <div className="text-text-secondary text-xs">{kind === "score" ? "Balls" : "Tips"}</div>{total(now(side,kind),side+(kind === "score" ? " balls" : " tips"),true)}
+                  </div>)}
+                </div>
+                <p className="mt-1 min-h-9 text-xs text-center text-text-secondary">
+                  {balls.length > 0 && <span className="block">{balls.length-hidden} seen{hidden > 0 && ` + ${hidden} hidden`}</span>}
+                  {check > 0 && <span className="block text-review-text">{check} to check</span>}
+                </p>
+              </div>;
+            })}
           </div>
           <table className="mt-4 w-full text-right text-[13px]">
-            <thead className="text-text-secondary"><tr><th className="text-left">Robot</th>{launched && <th>Launched</th>}<th>Seen</th><th className="w-20" title="Seen balls plus this robot’s share of the hidden ones">Likely total</th><th className="w-20">To check</th></tr></thead>
+            <thead className="text-text-secondary align-bottom"><tr>
+              <th scope="col" className="text-left font-semibold pb-1">Robot</th>
+              <th scope="col" className="font-semibold pb-1 text-text">Likely total<span className="block text-xs font-normal text-text-secondary">estimate</span></th>
+              <th scope="col" className="font-semibold pb-1 pl-3">Seen<span className="block text-xs font-normal">on video</span></th>
+              {launched && <th scope="col" className="font-semibold pb-1 pl-3">Launched</th>}
+              <th scope="col" className="font-semibold pb-1 pl-3">To check<span className="block text-xs font-normal">unsure</span></th>
+            </tr></thead>
             <tbody>{[...sides,null].flatMap(side => {
               const slots: (Slot | null)[] = robots.filter(r => r.alliance === side).map(r => r.slot);
               if ((["score","launch","miss"] as const).some(kind => all(side,kind,null).length)) slots.push(null);
               return slots.map(slot => {
                 const balls = now(side,"score",slot);
+                const seen = balls.filter(e => !e.inferred), hidden = balls.length-seen.length, check = balls.filter(needsCheck);
                 const guess = slot && likely(now(side,"score"),all(side,"score"),slot);
-                return <tr className="h-8 border-b border-divider last:border-0" key={slot ?? side+"unclear"}>
-                  <th className="text-left"><i className="sq" style={{ background:side ? `var(--color-${side})` : "var(--color-neutral)" }}/>
-                    {slot ? <span className="num">{robotName(data,slot)}</span> : <span className="font-normal text-text-secondary">Shooter unclear</span>}</th>
-                  {launched && <td>{total(launches(side,slot))}</td>}<td>{total(balls)}</td>
-                  <td className="num text-text-secondary">{guess != null && guess > 0 ? "~"+guess : ""}</td>
-                  <td className="num text-review-text">{balls.filter(needsCheck).length || ""}</td>
+                const name = slot ? robotName(data,slot) : "unclear shooter";
+                return <tr className="h-12 border-t border-divider" key={slot ?? side+"unclear"}>
+                  <th scope="row" className="text-left font-normal"><span className="flex items-center">
+                    <i className="sq shrink-0" style={{ background:side ? `var(--color-${side})` : "var(--color-neutral)" }}/>
+                    <span className="leading-tight">{slot ? <span className="num font-semibold text-sm">{name}</span> : <span className="text-text-secondary">Shooter unclear</span>}
+                      {slot && !data.teams[slot] && <span className="block text-xs text-text-secondary">Team not read</span>}
+                      {!slot && hidden > 0 && <span className="block text-xs text-text-secondary">+ {hidden} hidden</span>}</span></span></th>
+                  <td className="num text-xl font-semibold">{guess != null ? <><span className="text-text-secondary font-normal mr-0.5" aria-label="about">≈</span>{guess}</> :
+                    slot && <span className="text-text-secondary font-normal" aria-label="Too few seen balls to estimate">–</span>}</td>
+                  <td>{total(seen,"seen, "+name)}</td>
+                  {launched && <td>{total(launches(side,slot),"launched, "+name)}</td>}
+                  <td>{check.length > 0 && <button className="num min-h-9 min-w-9 text-right text-review-text hover:underline" onClick={() => seek(check[0])}
+                    aria-label={`${check.length} to check, ${name}. Jump to the first`}>{check.length}</button>}</td>
                 </tr>;
               });
             })}</tbody>
           </table>
+          {robots.length > 0 && <p className="mt-2 pt-3 border-t border-divider text-xs text-text-secondary">Likely total is the robot’s seen balls plus its share of the balls with no clear shooter. Hidden balls were never seen going in; the hive’s tip shows they were there.</p>}
         </section>
         {lists}
       </div>}

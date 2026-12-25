@@ -100,7 +100,7 @@ function Videos() {
       <Link href="/vision" prefetch={false} className="text-link font-semibold">Match archive</Link>
     </div>
     {loadError && <p role="alert">{loadError}</p>}
-    <div className="card divide-y divide-control-border" aria-live="polite">
+    <div className="card overflow-hidden divide-y divide-hairline" aria-live="polite">
       {!jobs.length && !loadError && <p className="p-5 text-text-secondary">{loaded ? "Your first video will appear here." : "Loading videos…"}</p>}
       {jobs.map(j => {
         const ready = j.status === "done", fix = j.status === "needs-input", failed = j.status === "failed";
@@ -111,14 +111,14 @@ function Videos() {
             <div className="font-bold text-base truncate">{j.title}</div>
             <div className="text-text-secondary text-[13px] mt-1 break-words">{j.sample ? "Sample data · Counts are unreliable" :
               failed ? j.error || "Processing stopped unexpectedly." : working ? (j.stage || "Loading video")+" · "+Math.round((j.progress ?? 0)*100)+"%" :
-              ready ? "Open replay" : fix ? "Review the flagged step" : "Waiting for the local analysis worker"}</div>
+              ready ? "Open replay" : fix ? "Vision needs your help with one step" : "Waiting for the local analysis worker"}</div>
             {working && <progress aria-label="Analysis" className="w-full h-1.5 accent-primary" value={j.progress ?? 0} max="1"/>}
           </div>
           <span className={"pill "+(ready ? "pill-done" : fix || failed ? "pill-review" : working ? "bg-processing-bg text-processing-text" : "pill-queued")}>{labels[j.status]}</span>
           {(ready || fix) && <span className="text-link text-xl">›</span>}
         </>;
         const row = "flex gap-3 items-center p-4 md:p-5";
-        return ready || fix ? <Link key={j.id} className={row+" hover:bg-row-hover rounded-card"} href={"/vision/videos?video="+j.id}>{content}</Link>
+        return ready || fix ? <Link key={j.id} className={row+" hover:bg-row-hover"} href={"/vision/videos?video="+j.id}>{content}</Link>
           : <div key={j.id} className={row}>{content}</div>;
       })}
     </div>

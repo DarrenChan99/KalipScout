@@ -11,7 +11,7 @@ const items = [
 export function Nav() {
   const p = usePathname();
   return (
-    <nav className="flex md:flex-col gap-1">
+    <nav className="flex flex-wrap md:flex-col gap-1">
       {items.map((it) => {
         const on = it.match(p);
         return (

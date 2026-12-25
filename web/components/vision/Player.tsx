@@ -100,6 +100,8 @@ export function Player({ data, video, youtube, time, events, controls, onTime, c
         onError={() => setError("Replay unavailable. You can still check events.")}
         onTimeUpdate={e => onTime(e.currentTarget.currentTime-offset)} onSeeked={e => onTime(e.currentTarget.currentTime-offset)}/>}
       {drawing}
+      {(youtube || !video) && !current?.field && !current?.hives && !data.robots.some(r => boxAt(r.boxes ?? [],time)) &&
+        <p className="absolute inset-0 grid place-items-center p-4 text-center text-text-secondary">Nothing tracked at this moment.</p>}
     </div>
     {error && <p role="alert" className="mt-2">{error}</p>}
     {!youtube && children}

@@ -15,7 +15,7 @@ export function Field({
 }: { paths?: FieldPath[]; markers?: FieldMarker[]; dots?: FieldDot[]; size?: number }) {
   return (
     <svg viewBox={`-2 -2 ${FIELD + 4} ${FIELD + 4}`} width={size} height={size} role="img"
-      aria-label="Field map, audience at the bottom" className="max-w-full h-auto">
+      aria-label="Field map, audience at the bottom" className="max-w-full h-auto overflow-visible">
       <rect x={0} y={0} width={FIELD} height={FIELD} fill="var(--color-field)" stroke="var(--color-field-ring)" strokeWidth={0.8} />
       {[1, 2, 3, 4, 5].map((i) => (
         <g key={i} stroke="var(--color-field-line)" strokeWidth={0.25}>
@@ -47,11 +47,11 @@ export function Field({
         </circle>
       ))}
       {markers.map((m) => (
-        <g key={m.label} transform={`translate(${m.x - 9},${Y(m.y) - 9})`} opacity={m.faded ? 0.4 : 1}>
-          <rect width={18} height={18} rx={3}
+        <g key={m.label} transform={`translate(${m.x - 9},${Y(m.y) - 9})`} >
+          <rect width={18} height={18} rx={3} opacity={m.faded ? 0.4 : 1}
             fill={m.low ? "var(--color-review)" : `var(--color-${m.alliance})`} />
           <text x={9} y={12} textAnchor="middle" fontSize={Math.min(5.5, 25 / m.label.length)} fontWeight={500} fontFamily="var(--font-mono)"
-            fill={m.low ? "var(--color-on-review)" : m.alliance === "blue" ? "var(--color-on-blue)" : "#fff"}>
+            fill={m.faded ? "#fff" : m.low ? "var(--color-on-review)" : m.alliance === "blue" ? "var(--color-on-blue)" : "#fff"}>
             {m.label}
           </text>
         </g>

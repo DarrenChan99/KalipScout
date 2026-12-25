@@ -105,6 +105,7 @@ def draw(img: np.ndarray, P: np.ndarray, red_up: str = "aud", blue_up: str = "fa
 # --- snap a rough pose onto the picture -------------------------------------------------------------------
 FLOWERS = ((48.0, F - 2), (2.0, 48.0), (F - 2, 96.0), (96.0, 2.0))  # manual Figure 9-17; posts stand just inside the wall
 FLOWER_TOP = 19.0
+TUBE_MAX = 26    # px at 1920 wide: thickest a hive edge gets
 SNAP_MAX = 40.0  # px at 1920 wide: farther than this from its color, an edge point is treated as hidden
 
 
@@ -113,6 +114,11 @@ def color_dist(img: np.ndarray) -> dict[str, np.ndarray]:
     h, s, v = cv2.split(cv2.cvtColor(img, cv2.COLOR_BGR2HSV))
     m = {"red": ((h < 8) | (h > 172)) & (s > 150) & (v > 90), "blue": (h > 105) & (h < 125) & (s > 140) & (v > 60),
          "green": (h > 45) & (h < 85) & (s > 110) & (v > 50)}
+    # Hive edges are thin tubes. Drop thick patches of the same color: shirts, banners, scoreboard graphics.
+    k = cv2.getStructuringElement(cv2.MORPH_RECT, (max(3, img.shape[1] * TUBE_MAX // 1920),) * 2)
+    for c in ("red", "blue"):
+        x = m[c].astype(np.uint8)
+        m[c] = (x & ~cv2.dilate(cv2.morphologyEx(x, cv2.MORPH_OPEN, k), k)).astype(bool)
     return {k: cv2.distanceTransform((~x).astype(np.uint8), cv2.DIST_L2, 5) for k, x in m.items()}
 
 
@@ -142,18 +148,43 @@ def split(P: np.ndarray):
     return (K[0, 0] + K[1, 1]) / 2, cv2.Rodrigues(R)[0].ravel(), -R @ c
 
 
+def hive_span(P: np.ndarray) -> float:
+    q = project(P, np.concatenate([cell(s, "aud", "aud") for s in ("red", "blue")]))
+    return float(np.ptp(q[:, 0]))
+
+
+def agreement(P: np.ndarray, red_up: str, blue_up: str, dist: dict) -> float:
+    """0-1: do the hives in the picture and in the model cover each other? Model points must land on their color,
+    and the thin red and blue edges in the picture must be explained by the model. A shrunken model fails the second."""
+    tol = 0.03 * hive_span(P)
+    h, w = dist["red"].shape
+    on, near = [], []
+    for k, X in _model(red_up, blue_up)[:2]:
+        q = project(P, X)
+        on.append(_sample(dist[k], q, tol * 4) < tol)
+        img = np.full((h // 4, w // 4), 255, np.uint8)
+        for u, v in np.round(q / 4).astype(int):
+            if 0 <= u < w // 4 and 0 <= v < h // 4:
+                img[v, u] = 0
+        gap = cv2.distanceTransform(img, cv2.DIST_L2, 5)
+        ys, xs = np.nonzero(dist[k][::4, ::4][:h // 4, :w // 4] < 1)
+        near.append(gap[ys, xs] < 2 * tol / 4 + 1)
+    a, b = np.concatenate(on).mean(), np.concatenate(near).mean() if sum(map(len, near)) else 0.0
+    return float(2 * a * b / (a + b)) if a + b else 0.0
+
+
 def refine(P: np.ndarray, img: np.ndarray, dist: dict | None = None, iters: int = 25):
     """Snap P onto the hives and flowers. Tries every hive state. Returns (P, red_up, blue_up, cost px, share of
     model points found), or None if the guess isn't a possible camera. Needs a guess that's roughly right."""
     dist = dist or color_dist(img)
     h, w = img.shape[:2]
-    cap = SNAP_MAX * w / 1920
     # A guess carried over from another frame is a warped camera, not a physical one: solve for a real one first.
     lm = {k: v for k, v in landmarks().items() if "_in_" not in k}
     real = solve({k: tuple(project(P, v)[0]) for k, v in lm.items()}, (w, h), lm)
     if real is None:
         return None
     f0, r0, t0 = split(real[0])
+    cap = min(SNAP_MAX * w / 1920, 0.15 * hive_span(real[0]))  # small in the picture = tighter fit needed
     scale = np.array([0.02, 0.002, 0.002, 0.002, 0.3, 0.3, 1.0])
 
     def build(p):
@@ -192,3 +223,68 @@ def refine(P: np.ndarray, img: np.ndarray, dist: dict | None = None, iters: int 
                 best = got
     c, M, ru, bu, share = best
     return M, ru, bu, c, share
+
+
+# --- find the field from nothing ----------------------------------------------------------------------------
+def look(az: float, elev: float, dist: float, f: float, size: tuple[int, int]) -> np.ndarray:
+    """Camera aimed at the hives. az: degrees around the field, 0 = from the audience, 180 = from the far side."""
+    w, h = size
+    at = np.array([72, 72, 42.0])
+    a, e = np.radians(az), np.radians(elev)
+    eye = at + dist * np.array([np.sin(a) * np.cos(e), -np.cos(a) * np.cos(e), np.sin(e)])
+    z = (at - eye) / dist
+    x = np.cross(z, [0, 0, 1])
+    x /= np.linalg.norm(x)
+    R = np.stack([x, np.cross(z, x), z])
+    return np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1]]) @ np.c_[R, -R @ eye]
+
+
+SEARCH_W = 256
+VIEWS = [(az, el, d) for az in (0, -20, 20, -40, 40, 180, 160, 200) for el in (4, 12, 22) for d in (150, 260)]
+SIZES = (0.09, 0.12, 0.16, 0.21, 0.28)  # width of the two hives together, as a share of the picture
+
+
+def locate(img: np.ndarray, keep: int = 10):
+    """Find the field with no starting guess: (P, red_up, blue_up, cost px, agreement 0-1), or None."""
+    h, w = img.shape[:2]
+    dist = color_dist(img)
+    s = SEARCH_W / w
+    low = {k: cv2.resize(d, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) * s for k, d in dist.items()}
+    sh, sw = low["red"].shape
+    by_size = {z: {k: np.minimum(d / (0.12 * z * sw), 1).astype(np.float32) for k, d in low.items()} for z in SIZES}
+    found = []
+    for az, el, d in VIEWS:
+        for ru in ("aud", "far"):
+            for bu in ("aud", "far"):
+                P1 = look(az, el, d, 1.0, (0, 0))
+                pts = [(k, project(P1, X)) for k, X in _model(ru, bu)]
+                hive = np.concatenate([q for k, q in pts if k != "green"])
+                span = np.ptp(hive[:, 0])
+                for size in SIZES:
+                    f = size * sw / span
+                    total = 0
+                    for (k, q), wt in zip(pts, (1.0, 1.0, 0.7)):
+                        q = np.round(q * f).astype(int)
+                        r = int(np.abs(q).max()) + 1
+                        ker = np.zeros((2 * r + 1, 2 * r + 1), np.float32)
+                        np.add.at(ker, (q[:, 1] + r, q[:, 0] + r), wt / len(q))
+                        total = total + cv2.filter2D(by_size[size][k], -1, ker, borderType=cv2.BORDER_CONSTANT)
+                        # filter2D pads with 0 = "on color"; count what falls outside the picture as a miss
+                        total = total + wt - cv2.filter2D(np.ones((sh, sw), np.float32), -1, ker, borderType=cv2.BORDER_CONSTANT)
+                    y, x = np.unravel_index(total.argmin(), total.shape)
+                    found.append((float(total[y, x]), az, el, d, f / s, (x + .5) / s, (y + .5) / s))
+    found.sort()
+    best, used = None, []
+    for c, az, el, d, f, x, y in found:
+        if any(a == az and abs(x - u) + abs(y - v) < 0.03 * w and abs(np.log(f / g * e / d)) < 0.15 for a, u, v, g, e in used):
+            continue
+        used.append((az, x, y, f, d))
+        P = np.array([[1, 0, x], [0, 1, y], [0, 0, 1]]) @ look(az, el, d, f, (0, 0))
+        r = refine(P, img, dist)
+        if r:
+            a = agreement(*r[:3], dist)
+            if best is None or a > best[0]:
+                best = (a, r)
+        if len(used) >= keep:
+            break
+    return None if best is None else (*best[1][:4], best[0])

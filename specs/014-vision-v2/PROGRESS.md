@@ -22,3 +22,6 @@
 - Hives can be caught mid-tip (Q17 at 13-15 s of video), so never assume +/-30 degrees on every frame.
 - 02:58 `camera.refine` snaps the pose onto hive edges and flower posts and reads the hive state. From ONE hand-solved frame (Q17), 11 of 12 test frames across 9 Berkeley matches line up by eye. Q4 fails (blue read the wrong way round).
 - 03:00 `field_track.py` + `bench.py`: tip counts for 24 Berkeley matches running on `kv2-a` (`/content/tips.jsonl`, tracks in `/content/ft/`). Q1 and Q16 have no start time yet.
+- 03:06 `camera.locate` finds the field with no reference frame, about 6 s per frame on the Mac. By eye on one frame from each of 9 venues: 6 on or close, 3 wrong (R7aMMV7TSXI side view, NnJI7Oynnr8 off by one hive, EFLYcMxrTOM zoomed in). First version collapsed onto tiny patches in 7 of 9; `agreement()` fixed that. Next: try several frames per video, keep the best.
+- About 25 of the internet videos show the official overlay with clock and live tip counts (the number beside the hive icon). That is free truth for tips at venues outside Berkeley.
+- First tip run: P2, P3, P3tb failed with "field not found" because the view differs too much from the Q17 frame. `find_anchor` now falls back to `locate`.

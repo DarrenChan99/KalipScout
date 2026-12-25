@@ -9,6 +9,7 @@ from . import camera as C
 
 WORK_W = 960          # px: feature matching runs at this width
 MIN_INLIERS = 25
+GOOD_FIT, MIN_FIT = 0.6, 0.45  # agreement(): stop searching / give up. Rough; tune once more venues are scored
 STEP_S = 0.5
 HOLD_S = 1.0          # a hive state shorter than this is a wobble or something passing in front
 SURE = 1.0            # px at 1920 wide: how much better one state must fit to count as a reading
@@ -65,7 +66,31 @@ def tips(t, margin, start_up: str) -> list[float]:
     return out
 
 
-def track(video: str, start: float, ref_img: np.ndarray, ref_P: np.ndarray, end: float = 163.0) -> dict:
+def find_anchor(get, n: int, ref_img=None, ref_P=None):
+    """(frame index, P, agreement) of the frame where the field fits best. A solved frame from the same venue is
+    tried first because it's quick and precise; otherwise the field is searched for from nothing."""
+    best = None
+    ref = Matcher(ref_img) if ref_img is not None else None
+    for from_ref, tries in ((True, 14), (False, 8)):
+        if from_ref and ref is None:
+            continue
+        for k in np.linspace(0, n - 1, tries).astype(int):
+            im = get(k)
+            if from_ref:
+                H, inl = ref.to(im)
+                r = C.refine(H @ ref_P, im) if inl >= MIN_INLIERS else None
+            else:
+                r = C.locate(im)
+            if r:
+                a = C.agreement(*r[:3], C.color_dist(im))
+                if best is None or a > best[2]:
+                    best = (k, r[0], a)
+        if best and best[2] >= GOOD_FIT:
+            break
+    return best if best and best[2] >= MIN_FIT else None
+
+
+def track(video: str, start: float, ref_img=None, ref_P=None, end: float = 163.0) -> dict:
     """start = match start in video seconds (may be negative). Returns times, camera per time, hive margins."""
     cap = cv2.VideoCapture(video)
     fps, n = cap.get(cv2.CAP_PROP_FPS) or 30, int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
@@ -83,16 +108,10 @@ def track(video: str, start: float, ref_img: np.ndarray, ref_P: np.ndarray, end:
     if not frames:
         return {"ok": False, "why": "no frames"}
 
-    ref, best = Matcher(ref_img), None
-    for k in np.linspace(0, len(frames) - 1, 14).astype(int):
-        im = get(k)
-        H, inl = ref.to(im)
-        r = C.refine(H @ ref_P, im) if inl >= MIN_INLIERS else None
-        if r and (best is None or r[3] < best[1][3]):
-            best = (k, r)
+    best = find_anchor(get, len(frames), ref_img, ref_P)
     if best is None:
         return {"ok": False, "why": "field not found"}
-    k0, (P0, *_, cost, share) = best
+    k0, P0, fit = best
     im0 = get(k0)
     anchor, w = Matcher(im0), im0.shape[1]
     t, P, inl, red, blue = [], [], [], [], []
@@ -107,5 +126,5 @@ def track(video: str, start: float, ref_img: np.ndarray, ref_P: np.ndarray, end:
         d = C.color_dist(im) if good else None
         red.append(state_margin(M, d, "red", w) if good else np.nan)
         blue.append(state_margin(M, d, "blue", w) if good else np.nan)
-    return {"ok": True, "t": t, "P": np.array(P), "inliers": inl, "red": red, "blue": blue, "cost": cost,
-            "found": share, "anchor_t": frames[k0][0]}
+    return {"ok": True, "t": t, "P": np.array(P), "inliers": inl, "red": red, "blue": blue, "fit": fit,
+            "anchor_t": frames[k0][0]}

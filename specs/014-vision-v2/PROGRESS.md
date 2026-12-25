@@ -15,3 +15,8 @@
 - Berkeley videos: 1080p30, handheld. Shanghai: 720p25. Current models: round3 beats round4 (mAP50-95 0.799 vs 0.730 on 35 images).
 
 ## Log
+- 02:45 Colab T4 works and can download from YouTube itself (some videos fail with HTTP 403). 64 videos are in `/content/yt` on `kv2-a`; gone if the session ends. Use the Mac's `-hwaccel videotoolbox` for local decoding, never software decoding.
+- 02:49 Match start from sound: correlate the audio with `web/public/sounds/match.mp3`; start = offset + 4.1 s. Agrees with the scoreboard clock within about 1 s on Q4, Q13, Q17, Q18, P1. Clear peak on 24 of 26 Berkeley videos (not Q1, Q16) and most internet videos.
+- **The old starts in `data/testset.json` are wrong**: Q17 is -3.0 s, not 5.6; P1 is 5.0, not 9.9; Q18 is 1.5, not 0.7. Results scored with them are not valid.
+- 02:53 `kscout/camera.py`: 3D camera from hand-picked points on one Q17 frame, 8.2 px RMS at 1920 px wide. Overlay checked by eye against field corners, frame feet and all four cells. One frame only so far.
+- Hives can be caught mid-tip (Q17 at 13-15 s of video), so never assume +/-30 degrees on every frame.

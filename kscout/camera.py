@@ -107,6 +107,8 @@ FLOWERS = ((48.0, F - 2), (2.0, 48.0), (F - 2, 96.0), (96.0, 2.0))  # manual Fig
 FLOWER_TOP = 19.0
 TUBE_MAX = 26    # px at 1920 wide: thickest a hive edge gets
 TUBE_MIN = 28    # how much redder (bluer) than its surroundings, 0-255
+MIN_SEEN = 0.4   # share of each hive that must be in the picture
+W_FLOWERS = 0.4
 SNAP_MAX = 40.0  # px at 1920 wide: farther than this from its color, an edge point is treated as hidden
 
 
@@ -167,8 +169,11 @@ def agreement(P: np.ndarray, red_up: str, blue_up: str, dist: dict) -> float:
     hive = np.concatenate([q for _, q in model[:2]])
     x0, y0 = np.clip(((hive.min(0) - span / 2) / 4).astype(int), 0, (w // 4, h // 4))
     x1, y1 = np.clip(((hive.max(0) + span / 2) / 4).astype(int), 0, (w // 4, h // 4))
+    inside = lambda q: (q[:, 0] >= 0) & (q[:, 0] < w) & (q[:, 1] >= 0) & (q[:, 1] < h)
+    if min(inside(q).mean() for _, q in model[:2]) < MIN_SEEN:
+        return 0.0
     for k, q in model[:2]:
-        on.append(_sample(dist[k], q, tol * 4) < tol)
+        on.append(_sample(dist[k], q[inside(q)], tol * 4) < tol)  # a hive cut off by the edge of the picture is no miss
         img = np.full((h // 4, w // 4), 255, np.uint8)
         for u, v in np.round(q / 4).astype(int):
             if 0 <= u < w // 4 and 0 <= v < h // 4:
@@ -177,16 +182,17 @@ def agreement(P: np.ndarray, red_up: str, blue_up: str, dist: dict) -> float:
         ys, xs = np.nonzero(dist[k][::4, ::4][:h // 4, :w // 4] < 1)
         here = (xs >= x0) & (xs < x1) & (ys >= y0) & (ys < y1)  # shirts elsewhere in the room say nothing
         near.append(gap[ys, xs][here] < 2 * tol / 4 + 1)
-    a, b = np.concatenate(on).mean(), np.concatenate(near).mean() if sum(map(len, near)) else 0.0
+    a, b = np.concatenate(on).mean() if sum(map(len, on)) else 0.0, np.concatenate(near).mean() if sum(map(len, near)) else 0.0
     q = model[2][1]
-    q = q[(q[:, 0] >= 0) & (q[:, 0] < w) & (q[:, 1] >= 0) & (q[:, 1] < h)]
+    q = q[inside(q)]
     flowers = (_sample(dist["green"], q, tol * 4) < tol).mean() if len(q) else 0.0
-    return float((2 * a * b / (a + b) if a + b else 0.0) * 0.75 + flowers * 0.25)
+    return float((2 * a * b / (a + b) if a + b else 0.0) * (1 - W_FLOWERS) + flowers * W_FLOWERS)
 
 
-def refine(P: np.ndarray, img: np.ndarray, dist: dict | None = None, iters: int = 25):
+def refine(P: np.ndarray, img: np.ndarray, dist: dict | None = None, iters: int = 25, reach: float = 1.0):
     """Snap P onto the hives and flowers. Tries every hive state. Returns (P, red_up, blue_up, cost px, share of
-    model points found), or None if the guess isn't a possible camera. Needs a guess that's roughly right."""
+    model points found), or None if the guess isn't a possible camera. Needs a guess that's roughly right.
+    reach: how many times farther than a hive edge a flower may be from where it should stand and still pull."""
     dist = dist or color_dist(img)
     h, w = img.shape[:2]
     # A guess carried over from another frame is a warped camera, not a physical one: solve for a real one first.
@@ -209,7 +215,8 @@ def refine(P: np.ndarray, img: np.ndarray, dist: dict | None = None, iters: int 
 
             def res(p):
                 M = build(p)
-                return np.concatenate([_sample(dist[k], project(M, X), cap) for k, X in model])
+                return np.concatenate([_sample(dist[k], project(M, X), cap * reach) / reach if k == "green" else _sample(dist[k], project(M, X), cap)
+                                       for k, X in model])
 
             p, lam = np.zeros(7), 1e-2
             e = res(p)
@@ -252,6 +259,7 @@ def look(az: float, elev: float, dist: float, f: float, size: tuple[int, int]) -
 
 SEARCH_W = 160
 VIEWS = [(az, el, d) for az in (0, -20, 20, -40, 40, 180, 160, 200) for el in (4, 12, 22) for d in (150, 260)]
+VIEWS += [(az, 32, 260) for az in (0, -20, 20, 180, 160, 200)]
 VIEWS += [(az, el, 260) for az in (0, 90, 180, 270) for el in (40, 62, 88)]  # cameras up high or straight above
 SIZES = (0.09, 0.12, 0.16, 0.21, 0.28)  # width of the two hives together, as a share of the picture
 
@@ -264,6 +272,8 @@ def locate(img: np.ndarray, keep: int = 10):
     low = {k: cv2.resize(d, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) * s for k, d in dist.items()}
     sh, sw = low["red"].shape
     by_size = {z: {k: np.minimum(d / (0.12 * z * sw), 1).astype(np.float32) for k, d in low.items()} for z in SIZES}
+    pad = sw // 5  # hives may be cut off by the edge of the picture; out there a point counts as half a miss
+    by_size = {z: {k: cv2.copyMakeBorder(d - 1, pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=-0.5) for k, d in m.items()} for z, m in by_size.items()}
     found = []
     for az, el, d in VIEWS:
         for ru in ("aud", "far"):
@@ -280,10 +290,10 @@ def locate(img: np.ndarray, keep: int = 10):
                         r = int(np.abs(q).max()) + 1
                         ker = np.zeros((2 * r + 1, 2 * r + 1), np.float32)
                         np.add.at(ker, (q[:, 1] + r, q[:, 0] + r), wt / len(q))
-                        # Outside the picture filter2D reads 0, which after the shift by 1 means "far from the color".
-                        total = total + wt + cv2.filter2D(by_size[size][k] - 1, -1, ker, borderType=cv2.BORDER_CONSTANT)
+                        # Beyond the padding filter2D reads 0, which after the shift by 1 means "far from the color".
+                        total = total + wt + cv2.filter2D(by_size[size][k], -1, ker, borderType=cv2.BORDER_CONSTANT)
                     y, x = np.unravel_index(total.argmin(), total.shape)
-                    found.append((float(total[y, x]), az, el, d, f / s, (x + .5) / s, (y + .5) / s))
+                    found.append((float(total[y, x]), az, el, d, f / s, (x - pad + .5) / s, (y - pad + .5) / s))
     found.sort()
     best, used = None, []
     for c, az, el, d, f, x, y in found:
@@ -298,4 +308,10 @@ def locate(img: np.ndarray, keep: int = 10):
                 best = (a, r)
         if len(used) >= keep:
             break
+    # The hives alone leave the floor loose. Now that they are in place, let the flowers pull from farther away.
+    for reach in (8.0, 4.0) if best else ():
+        r = refine(best[1][0], img, dist, reach=reach)
+        r = r and refine(r[0], img, dist)
+        if r and (a := agreement(*r[:3], dist)) > best[0]:
+            best = (a, r)
     return None if best is None else (*best[1][:4], best[0])

@@ -69,9 +69,15 @@ def tips(t, margin, start_up: str) -> list[float]:
     return out
 
 
-def find_anchor(get, n: int, ref_img=None, ref_P=None):
+def find_anchor(get, n: int, ref_img=None, ref_P=None, early=()):
     """(frame index, P, agreement) of the frame where the field fits best. A solved frame from the same venue is
-    tried first because it's quick and precise; otherwise the field is searched for from nothing."""
+    tried first because it's quick and precise; otherwise the field is searched for from nothing.
+    early: frames from before any hive can have tipped. Their state is known, so they can't settle on a camera that
+    explains the wrong state, which has happened with a better score (0.76) than the right one (0.60)."""
+    if ref_img is None:
+        found = [(k, r[0], r[4]) for k in early if (r := C.locate(get(k), states=C.AT_START))]
+        if found and (top := max(found, key=lambda f: f[2]))[2] >= MIN_FIT:
+            return top
     best = None
     ref = Matcher(ref_img) if ref_img is not None else None
     for from_ref, tries in ((True, 14), (False, 8)):
@@ -104,7 +110,7 @@ def track(video: str, start: float, ref_img=None, ref_P=None, end: float = END_S
     if not frames:
         return {"ok": False, "why": "no frames"}
 
-    best = find_anchor(get, len(frames), ref_img, ref_P)
+    best = find_anchor(get, len(frames), ref_img, ref_P, [k for k, (tk, _) in enumerate(frames) if tk < FIRST_S])
     if best is None:
         return {"ok": False, "why": "field not found"}
     k0, P0, fit = best

@@ -34,6 +34,7 @@ TWICE_S, W_TWICE, W_APART = 3.0, 4.0, 20.0
 SWAP_N, SWAP_GAIN = 6, 25.0  # fingerprints on either side of a swap, and how much better two robots must explain them
 CROWD_IOU = 0.15     # boxes overlapping more than this may swap robots: end both short tracks there
 START_S = 1.0        # robots seen by now are where they started
+PLATES = 5           # plate readings at which their color counts half
 WALL_IN = 45.0       # in: every robot starts touching a wall (G304), so a box farther in than this is something else
                      # (real ones measure up to 37 when half hidden, a spectator's phone 52)
 DEEP_IN = 30.0       # in from the middle line: surely that alliance's half
@@ -107,8 +108,10 @@ def short_tracks(d, robot: int, field, plates=None) -> list[dict]:
     keep = np.flatnonzero((det[:, 1] == robot) & (det[:, 2] >= MIN_CONF))
     look = {int(r): i for i, r in enumerate(d["look_row"])}
     reads = {}
-    for k, text in zip(plates["row"], plates["text"]) if plates is not None else ():
-        reads.setdefault(int(k), []).append(str(text))
+    if plates is not None:
+        tints = plates["tint"] if "tint" in plates else np.zeros((len(plates["row"]), 2))
+        for k, text, tint in zip(plates["row"], plates["text"], tints):
+            reads.setdefault(int(k), []).append((str(text), *tint.tolist()))
     live, done = [], []
     fs, first = np.unique(det[keep, 0], return_index=True)
     for f, rows in zip(fs, np.split(keep, first[1:])):
@@ -130,11 +133,11 @@ def short_tracks(d, robot: int, field, plates=None) -> list[dict]:
                 # Where two robots meet, boxes can swap. Cut there and let looks decide who came out.
                 if rows[j] in free and live[i]["t"][-1] < t and live[i]["crowded"] == (rows[j] in crowded):
                     _add(live[i], t, det[rows[j]], at[rows[j]], look.get(int(rows[j])), d)
-                    live[i]["reads"] += [(t, r) for r in reads.get(int(rows[j]), ())]
+                    live[i]["reads"] += [(t, *r) for r in reads.get(int(rows[j]), ())]
                     free.discard(rows[j])
         for k in free:
             live.append({"t": [], "box": [], "xy": [], "look": [], "tint": [], "look_t": [], "reads": [], "crowded": k in crowded})
-            live[-1]["reads"] += [(t, r) for r in reads.get(int(k), ())]
+            live[-1]["reads"] += [(t, *r) for r in reads.get(int(k), ())]
             _add(live[-1], t, det[k], at[k], look.get(int(k)), d)
     out = []
     for x in done + live:
@@ -203,7 +206,7 @@ def _numbers(short, mine, teams):
     def barred(g, m):
         x = next((short[i]["xy"][0][0] for i in g if short[i]["t"][0] <= START_S), 72)
         return m in color and abs(x - 72) > DEEP_IN and color[m] != ("red" if x < 72 else "blue")
-    votes = [Counter(r for i in g for _, r in short[i]["reads"]) for g in mine]
+    votes = [Counter(q[1] for i in g for q in short[i]["reads"]) for g in mine]
     names = list(color) or [r for r, c in sum(votes, Counter()).most_common() if len(r) >= 4 and c >= PLATE_VOTES]
     score = {(k, m): sum(c for r, c in v.items() if _same(r, m)) for k, v in enumerate(votes) for m in names if not barred(mine[k], m)}
     out = [None] * len(mine)
@@ -321,7 +324,7 @@ def _grow(short, F, seed, real, teams):
             d = np.minimum(d - d.min(1, keepdims=True), 8).mean(0)  # how much worse than the best robot
             cost[i, :n] = d * (1 + min(len(f), 60) / 10)
             cost[i, n] = leave_out * len(f) / 10
-            for text, c in Counter(q for _, q in short[i]["reads"]).items():
+            for text, c in Counter(q[1] for q in short[i]["reads"]).items():
                 fits = [k for k in range(n) if worn[k] and _same(text, worn[k])]
                 if len(fits) == 1:  # a number on the robot beats any likeness
                     cost[i, [k for k in range(n + 1) if k != fits[0]]] += W_PLATE * min(c, 5)
@@ -335,11 +338,13 @@ def _grow(short, F, seed, real, teams):
 
 def name(robots, teams: dict | None = None) -> dict:
     """{'red1': tracks, ...}. teams: {'red1': '6165', ...} if the schedule is known; a robot whose number was read then
-    gets its own slot. Otherwise two against two, by starting half (rule G304) and color, left to right."""
+    gets its own slot. Otherwise two against two, by the color of the number plate, the color of the robot and the starting half (rule G304), left to right."""
     def blue(g):
         """More than 0 = blue. A robot near the middle line says little by its place, so its color decides."""
         half = np.clip((g[0]["xy"][0][0] - 72) / 36, -1, 1) if g[0]["t"][0] <= START_S else 0
-        return half + 2 * _side(np.average([x["tint"] for x in g], 0, [x["n"] for x in g]))
+        plates = np.array([q[2:] for x in g for q in x["reads"] if len(q) > 2]).reshape(-1, 2)
+        sure = len(plates) / (len(plates) + PLATES)
+        return half + 2 * _side(np.average([x["tint"] for x in g], 0, [x["n"] for x in g])) + 4 * sure * _side(plates.sum(0))
     out, left = {}, list(robots)
     if teams:
         pieces = [x for g in robots for x in g]

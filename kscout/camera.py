@@ -16,6 +16,8 @@ SHOULDER = 6.5                      # where side walls end and the roof starts; 
 CELL_HALF_W = 10.0
 START_UP = {"red": "aud", "blue": "far"}  # cell facing up at the start of a match
 OTHER = {"aud": "far", "far": "aud"}
+STATES = [(r, b) for r in ("aud", "far") for b in ("aud", "far")]
+AT_START = [(START_UP["red"], START_UP["blue"])]
 
 
 def cell(side: str, end: str, up: str, face: str = "out") -> np.ndarray:
@@ -189,9 +191,10 @@ def agreement(P: np.ndarray, red_up: str, blue_up: str, dist: dict) -> float:
     return float((2 * a * b / (a + b) if a + b else 0.0) * (1 - W_FLOWERS) + flowers * W_FLOWERS)
 
 
-def refine(P: np.ndarray, img: np.ndarray, dist: dict | None = None, iters: int = 25, reach: float = 1.0):
-    """Snap P onto the hives and flowers. Tries every hive state. Returns (P, red_up, blue_up, cost px, share of
+def refine(P: np.ndarray, img: np.ndarray, dist: dict | None = None, iters: int = 25, reach: float = 1.0, states=STATES):
+    """Snap P onto the hives and flowers. Returns (P, red_up, blue_up, cost px, share of
     model points found), or None if the guess isn't a possible camera. Needs a guess that's roughly right.
+    states: the (red, blue) hive states it may be in.
     reach: how many times farther than a hive edge a flower may be from where it should stand and still pull."""
     dist = dist or color_dist(img)
     h, w = img.shape[:2]
@@ -209,36 +212,35 @@ def refine(P: np.ndarray, img: np.ndarray, dist: dict | None = None, iters: int 
         return np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1]]) @ np.c_[cv2.Rodrigues(r)[0], t]
 
     best = None
-    for ru in ("aud", "far"):
-        for bu in ("aud", "far"):
-            model = _model(ru, bu)
+    for ru, bu in states:
+        model = _model(ru, bu)
 
-            def res(p):
-                M = build(p)
-                return np.concatenate([_sample(dist[k], project(M, X), cap * reach) / reach if k == "green" else _sample(dist[k], project(M, X), cap)
-                                       for k, X in model])
+        def res(p):
+            M = build(p)
+            return np.concatenate([_sample(dist[k], project(M, X), cap * reach) / reach if k == "green" else _sample(dist[k], project(M, X), cap)
+                                   for k, X in model])
 
-            p, lam = np.zeros(7), 1e-2
-            e = res(p)
-            for _ in range(iters):
-                # a point far from its color says little about where to move
-                wt = 1 / (1 + (e / (cap / 4)) ** 2)
-                J = np.stack([(res(p + d) - res(p - d)) / 2 for d in np.diag(scale)], 1)
-                A = J.T @ (J * wt[:, None])
-                step = -np.linalg.solve(A + lam * np.diag(np.diag(A) + 1e-6), J.T @ (wt * e)) * scale
-                e2 = res(p + step)
-                if np.minimum(e2, cap / 2).sum() < np.minimum(e, cap / 2).sum():
-                    done = np.abs(step / scale).max() < 0.02
-                    p, e, lam = p + step, e2, lam / 3
-                    if done:
-                        break
-                else:
-                    lam *= 5
-                    if lam > 1e6:
-                        break
-            got = (float(np.minimum(e, cap / 2).mean()), build(p), ru, bu, float((e < cap / 8).mean()))
-            if best is None or got[0] < best[0]:
-                best = got
+        p, lam = np.zeros(7), 1e-2
+        e = res(p)
+        for _ in range(iters):
+            # a point far from its color says little about where to move
+            wt = 1 / (1 + (e / (cap / 4)) ** 2)
+            J = np.stack([(res(p + d) - res(p - d)) / 2 for d in np.diag(scale)], 1)
+            A = J.T @ (J * wt[:, None])
+            step = -np.linalg.solve(A + lam * np.diag(np.diag(A) + 1e-6), J.T @ (wt * e)) * scale
+            e2 = res(p + step)
+            if np.minimum(e2, cap / 2).sum() < np.minimum(e, cap / 2).sum():
+                done = np.abs(step / scale).max() < 0.02
+                p, e, lam = p + step, e2, lam / 3
+                if done:
+                    break
+            else:
+                lam *= 5
+                if lam > 1e6:
+                    break
+        got = (float(np.minimum(e, cap / 2).mean()), build(p), ru, bu, float((e < cap / 8).mean()))
+        if best is None or got[0] < best[0]:
+            best = got
     c, M, ru, bu, share = best
     return M, ru, bu, c, share
 
@@ -264,7 +266,7 @@ VIEWS += [(az, el, 260) for az in (0, 90, 180, 270) for el in (40, 62, 88)]  # c
 SIZES = (0.09, 0.12, 0.16, 0.21, 0.28)  # width of the two hives together, as a share of the picture
 
 
-def locate(img: np.ndarray, keep: int = 10):
+def locate(img: np.ndarray, keep: int = 10, states=STATES):
     """Find the field with no starting guess: (P, red_up, blue_up, cost px, agreement 0-1), or None."""
     h, w = img.shape[:2]
     dist = color_dist(img)
@@ -276,24 +278,23 @@ def locate(img: np.ndarray, keep: int = 10):
     by_size = {z: {k: cv2.copyMakeBorder(d - 1, pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=-0.5) for k, d in m.items()} for z, m in by_size.items()}
     found = []
     for az, el, d in VIEWS:
-        for ru in ("aud", "far"):
-            for bu in ("aud", "far"):
-                P1 = look(az, el, d, 1.0, (0, 0))
-                pts = [(k, project(P1, X)) for k, X in _model(ru, bu)]
-                hive = np.concatenate([q for k, q in pts if k != "green"])
-                span = np.ptp(hive[:, 0])
-                for size in SIZES:
-                    f = size * sw / span
-                    total = 0
-                    for (k, q), wt in zip(pts, (1.0, 1.0, 0.7)):
-                        q = np.round(q * f).astype(int)
-                        r = int(np.abs(q).max()) + 1
-                        ker = np.zeros((2 * r + 1, 2 * r + 1), np.float32)
-                        np.add.at(ker, (q[:, 1] + r, q[:, 0] + r), wt / len(q))
-                        # Beyond the padding filter2D reads 0, which after the shift by 1 means "far from the color".
-                        total = total + wt + cv2.filter2D(by_size[size][k], -1, ker, borderType=cv2.BORDER_CONSTANT)
-                    y, x = np.unravel_index(total.argmin(), total.shape)
-                    found.append((float(total[y, x]), az, el, d, f / s, (x - pad + .5) / s, (y - pad + .5) / s))
+        for ru, bu in states:
+            P1 = look(az, el, d, 1.0, (0, 0))
+            pts = [(k, project(P1, X)) for k, X in _model(ru, bu)]
+            hive = np.concatenate([q for k, q in pts if k != "green"])
+            span = np.ptp(hive[:, 0])
+            for size in SIZES:
+                f = size * sw / span
+                total = 0
+                for (k, q), wt in zip(pts, (1.0, 1.0, 0.7)):
+                    q = np.round(q * f).astype(int)
+                    r = int(np.abs(q).max()) + 1
+                    ker = np.zeros((2 * r + 1, 2 * r + 1), np.float32)
+                    np.add.at(ker, (q[:, 1] + r, q[:, 0] + r), wt / len(q))
+                    # Beyond the padding filter2D reads 0, which after the shift by 1 means "far from the color".
+                    total = total + wt + cv2.filter2D(by_size[size][k], -1, ker, borderType=cv2.BORDER_CONSTANT)
+                y, x = np.unravel_index(total.argmin(), total.shape)
+                found.append((float(total[y, x]), az, el, d, f / s, (x - pad + .5) / s, (y - pad + .5) / s))
     found.sort()
     best, used = None, []
     for c, az, el, d, f, x, y in found:
@@ -301,7 +302,7 @@ def locate(img: np.ndarray, keep: int = 10):
             continue
         used.append((az, x, y, f, d))
         P = np.array([[1, 0, x], [0, 1, y], [0, 0, 1]]) @ look(az, el, d, f, (0, 0))
-        r = refine(P, img, dist)
+        r = refine(P, img, dist, states=states)
         if r:
             a = agreement(*r[:3], dist)
             if best is None or a > best[0]:
@@ -310,8 +311,8 @@ def locate(img: np.ndarray, keep: int = 10):
             break
     # The hives alone leave the floor loose. Now that they are in place, let the flowers pull from farther away.
     for reach in (8.0, 4.0) if best else ():
-        r = refine(best[1][0], img, dist, reach=reach)
-        r = r and refine(r[0], img, dist)
+        r = refine(best[1][0], img, dist, reach=reach, states=states)
+        r = r and refine(r[0], img, dist, states=states)
         if r and (a := agreement(*r[:3], dist)) > best[0]:
             best = (a, r)
     return None if best is None else (*best[1][:4], best[0])

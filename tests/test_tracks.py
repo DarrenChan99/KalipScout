@@ -35,3 +35,12 @@ def test_a_plate_beats_likeness():
     robots = name(group([a, b, a2], n=2))
     assert any(x is a2 for x in robots["red1"])  # ...but it wears a's number
     assert teams_of(robots) == {"red1": "6165", "blue1": "13356"}
+
+
+def test_number_plate_color_beats_the_starting_half():
+    robots = [[_track(0, 10, k, True, x, x)] for k, x in enumerate((20, 40, 110, 130))]
+    for g in robots:
+        g[0]["tint"] = np.array([0.02, 0.02])  # robots built from grey parts
+    robots[1][0]["reads"], robots[2][0]["reads"] = [(1, "23543", 0.0, 0.5)] * 20, [(1, "6165", 0.5, 0.0)] * 20
+    got = name(robots)
+    assert got["red1"] is robots[0] and got["red2"] is robots[2]

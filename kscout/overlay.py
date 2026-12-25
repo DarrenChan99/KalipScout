@@ -148,9 +148,9 @@ def read(im: np.ndarray) -> dict | None:
 
 
 def frames(video: Path, fps: int = FPS):
-    """(video seconds, 1280x720 picture), decoded on the Mac's video chip."""
+    """(video seconds, 1280x720 picture), decoded on the video chip if there is one."""
     p = subprocess.Popen(
-        ["nice", "-n", "10", "ffmpeg", "-v", "error", "-hwaccel", "videotoolbox", "-i", str(video), "-an",
+        ["nice", "-n", "10", "ffmpeg", "-v", "error", "-hwaccel", "auto", "-i", str(video), "-an",
          "-vf", f"fps={fps},scale={W}:{H}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], stdout=subprocess.PIPE)
     n = 0
     try:

@@ -45,7 +45,9 @@ def write(path, data):
 
 
 def download(vid, out):
-    subprocess.run(["yt-dlp", "-q", "--no-warnings", "--no-playlist", "-f",
+    # YouTube refuses an old yt-dlp, or one without its [default] extras, partway through with "403 Forbidden"
+    tool = ["uvx", "--refresh-package", "yt-dlp", "--from", "yt-dlp[default]", "yt-dlp"] if shutil.which("uvx") else [sys.executable, "-m", "yt_dlp"]
+    subprocess.run([*tool, "-q", "--no-warnings", "--no-playlist", "-f",
                     "bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]/bv*[height<=1080]+ba", "--merge-output-format", "mp4",
                     "-o", str(out), "--", f"https://www.youtube.com/watch?v={vid}"], check=True)
 

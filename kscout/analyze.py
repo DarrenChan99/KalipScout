@@ -15,6 +15,7 @@ from .shots import box_dist
 SLOT = {"red1": "R1", "red2": "R2", "blue1": "B1", "blue2": "B2"}
 NEAR = 0.6           # a path that passes this close to a robot (in robot heights) started there
 MAX_BACK_S = 0.9     # longest flight that can go unseen
+HIDDEN_S = 1.0       # a robot unseen for longer than this has no known place
 LATE = 0.3           # robot heights per second: prefer the robot the path meets first
 G_IN = 386.0         # in/s^2
 SURE_CONF = 0.6      # below this an event goes on the "check these" list
@@ -50,15 +51,23 @@ def shooter(track, boxes_at, side, fall):
 
 
 def robots_at(groups, fps):
-    """boxes_at(t) -> {slot: box} for the nearest frame within a few frames."""
-    index = {s: {round(t * fps): b for x in g for t, b in zip(x["t"], x["box"])} for s, g in groups.items()}
+    """boxes_at(t) -> {slot: box}, also while a robot is hidden for a moment."""
+    index = {s: {round(t * fps): np.asarray(b, float) for x in g for t, b in zip(x["t"], x["box"])} for s, g in groups.items()}
+
+    seen = {s: np.array(sorted(by)) for s, by in index.items()}
 
     def at(t):
         f, out = round(t * fps), {}
         for s, by in index.items():
-            k = next((f + d for d in (0, -1, 1, -2, 2, -4, 4, -8, 8) if f + d in by), None)
-            if k is not None:
-                out[s] = by[k]
+            i = int(np.searchsorted(seen[s], f))
+            a, b = seen[s][max(i - 1, 0)], seen[s][min(i, len(seen[s]) - 1)]
+            if min(abs(a - f), abs(b - f)) > HIDDEN_S * fps:
+                continue
+            # Hidden for a moment: it is on the way from where it was to where it comes back.
+            if a < f < b and b - a <= 2 * HIDDEN_S * fps:
+                out[s] = by[a] + (by[b] - by[a]) * (f - a) / (b - a)
+            else:
+                out[s] = by[a] if abs(a - f) <= abs(b - f) else by[b]
         return out
     return at
 

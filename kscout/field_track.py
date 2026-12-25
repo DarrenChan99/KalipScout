@@ -1,7 +1,8 @@
 """Follow the field through a video from a moving camera, and read each hive's state over time.
 
 One solved reference frame (any match in the same venue) is matched to a few frames of the video, snapped onto the
-hives, and the best one becomes the anchor. Every other frame is matched to the anchor by its background."""
+hives, and the best one becomes the anchor. From there it is carried to key frames along the match, and every other
+frame is matched by its background to the key frame it shares most with."""
 import cv2
 import numpy as np
 
@@ -12,6 +13,8 @@ WORK_W = 960          # px: feature matching runs at this width
 MIN_INLIERS = 25
 GOOD_FIT, MIN_FIT = 0.65, 0.55  # agreement(): stop searching / ask a person. Right answers scored 0.60+, a wrong one 0.51
 STEP_S = 0.5
+KEYS, KEY_SLACK = 5, 0.1  # frames along the match to go by, and how much worse the field may fit there
+MOVED = 2.0               # a key frame must share this many times more than the first one: the camera has moved
 END_S = 168.0         # a hive still swinging at the buzzer counts once it settles; one took 5 s
 FIRST_S = 2.0         # no hive can fill and tip sooner, so an earlier reading is noise
 HOLD_S = 1.0          # a hive state shorter than this is a wobble or something passing in front
@@ -21,17 +24,17 @@ SURE = 1.0            # px at 1920 wide: how much better one state must fit to c
 class Matcher:
     def __init__(self, img: np.ndarray):
         self.sift = cv2.SIFT_create(1500)
-        self.k, self.d, self.s = self._feats(img)
+        self.k, self.d, self.s = self.feats(img)
 
-    def _feats(self, img):
+    def feats(self, img):
         s = WORK_W / img.shape[1]
         g = cv2.cvtColor(cv2.resize(img, None, fx=s, fy=s, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
         k, d = self.sift.detectAndCompute(g, None)
         return np.float32([p.pt for p in k]).reshape(-1, 2) / s, d, s
 
-    def to(self, img: np.ndarray):
+    def to(self, img: np.ndarray, feats=None):
         """Homography from this image to `img`, and how many background points agree."""
-        k, d, s = self._feats(img)
+        k, d, s = feats or self.feats(img)
         if d is None or len(k) < 8:
             return None, 0
         m = [a for a, b in cv2.FlannBasedMatcher({"algorithm": 1, "trees": 4}, {"checks": 48}).knnMatch(self.d, d, k=2)
@@ -114,16 +117,28 @@ def track(video: str, start: float, ref_img=None, ref_P=None, end: float = END_S
     if best is None:
         return {"ok": False, "why": "field not found"}
     k0, P0, fit = best
-    im0 = get(k0)
-    anchor = Matcher(im0)
+    keys = [(Matcher(get(k0)), P0)]
+    # A handheld camera drifts until little of the first picture is left. Carry the field to a few frames along the
+    # match, snap it on there, and let a frame go by one of those
+    # when it has far more in common with it. A camera that never moved keeps the first, which knew the hives' state.
+    for k in np.linspace(0, len(frames) - 1, KEYS + 2)[1:-1].astype(int):
+        im = get(k)
+        H, c = keys[0][0].to(im)
+        got = C.refine(H @ P0, im) if c >= MIN_INLIERS else None
+        if got and C.agreement(*got[:3], C.color_dist(im)) >= max(MIN_FIT, fit - KEY_SLACK):
+            keys.append((Matcher(im), got[0]))
     t, P, inl, red, blue = [], [], [], [], []
     for k, (tk, _) in enumerate(frames):
         im = get(k)
-        H, c = anchor.to(im)
+        f = keys[0][0].feats(im)
+        (H, c), Pk = keys[0][0].to(im, f), P0
+        (H2, c2), P2 = max(((m.to(im, f), Pk) for m, Pk in keys[1:]), key=lambda x: x[0][1], default=((None, 0), None))
+        if c2 > MOVED * c:
+            H, c, Pk = H2, c2, P2
         t.append(tk)
         inl.append(c)
         good = c >= MIN_INLIERS
-        M = H @ P0 if good else np.full((3, 4), np.nan)
+        M = H @ Pk if good else np.full((3, 4), np.nan)
         P.append(M)
         d = C.color_dist(im) if good else None
         red.append(state_margin(M, d, "red", w) if good else np.nan)

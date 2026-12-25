@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyCorrections, running, needsCheck, trail, type Moment } from "../lib/vision.ts";
+import { applyCorrections, likely, running, needsCheck, trail, type Moment, type Reviewed } from "../lib/vision.ts";
+import type { Slot } from "../lib/types.ts";
 
 const events: Moment[] = [
   { id: "a", kind: "score", alliance: "red", slot: null, t: 2, conf: .55 },
@@ -57,4 +58,15 @@ test("a robot's path breaks where it was out of view and ends exactly at the cur
   assert.ok(Math.abs(moving.at!.x-3) < 1e-9 && moving.at!.seen);
   assert.deepEqual(trail(samples,1,3),{ lines:[], at:{ x:4, y:0, seen:false } });
   assert.equal(trail(samples,-5,-1).at,undefined);
+});
+
+test("hidden balls go to robots by their share of the seen ones", () => {
+  const ball = (id: number, slot: Slot | null) => ({ id:String(id), t:id, kind:"score", alliance:"red", slot, conf:.7, inferred:!slot }) as Reviewed;
+  const seen = [...Array(6).fill("R1"),"R2","R2"].map((s,i) => ball(i,s));
+  const hidden = Array.from({ length:10 },(_,i) => ball(20+i,null));
+  const all = [...seen,...hidden];
+  assert.equal(likely(all,all,"R1"),13); // 6 + 10 * 7/10
+  assert.equal(likely(all,all,"R2"),5);
+  assert.equal(likely(seen.slice(0,3),all,"R1"),3); // nothing hidden yet at this moment
+  assert.equal(likely(hidden,[...hidden,...seen.slice(0,3)],"R1"),null);
 });

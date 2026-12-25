@@ -73,7 +73,10 @@ def robots_at(groups, fps):
 
 
 def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", teams: dict | None = None, plates: dict | None = None) -> dict:
-    """teams: {"R1": "6165", ...} if the schedule is known. plates: team numbers read off the robots (kscout.plates)."""
+    """teams: {"R1": "6165", ...} if the schedule is known. plates: numbers read off the robots and the
+    scoreboard (kscout.plates)."""
+    if not teams and plates is not None and "board" in plates:
+        teams = json.loads(str(plates["board"]))
     det, ft, teams = dict(det), dict(ft), {k: str(v) for k, v in (teams or {}).items()}
     fps, start = float(det["fps"]), float(det["start"])
     names = json.loads(str(det["names"]))

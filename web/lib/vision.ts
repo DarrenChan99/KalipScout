@@ -85,6 +85,14 @@ export function running(events: Reviewed[], t: number) {
     current.filter(e => e.alliance === side && e.kind === kind && (slot === undefined || e.slot === slot));
 }
 
+/** Balls a robot likely scored: its own plus its share of those without a known shooter. The share is that of the
+    whole match, which misplaced 16% of the balls when tested on 8 matches; an even split misplaced 30%. */
+export function likely(now: Reviewed[], all: Reviewed[], slot: Slot) {
+  const own = all.filter(e => e.slot === slot).length, known = all.filter(e => e.slot).length;
+  if (known < 4) return null; // too few to say who scores the most
+  return Math.round(now.filter(e => e.slot === slot).length+now.filter(e => !e.slot).length*(own+1)/(known+2));
+}
+
 /** Vision's own flag wins; older results have none, so fall back to no shooter or a weak read. */
 export const needsCheck = (e: Reviewed) => !e.correction && (e.review ?? (
   (e.kind === "score" && !e.slot) || (["score","tip","miss"].includes(e.kind) && e.conf != null && e.conf < .7)));

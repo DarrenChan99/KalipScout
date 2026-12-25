@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { applyCorrections, clock, moments, needsCheck, robotName, running, sides, youtubeId,
+import { applyCorrections, clock, likely, moments, needsCheck, robotName, running, sides, youtubeId,
   type Correction, type Corrections, type Reviewed, type VideoJob, type VisionResult } from "@/lib/vision";
 import type { Alliance, Slot } from "@/lib/types";
 import { FieldMap } from "./FieldMap";
@@ -192,16 +192,18 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
             </div>)}
           </div>
           <table className="mt-4 w-full text-right text-[13px]">
-            <thead className="text-text-secondary"><tr><th className="text-left">Robot</th>{launched && <th>Launched</th>}<th>Balls</th><th className="w-20">To check</th></tr></thead>
+            <thead className="text-text-secondary"><tr><th className="text-left">Robot</th>{launched && <th>Launched</th>}<th>Seen</th><th className="w-20" title="Seen balls plus this robot’s share of the hidden ones">Likely total</th><th className="w-20">To check</th></tr></thead>
             <tbody>{[...sides,null].flatMap(side => {
               const slots: (Slot | null)[] = robots.filter(r => r.alliance === side).map(r => r.slot);
               if ((["score","launch","miss"] as const).some(kind => all(side,kind,null).length)) slots.push(null);
               return slots.map(slot => {
                 const balls = now(side,"score",slot);
+                const guess = slot && likely(now(side,"score"),all(side,"score"),slot);
                 return <tr className="h-8 border-b border-divider last:border-0" key={slot ?? side+"unclear"}>
                   <th className="text-left"><i className="sq" style={{ background:side ? `var(--color-${side})` : "var(--color-neutral)" }}/>
                     {slot ? <span className="num">{robotName(data,slot)}</span> : <span className="font-normal text-text-secondary">Shooter unclear</span>}</th>
                   {launched && <td>{total(launches(side,slot))}</td>}<td>{total(balls)}</td>
+                  <td className="num text-text-secondary">{guess != null && guess > 0 ? "~"+guess : ""}</td>
                   <td className="num text-review-text">{balls.filter(needsCheck).length || ""}</td>
                 </tr>;
               });

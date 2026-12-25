@@ -1,9 +1,9 @@
 // Field panel (DESIGN.md "signature"). Drawn in field inches; audience at the bottom, red on the left.
 import { FIELD, LOADING_ZONE } from "@/lib/game";
 
-export type FieldPath = { pts: [number, number][]; color?: string; dashed?: boolean; opacity?: number };
-export type FieldMarker = { x: number; y: number; label: string; alliance: "red" | "blue"; low?: boolean };
-export type FieldDot = { x: number; y: number; color: string; filled: boolean; title: string };
+export type FieldPath = { pts: [number, number][]; color?: string; dashed?: boolean; opacity?: number; start?: false };
+export type FieldMarker = { x: number; y: number; label: string; alliance: "red" | "blue"; low?: boolean; faded?: boolean };
+export type FieldDot = { x: number; y: number; color: string; filled: boolean; title: string; r?: number };
 
 const Y = (y: number) => FIELD - y;
 // Hive blocks from DESIGN.md's field panel (48x105 px at 2.22 px/in).
@@ -38,19 +38,19 @@ export function Field({
           stroke={p.color ?? "var(--color-data)"} strokeWidth={1.35} strokeOpacity={p.opacity ?? 1}
           strokeDasharray={p.dashed ? "3 2" : undefined} strokeLinejoin="round" strokeLinecap="round" />
       ))}
-      {paths.map((p, i) => p.pts[0] && (
+      {paths.map((p, i) => p.start !== false && p.pts[0] && (
         <circle key={`s${i}`} cx={p.pts[0][0]} cy={Y(p.pts[0][1])} r={1.6} fill="var(--color-text)" opacity={p.opacity ?? 1} />
       ))}
       {dots.map((d, i) => (
-        <circle key={`d${i}`} cx={d.x} cy={Y(d.y)} r={1.8} fill={d.filled ? d.color : "none"} stroke={d.color} strokeWidth={0.6}>
+        <circle key={`d${i}`} cx={d.x} cy={Y(d.y)} r={d.r ?? 1.8} fill={d.filled ? d.color : "none"} fillOpacity={d.r ? 0.25 : 1} stroke={d.color} strokeWidth={0.6}>
           <title>{d.title}</title>
         </circle>
       ))}
       {markers.map((m) => (
-        <g key={m.label} transform={`translate(${m.x - 9},${Y(m.y) - 9})`}>
+        <g key={m.label} transform={`translate(${m.x - 9},${Y(m.y) - 9})`} opacity={m.faded ? 0.4 : 1}>
           <rect width={18} height={18} rx={3}
             fill={m.low ? "var(--color-review)" : `var(--color-${m.alliance})`} />
-          <text x={9} y={12} textAnchor="middle" fontSize={5.5} fontWeight={500} fontFamily="var(--font-mono)"
+          <text x={9} y={12} textAnchor="middle" fontSize={Math.min(5.5, 25 / m.label.length)} fontWeight={500} fontFamily="var(--font-mono)"
             fill={m.low ? "var(--color-on-review)" : m.alliance === "blue" ? "var(--color-on-blue)" : "#fff"}>
             {m.label}
           </text>

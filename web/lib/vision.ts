@@ -1,5 +1,5 @@
 import { isYoutube, type JobStatus } from "./jobs.ts";
-import type { Alliance, MatchData, Sample, Slot } from "./types";
+import type { Alliance, MatchData, Robot, Sample, Slot } from "./types";
 
 type Point = [number, number];
 export type Moment = {
@@ -8,8 +8,17 @@ export type Moment = {
   review?: boolean; shot_id?: string; pts?: Sample[];
 };
 
+export type Patterns = {
+  distance_ft: number; top_speed_fps: number; cycle_s: number | null;
+  cycles: { start: number; end: number; balls: number }[];
+  shot_spots: { x: number; y: number; balls: number }[];
+  stops: { x: number; y: number; s: number }[];
+};
+export type VisionRobot = Robot & { patterns?: Patterns };
+
 // Times are seconds from match start. Points are pixels at the result resolution.
-export type VisionResult = MatchData & {
+export type VisionResult = Omit<MatchData, "robots"> & {
+  robots: VisionRobot[];
   events?: Moment[];
   frames?: { t: number; field?: Point[]; hives?: Partial<Record<Alliance, Point[]>> }[];
   youtube_id?: string;
@@ -22,6 +31,12 @@ export type Corrections = Record<string, Correction>;
 export type Reviewed = Moment & { correction?: Correction };
 export const sides = ["red", "blue"] as const;
 export const sideOf = (slot: Slot): Alliance => slot.startsWith("R") ? "red" : "blue";
+export const robotName = (data: VisionResult, slot: Slot) =>
+  data.teams[slot] || (sideOf(slot) === "red" ? "Red " : "Blue ")+slot[1];
+export function clock(t: number) {
+  const s = Math.floor(Math.abs(t));
+  return (t <= -1 ? "−" : "")+Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+}
 
 export function moments(data: VisionResult): Moment[] {
   if (data.events) return [...data.events].sort((a,b) => a.t-b.t);
@@ -69,12 +84,31 @@ export function running(events: Reviewed[], t: number) {
     current.filter(e => e.alliance === side && e.kind === kind && (slot === undefined || e.slot === slot));
 }
 
-export function confidence(events: Reviewed[]) {
-  if (!events.length) return "—";
-  const model = events.filter(e => !e.correction);
-  if (!model.length) return "Checked";
-  if (model.some(e => e.conf == null)) return "Unrated";
-  return Math.round(Math.min(...model.map(e => e.conf!)) * 100) + "%";
+/** Vision's own flag wins; older results have none, so fall back to no shooter or a weak read. */
+export const needsCheck = (e: Reviewed) => !e.correction && (e.review ?? (
+  (e.kind === "score" && !e.slot) || (["score","tip","miss"].includes(e.kind) && e.conf != null && e.conf < .7)));
+
+/** Path driven between two times, cut where the robot was out of view, and where it was last seen. */
+export function trail(samples: Sample[], from: number, to: number, gap = .5) {
+  const lines: [number, number][][] = [];
+  let last: Sample | undefined;
+  for (const next of samples) {
+    if (next[0] > to) {
+      // Samples are 0.2 s apart: blend to the exact time so the robot moves smoothly.
+      if (last && last[0] < to && next[0]-last[0] <= gap) {
+        const k = (to-last[0])/(next[0]-last[0]);
+        last = [to, last[1]+(next[1]-last[1])*k, last[2]+(next[2]-last[2])*k];
+        if (last[0] >= from) lines.at(-1)?.push([last[1],last[2]]);
+      }
+      break;
+    }
+    if (next[0] >= from) {
+      if (!lines.length || next[0]-last![0] > gap) lines.push([]);
+      lines.at(-1)!.push([next[1],next[2]]);
+    }
+    last = next;
+  }
+  return { lines, at: last && { x:last[1], y:last[2], seen: to-last[0] <= gap } };
 }
 
 export type VideoJob = {

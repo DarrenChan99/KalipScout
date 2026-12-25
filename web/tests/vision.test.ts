@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyCorrections, running, confidence, type Moment } from "../lib/vision.ts";
+import { applyCorrections, running, needsCheck, trail, type Moment } from "../lib/vision.ts";
 
 const events: Moment[] = [
   { id: "a", kind: "score", alliance: "red", slot: null, t: 2, conf: .55 },
@@ -14,7 +14,6 @@ test("scores and tips include the current instant, preserve unknowns and rewind"
   assert.equal(now("red","score",null).length,1);
   assert.equal(now("red","score","R1").length,0);
   assert.equal(now("blue","tip").length,1);
-  assert.equal(confidence(running(events,3)("red","score")), "55%");
   assert.equal(running(events,1)("red","score").length,0);
 });
 
@@ -24,7 +23,6 @@ test("corrections change credit and counts without editing the result", () => {
   assert.equal(now("red","score","R2").length,1);
   assert.equal(now("red","score").length,1);
   assert.equal(now("red","score",null).length,0);
-  assert.equal(confidence(now("blue","tip")), "Checked");
   assert.equal(events[0].slot,null);
   assert.equal(running(applyCorrections(events,{}),3)("red","score").length,2);
 });
@@ -41,3 +39,22 @@ test("linked launch follows score reassignment without accepting the launch or c
   assert.equal(applyCorrections(pair,{ a: { action:"assign",slot:"B1" } })[1].slot,null);
 });
 
+
+test("a ball needs a check when Vision flags it, or on older results when its shooter or read is weak", () => {
+  const [weak,sure,good] = events;
+  assert.deepEqual([weak,sure,good].map(needsCheck),[true,false,false]);
+  assert.equal(needsCheck({ ...weak, conf:.95 }),true);
+  assert.equal(needsCheck({ ...weak, review:false }),false);
+  assert.equal(needsCheck({ ...good, review:true }),true);
+  assert.equal(needsCheck({ ...good, review:true, correction:{ action:"accept" } }),false);
+});
+
+test("a robot's path breaks where it was out of view and ends exactly at the current time", () => {
+  const samples: [number,number,number][] = [[0,0,0],[.2,2,0],[.4,4,0],[5,50,0],[5.2,52,0]];
+  assert.deepEqual(trail(samples,0,9).lines,[[[0,0],[2,0],[4,0]],[[50,0],[52,0]]]);
+  const moving = trail(samples,.1,.3);
+  assert.equal(moving.lines.length,1);
+  assert.ok(Math.abs(moving.at!.x-3) < 1e-9 && moving.at!.seen);
+  assert.deepEqual(trail(samples,1,3),{ lines:[], at:{ x:4, y:0, seen:false } });
+  assert.equal(trail(samples,-5,-1).at,undefined);
+});

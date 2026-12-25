@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { boxAt } from "@/lib/overlay";
-import { sides, type Moment, type VisionResult } from "@/lib/vision";
+import { robotName, sides, type Moment, type VisionResult } from "@/lib/vision";
 
 import { loadYT, type YTPlayer } from "@/lib/youtube";
 
 type Controls = { seek(t: number): void; toggle(): void };
 export type PlayerRef = RefObject<Controls | null>;
 
-export function Player({ data, video, youtube, time, events, controls, onTime }: {
+export function Player({ data, video, youtube, time, events, controls, onTime, children }: {
   data: VisionResult; video: string | null; youtube: string | null; time: number;
-  events: Moment[]; controls: PlayerRef; onTime(t: number): void;
+  events: Moment[]; controls: PlayerRef; onTime(t: number): void; children?: ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const native = useRef<HTMLVideoElement>(null);
@@ -80,7 +80,7 @@ export function Player({ data, video, youtube, time, events, controls, onTime }:
       const [,x,y,x2,y2] = box;
       return <g key={r.slot} stroke={`var(--color-${r.alliance})`}>
         <rect x={x} y={y} width={x2-x} height={y2-y} rx={10}/>
-        <text x={x} y={y-9} fill="white" stroke="black" paintOrder="stroke" fontSize={w/36}>{r.team || r.slot}</text>
+        <text x={x} y={y-9} fill="white" stroke="black" paintOrder="stroke" fontSize={w/36}>{robotName(data,r.slot)}</text>
       </g>;
     })}
     {layers["Ball paths"] && events.map(e => {
@@ -92,8 +92,9 @@ export function Player({ data, video, youtube, time, events, controls, onTime }:
     })}
   </svg>;
   return <div>
-    {youtube && <div ref={host} className="aspect-video min-h-[200px] bg-black rounded-panel overflow-hidden mb-3"/>}
-    {(youtube || !video) && <p className="lbl mb-2">Field view</p>}
+    {youtube && <div ref={host} className="aspect-video min-h-[200px] bg-black rounded-panel overflow-hidden"/>}
+    {youtube && children}
+    {(youtube || !video) && <p className="lbl mt-4 mb-2">Field view</p>}
     <div className="relative overflow-hidden rounded-panel bg-inset" style={{ aspectRatio:w/h }}>
       {!youtube && video && <video ref={native} className="w-full h-full" controls playsInline preload="metadata" src={video}
         onError={() => setError("Replay unavailable. You can still check events.")}
@@ -101,12 +102,13 @@ export function Player({ data, video, youtube, time, events, controls, onTime }:
       {drawing}
     </div>
     {error && <p role="alert" className="mt-2">{error}</p>}
-    <div className="flex flex-wrap gap-x-4 mt-2 text-text-body">
+    {!youtube && children}
+    {(frames.length > 0 || data.robots.length > 0) && <div className="flex flex-wrap gap-x-4 mt-2 text-text-body">
       {(Object.keys(layers) as (keyof typeof layers)[]).map(key =>
         <label className="flex gap-1.5 items-center h-10 cursor-pointer" key={key}>
           <input type="checkbox" className="accent-primary size-4" checked={layers[key]} onChange={() => setLayers({ ...layers,[key]:!layers[key] })}/>{key}
         </label>)}
-    </div>
+    </div>}
   </div>;
 }
 

@@ -75,15 +75,14 @@ def from_corners(video, start, t, corners):
     if not ok:
         return None
     X = np.array([(0, 0, 0), (144, 0, 0), (144, 144, 0), (0, 144, 0)], float)
-    best = None
-    for f in np.geomspace(0.5, 3.0, 12) * w:  # the zoom is unknown: take the one that puts the hives in place
-        K = np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1.0]])
-        ok, r, tr = cv2.solvePnP(X, np.array(corners, float), K, None)
-        got = ok and camera.refine(K @ np.c_[cv2.Rodrigues(r)[0], tr], im)
-        if got:
-            fit = camera.agreement(got[0], got[1], got[2], camera.color_dist(im))
-            if best is None or fit > best[0]:
-                best = fit, got[0]
+    dist, best = camera.color_dist(im), None
+    for turn in range(4):  # the camera may stand on any side of the field
+        for f in np.geomspace(0.5, 3.0, 12) * w:  # the zoom is unknown: take the one that puts the hives in place
+            K = np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1.0]])
+            ok, r, tr = cv2.solvePnP(np.roll(X, turn, 0), np.array(corners, float), K, None)
+            got = ok and camera.refine(K @ np.c_[cv2.Rodrigues(r)[0], tr], im, dist)
+            if got and (best is None or camera.agreement(*got[:3], dist) > best[0]):
+                best = camera.agreement(*got[:3], dist), got[0]
     return best and (im, best[1])
 
 

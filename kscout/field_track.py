@@ -10,8 +10,9 @@ from . import detect
 
 WORK_W = 960          # px: feature matching runs at this width
 MIN_INLIERS = 25
-GOOD_FIT, MIN_FIT = 0.65, 0.5  # agreement(): stop searching / give up. On 21 matches right answers scored 0.56+, the wrong one 0.42
+GOOD_FIT, MIN_FIT = 0.65, 0.55  # agreement(): stop searching / ask a person. Right answers scored 0.60+, a wrong one 0.51
 STEP_S = 0.5
+FIRST_S = 2.0         # no hive can fill and tip sooner, so an earlier reading is noise
 HOLD_S = 1.0          # a hive state shorter than this is a wobble or something passing in front
 SURE = 1.0            # px at 1920 wide: how much better one state must fit to count as a reading
 
@@ -54,8 +55,8 @@ def tips(t, margin, start_up: str) -> list[float]:
     """Times the hive settles into its other state. margin > 0 means the audience cell is up."""
     up, out, since, cand = start_up, [], None, None
     for ti, m in zip(t, margin):
-        if not np.isfinite(m) or abs(m) < SURE:
-            continue  # hidden or mid-swing: no evidence either way
+        if not np.isfinite(m) or abs(m) < SURE or ti < FIRST_S:
+            continue  # hidden, mid-swing or not started: no evidence either way
         now = "aud" if m > 0 else "far"
         if now == up:
             since = None

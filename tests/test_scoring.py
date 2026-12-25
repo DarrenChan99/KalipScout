@@ -2,7 +2,7 @@
 import numpy as np
 
 from kscout import camera as C
-from kscout.scoring import Field, arrivals, fills
+from kscout.scoring import LOAD_FIRST, Field, arrivals, fills
 from kscout.shots import Ball
 
 FPS = 30
@@ -43,3 +43,9 @@ def test_each_ball_belongs_to_the_fill_it_landed_in():
     f = _field()
     rows = fills(_merge(_fly(f, 2.0, True), _fly(f, 4.0, True), _fly(f, 14.0, True)), f, end=19)
     assert [(r["tipped"], r["in"]) for r in rows if r["hive"] == "red"] == [(True, 2), (False, 1)]
+
+
+def test_a_tip_proves_balls_nobody_saw():
+    """A hidden fill that ends in a tip still held a hive's load; one that didn't tip proves nothing."""
+    rows = fills({0: [Ball(0.0, 5.0, 5.0, 3.0, "pollen", 0.8, "yolo")]}, _field(), end=19)
+    assert [(r["tipped"], r["balls"]) for r in rows if r["hive"] == "red"] == [(True, LOAD_FIRST), (False, 0)]

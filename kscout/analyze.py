@@ -13,13 +13,12 @@ from . import events, game, patterns, scoring, tracks
 from .shots import box_dist
 
 SLOT = {"red1": "R1", "red2": "R2", "blue1": "B1", "blue2": "B2"}
-PRELOAD = 3          # nectar in each raised cell before the match (10.3.1 B)
 NEAR = 0.6           # a path that passes this close to a robot (in robot heights) started there
 MAX_BACK_S = 0.9     # longest flight that can go unseen
 LATE = 0.3           # robot heights per second: prefer the robot the path meets first
 G_IN = 386.0         # in/s^2
 SURE_CONF = 0.6      # below this an event goes on the "check these" list
-RAN_IN_CONF = 0.35   # a ball counted in the cell that nobody saw fly in
+UNSEEN_CONF = 0.7    # a ball worked out from the tip, not seen
 
 
 def shooter(track, boxes_at, side, fall):
@@ -99,12 +98,11 @@ def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", 
     for s, v in tips.items():
         moments += [{"id": f"tip-{s}-{x['t']}", "t": x["t"], "kind": "tip", "alliance": s, "slot": None, "conf": x["conf"]} for x in v]
 
-    # Balls that are in the cell although nobody saw them arrive: hidden behind the hive, a robot or a spectator.
-    for i, f in enumerate(fl := scoring.fills(balls, field)):
-        first = not any(g["hive"] == f["hive"] for g in fl[:i])
-        for k in range(max(0, f["rest"] - (PRELOAD if first else 0) - f["in"])):
-            moments.append({"id": f"unseen-{f['hive']}-{i}-{k}", "t": round(f["to"] - 0.3, 2), "kind": "score",
-                            "alliance": f["hive"], "slot": None, "conf": RAN_IN_CONF, "review": True})
+    # Balls nobody saw go in, because the hive, a robot or a spectator was in the way. The tip proves they were there.
+    for i, f in enumerate(scoring.fills(balls, field)):
+        for k in range(f["balls"] - f["in"]):
+            moments.append({"id": f"unseen-{f['hive']}-{i}-{k}", "t": round(f["to"] - 0.3, 2), "kind": "score", "alliance": f["hive"],
+                            "slot": None, "conf": UNSEEN_CONF, "review": False, "inferred": True})
 
     robots = []
     for slot, g in groups.items():

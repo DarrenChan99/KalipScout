@@ -87,7 +87,8 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
     return <button className="num hover:text-link disabled:text-text-secondary" disabled={!list.length}
       onClick={() => seek(list.at(-1)!)} title="Jump to the latest contributing event">
       <span className={big ? "block text-[38px] font-semibold leading-tight" : "font-semibold"}>{list.length}</span>
-      {big && <span className="block h-4 text-xs text-review-text">{toCheck(list)}</span>}
+      {big && <span className="block h-8 text-xs text-review-text">{toCheck(list)}
+        {list.some(e => e.inferred) && <span className="block text-text-secondary">{list.filter(e => e.inferred).length} hidden</span>}</span>}
     </button>;
   }
   function row(e: Reviewed, check = false, open = false) {
@@ -97,7 +98,7 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
         <span className="num text-link text-[13px] w-11 shrink-0">{clock(e.t)}</span>
         <span className="flex-1"><span className={e.correction?.action === "wrong" ? "line-through" : "font-semibold"}>{names[e.kind]}</span>
           <span className={"ml-2 first-letter:uppercase inline-block "+(e.alliance ? ink[e.alliance] : "")}>{e.slot ? robotName(data,e.slot) : e.alliance ?? "Alliance unclear"}</span>
-          {e.kind !== "tip" && !e.slot && <span className="text-text-secondary"> · Shooter unclear</span>}
+          {e.kind !== "tip" && !e.slot && <span className="text-text-secondary"> · {e.inferred ? "Hidden, worked out from the hive" : "Shooter unclear"}</span>}
         </span>
         {e.correction ? <span className="text-xs text-text-secondary">{e.correction.action === "wrong" ? "Removed" : "Checked"}</span> :
           needsCheck(e) && <span className="text-xs text-review-text">{check && e.conf != null ? Math.round(e.conf*100)+"% sure" : "To check"}</span>}

@@ -6,6 +6,7 @@ export type Moment = {
   id: string; t: number; kind: "launch" | "score" | "miss" | "bounce_out" | "tip" | "pickup" | "leave" | "park";
   alliance: Alliance | null; slot: Slot | null; conf: number | null;
   review?: boolean; shot_id?: string; pts?: Sample[];
+  inferred?: boolean; // nobody saw this ball go in; the hive's tip proves it was there
 };
 
 export type Patterns = {

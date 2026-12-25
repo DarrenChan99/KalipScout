@@ -15,7 +15,7 @@ export function Timeline({ events, time, onSeek }: { events: Reviewed[]; time: n
       const balls = kept.filter(e => e.kind === "score").map(e => {
         const col = Math.floor(Math.min(MATCH_END-STEP,Math.max(0,e.t))/STEP);
         heights[col] = (heights[col] ?? 0)+1;
-        return { id:e.id, check:needsCheck(e), col, row:heights[col]-1 };
+        return { id:e.id, check:needsCheck(e), inferred:e.inferred, col, row:heights[col]-1 };
       });
       return { side, balls, tips: kept.filter(e => e.kind === "tip") };
     });
@@ -25,7 +25,7 @@ export function Timeline({ events, time, onSeek }: { events: Reviewed[]; time: n
         <span className="text-text-secondary"> · {balls.length} {balls.length === 1 ? "ball" : "balls"} · {tips.length} {tips.length === 1 ? "tip" : "tips"}</span></p>
       <div className="relative h-14 bg-inset rounded-[6px] overflow-hidden">
         <div className="absolute inset-y-0 bg-raised" style={{ left:left(AUTO_END), width:left(TELEOP_START-AUTO_END) }}/>
-        {balls.map(b => <i key={b.id} className={"absolute rounded-[1.5px] "+(b.check ? "bg-review" : side === "red" ? "bg-red" : "bg-blue")}
+        {balls.map(b => <i key={b.id} className={"absolute rounded-[1.5px] "+(b.check ? "bg-review" : side === "red" ? "bg-red" : "bg-blue")+(b.inferred ? " opacity-40" : "")}
           style={{ left:left(b.col*STEP), width:`calc(${left(STEP)} - 1px)`, bottom:b.row/rows*100+"%", height:`calc(${100/rows}% - 1px)` }}/>)}
         {tips.map(e => <span key={e.id} className="absolute inset-y-0 w-[3px] -ml-px bg-text" style={{ left:left(e.t) }}>{flag}</span>)}
       </div>
@@ -61,6 +61,7 @@ export function Timeline({ events, time, onSeek }: { events: Reviewed[]; time: n
     </div>
     <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-text-secondary">
       <span className="flex items-center gap-1.5"><i className="w-1.5 h-2.5 rounded-[1.5px] bg-review"/>Ball to check</span>
+      {events.some(e => e.inferred) && <span className="flex items-center gap-1.5"><i className="w-1.5 h-2.5 rounded-[1.5px] bg-text opacity-40"/>Hidden ball, worked out from the hive</span>}
       <span className="flex items-center gap-1.5"><i className="relative w-3 h-3"><i className="absolute inset-y-0 left-1/2 -ml-px w-[3px] bg-text"/>{flag}</i>Hive tip</span>
       <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-[2px] bg-raised ring-1 ring-control-border"/>8 s transition</span>
     </div>

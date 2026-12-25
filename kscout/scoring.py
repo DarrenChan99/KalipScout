@@ -21,6 +21,10 @@ CLEAR_S, CLEAR_R = 0.4, 3.0  # ...no ball of its color was seen this recently an
 SAME_S = 0.07      # two entries this close in time and place are one ball seen as two tracks
 RIM_S = 0.3        # a ball can blur out while crossing the rim; look this long for it on the other side
 RIM_R = 5.0        # and this close, in radii, to where it was heading
+# A hive tips at nearly the same load every time: 9, 9, 9, 9, 10, 10, 10, 10, 11 and once 6 balls by eye (bench clips).
+# The first fill needs fewer, because 3 nectar are already in it. So a tip proves this many balls, seen or not.
+LOAD, LOAD_FIRST = 9, 4
+PRELOAD = 3        # nectar in each raised cell before the match (10.3.1 B)
 SPILL_S = 1.2      # balls pour out within this long after the tip
 SPILL_R = 7.0      # and are counted this many radii around the emptying cell
 
@@ -156,7 +160,7 @@ def arrivals(balls: dict, field: Field) -> list[dict]:
 
 
 def fills(balls: dict, field: Field, end=158.0) -> list[dict]:
-    """One row per fill: when, how it ended, and the three counts."""
+    """One row per fill: when, how it ended, the three counts, and `balls`: how many were scored in it."""
     got, out = arrivals(balls, field), []
     frames = sorted(balls)
     at = np.array([balls[f][0].t for f in frames])
@@ -169,7 +173,9 @@ def fills(balls: dict, field: Field, end=158.0) -> list[dict]:
                     for f in np.array(frames)[(at >= max(settled, b - 6)) & (at < b - 0.3)]]
             spill = [sum(field.depth(side, q, raised=False) > -SPILL_R for q in balls[f])
                      for f in np.array(frames)[(at >= b) & (at < b + SPILL_S)]] if tipped else []
-            out.append({"hive": side, "from": a, "to": b, "tipped": tipped,
-                        "in": sum(e["hive"] == side and a <= e["t"] < b for e in got),
-                        "rest": int(np.median(rest)) if rest else 0, "spill": int(max(spill, default=0))})
+            seen = sum(e["hive"] == side and a <= e["t"] < b for e in got)
+            still = int(np.median(rest)) if rest else 0
+            least = (LOAD if i else LOAD_FIRST) if tipped else still - (0 if i else PRELOAD)
+            out.append({"hive": side, "from": a, "to": b, "tipped": tipped, "in": seen, "rest": still,
+                        "spill": int(max(spill, default=0)), "balls": max(seen, least)})
     return out

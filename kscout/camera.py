@@ -100,3 +100,95 @@ def draw(img: np.ndarray, P: np.ndarray, red_up: str = "aud", blue_up: str = "fa
             poly(cell(side, end, up), c, 3 if end == up else 2)
             poly(cell(side, end, up, "in"), c, 1)
     return img
+
+
+# --- snap a rough pose onto the picture -------------------------------------------------------------------
+FLOWERS = ((48.0, F - 2), (2.0, 48.0), (F - 2, 96.0), (96.0, 2.0))  # manual Figure 9-17; posts stand just inside the wall
+FLOWER_TOP = 19.0
+SNAP_MAX = 40.0  # px at 1920 wide: farther than this from its color, an edge point is treated as hidden
+
+
+def color_dist(img: np.ndarray) -> dict[str, np.ndarray]:
+    """Distance (px) from every pixel to the nearest hive-red, hive-blue and flower-green pixel."""
+    h, s, v = cv2.split(cv2.cvtColor(img, cv2.COLOR_BGR2HSV))
+    m = {"red": ((h < 8) | (h > 172)) & (s > 150) & (v > 90), "blue": (h > 105) & (h < 125) & (s > 140) & (v > 60),
+         "green": (h > 45) & (h < 85) & (s > 110) & (v > 50)}
+    return {k: cv2.distanceTransform((~x).astype(np.uint8), cv2.DIST_L2, 5) for k, x in m.items()}
+
+
+def _outline(poly: np.ndarray, n: int = 12) -> np.ndarray:
+    k = np.linspace(0, 1, n, endpoint=False)[:, None]
+    return np.concatenate([a + (b - a) * k for a, b in zip(poly, np.roll(poly, -1, 0))])
+
+
+def _model(red_up: str, blue_up: str) -> list[tuple[str, np.ndarray]]:
+    hive = [(s, np.concatenate([_outline(cell(s, e, up, f)) for e in ("aud", "far") for f in ("out", "in")]))
+            for s, up in (("red", red_up), ("blue", blue_up))]
+    z = np.linspace(2, FLOWER_TOP, 12)
+    return hive + [("green", np.concatenate([np.c_[np.full((12, 2), xy), z] for xy in FLOWERS]))]
+
+
+def _sample(d: np.ndarray, q: np.ndarray, cap: float) -> np.ndarray:
+    r = cv2.remap(d, q[:, :1].astype(np.float32), q[:, 1:].astype(np.float32), cv2.INTER_LINEAR,
+                  borderMode=cv2.BORDER_CONSTANT, borderValue=float(cap))[:, 0]
+    return np.minimum(r, cap)
+
+
+def split(P: np.ndarray):
+    """P -> focal, rotation vector, translation."""
+    K, R, c = cv2.decomposeProjectionMatrix(P)[:3]
+    K = K / K[2, 2]
+    c = (c[:3] / c[3]).ravel()
+    return (K[0, 0] + K[1, 1]) / 2, cv2.Rodrigues(R)[0].ravel(), -R @ c
+
+
+def refine(P: np.ndarray, img: np.ndarray, dist: dict | None = None, iters: int = 25):
+    """Snap P onto the hives and flowers. Tries every hive state. Returns (P, red_up, blue_up, cost px, share of
+    model points found), or None if the guess isn't a possible camera. Needs a guess that's roughly right."""
+    dist = dist or color_dist(img)
+    h, w = img.shape[:2]
+    cap = SNAP_MAX * w / 1920
+    # A guess carried over from another frame is a warped camera, not a physical one: solve for a real one first.
+    lm = {k: v for k, v in landmarks().items() if "_in_" not in k}
+    real = solve({k: tuple(project(P, v)[0]) for k, v in lm.items()}, (w, h), lm)
+    if real is None:
+        return None
+    f0, r0, t0 = split(real[0])
+    scale = np.array([0.02, 0.002, 0.002, 0.002, 0.3, 0.3, 1.0])
+
+    def build(p):
+        f, r, t = f0 * np.exp(p[0]), r0 + p[1:4], t0 + p[4:]
+        return np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1]]) @ np.c_[cv2.Rodrigues(r)[0], t]
+
+    best = None
+    for ru in ("aud", "far"):
+        for bu in ("aud", "far"):
+            model = _model(ru, bu)
+
+            def res(p):
+                M = build(p)
+                return np.concatenate([_sample(dist[k], project(M, X), cap) for k, X in model])
+
+            p, lam = np.zeros(7), 1e-2
+            e = res(p)
+            for _ in range(iters):
+                # a point far from its color says little about where to move
+                wt = 1 / (1 + (e / (cap / 4)) ** 2)
+                J = np.stack([(res(p + d) - res(p - d)) / 2 for d in np.diag(scale)], 1)
+                A = J.T @ (J * wt[:, None])
+                step = -np.linalg.solve(A + lam * np.diag(np.diag(A) + 1e-6), J.T @ (wt * e)) * scale
+                e2 = res(p + step)
+                if np.minimum(e2, cap / 2).sum() < np.minimum(e, cap / 2).sum():
+                    done = np.abs(step / scale).max() < 0.02
+                    p, e, lam = p + step, e2, lam / 3
+                    if done:
+                        break
+                else:
+                    lam *= 5
+                    if lam > 1e6:
+                        break
+            got = (float(np.minimum(e, cap / 2).mean()), build(p), ru, bu, float((e < cap / 8).mean()))
+            if best is None or got[0] < best[0]:
+                best = got
+    c, M, ru, bu, share = best
+    return M, ru, bu, c, share

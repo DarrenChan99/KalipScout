@@ -1,3 +1,4 @@
+import cv2
 import numpy as np
 
 from kscout import camera
@@ -34,3 +35,21 @@ def test_cell_floor_passes_through_the_official_tag():
     y = 72 - 13.1
     z = b[2] + (a[2] - b[2]) * (y - b[1]) / (a[1] - b[1])
     assert abs(z - 49.8) < 0.3
+
+
+def test_refine_snaps_a_shifted_pose_back_and_reads_the_hive_state():
+    P = _cam()
+    img = np.full((1080, 1920, 3), 90, np.uint8)
+    for side, col in (("red", (0, 0, 220)), ("blue", (220, 60, 0))):
+        for end in ("aud", "far"):
+            for face in ("out", "in"):
+                q = camera.project(P, camera.cell(side, end, "far", face))
+                cv2.polylines(img, [q.round().astype(np.int32)], True, col, 5)
+    for x, y in camera.FLOWERS:
+        a, b = camera.project(P, [(x, y, 1), (x, y, 20)]).round().astype(int)
+        cv2.line(img, tuple(map(int, a)), tuple(map(int, b)), (40, 170, 40), 12)
+    off = -2 * np.array([[1.01, 0.01, 9], [0, 1.02, -7], [1e-6, 0, 1]]) @ P  # warped, any scale or sign
+    M, red, blue, cost, share = camera.refine(off, img)
+    spots = np.array([[20, 20, 0], [72, 40, 0], [120, 110, 0]], float)
+    assert (red, blue) == ("far", "far")
+    assert np.abs(camera.floor_xy(M, camera.project(P, spots)) - spots[:, :2]).max() < 4

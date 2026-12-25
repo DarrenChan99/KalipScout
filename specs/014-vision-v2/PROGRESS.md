@@ -20,3 +20,5 @@
 - **The old starts in `data/testset.json` are wrong**: Q17 is -3.0 s, not 5.6; P1 is 5.0, not 9.9; Q18 is 1.5, not 0.7. Results scored with them are not valid.
 - 02:53 `kscout/camera.py`: 3D camera from hand-picked points on one Q17 frame, 8.2 px RMS at 1920 px wide. Overlay checked by eye against field corners, frame feet and all four cells. One frame only so far.
 - Hives can be caught mid-tip (Q17 at 13-15 s of video), so never assume +/-30 degrees on every frame.
+- 02:58 `camera.refine` snaps the pose onto hive edges and flower posts and reads the hive state. From ONE hand-solved frame (Q17), 11 of 12 test frames across 9 Berkeley matches line up by eye. Q4 fails (blue read the wrong way round).
+- 03:00 `field_track.py` + `bench.py`: tip counts for 24 Berkeley matches running on `kv2-a` (`/content/tips.jsonl`, tracks in `/content/ft/`). Q1 and Q16 have no start time yet.

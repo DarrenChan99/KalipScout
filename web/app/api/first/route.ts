@@ -1,4 +1,5 @@
 import { event, region, search, SEASON, stats } from "@/lib/live";
+import { missingKeys } from "@/lib/first";
 
 // FIRST FTC Events API for the scouting screens, cached server-side (lib/live.ts).
 // GET ?kind=event&season=&code= | search&q= | region&region= | stats
@@ -7,6 +8,8 @@ export const maxDuration = 300; // a cold season-stats build walks every event's
 const json = (d: unknown, status = 200) => Response.json(d, { status });
 
 export async function GET(req: Request) {
+  const missing = missingKeys();
+  if (missing) return json({ error: missing }, 503);
   const p = new URL(req.url).searchParams;
   const season = Number(p.get("season") ?? SEASON);
   if (!Number.isInteger(season) || season < 2019 || season > 2100) return json({ error: "bad season" }, 400);

@@ -1,16 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sql } from "@/lib/db";
 import { SESSION_COOKIE, hashToken, isPublicFile, isPublicView } from "@/lib/authcore";
+import { CLOSED, openWithoutSignIn } from "@/lib/localOnly";
 
 // Sign-in gate for every page and API route (proxy runs on Node, so it can ask the DB).
-// GOOGLE_CLIENT_ID unset (the scouting laptop) = open. Routes read who it is with lib/auth.ts.
+// GOOGLE_CLIENT_ID unset (the scouting laptop) = open to this computer only (lib/localOnly.ts). Routes read who it is with lib/auth.ts.
 const OPEN = (p: string) => p === "/login" || p === "/privacy" || p.startsWith("/api/auth/");
 const NO_TEAM_OK = (p: string) => p === "/join" || p === "/api/team";
 
 export async function proxy(req: NextRequest) {
-  if (!process.env.GOOGLE_CLIENT_ID) return NextResponse.next();
   const p = req.nextUrl.pathname;
   const api = p.startsWith("/api/");
+  if (!process.env.GOOGLE_CLIENT_ID) {
+    if (openWithoutSignIn(process.env, req.headers.get("host"))) return NextResponse.next();
+    return api ? Response.json({ error: CLOSED }, { status: 403 }) : new Response(CLOSED, { status: 403 });
+  }
   if (OPEN(p) || (!api && isPublicFile(p))) return NextResponse.next(); // public/ files (/logo.svg)
   if (isPublicView(p, req.method)) return NextResponse.next(); // events and matches: no account needed
 

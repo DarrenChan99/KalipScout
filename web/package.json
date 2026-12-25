@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3100",
+    "dev": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/serve.mjs dev -p 3100",
     "build": "node scripts/migrate.mjs && next build",
-    "start": "next start",
+    "start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/serve.mjs start",
     "test": "node --test tests/*.test.ts",
     "typecheck": "next typegen && tsc --noEmit"
   },

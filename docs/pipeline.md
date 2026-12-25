@@ -11,7 +11,7 @@ All CLI commands run from the repo root as `uv run kscout <cmd>` (shown below as
 uv sync                          # Python deps (ultralytics, opencv, yt-dlp, psycopg)
 brew install ffmpeg deno         # deno: lets yt-dlp get >360p from YouTube
 cp .env.example .env             # set DATABASE_URL
-(cd web && npm ci && cp ../.env.example .env.local)   # set DATABASE_URL + KSCOUT_ROOT
+(cd web && npm ci && cp ../.env.example .env.local)   # set DATABASE_URL + KSCOUT_ROOT (this folder)
 uv run kscout migrate  # create tables (idempotent)
 ```
 
@@ -43,7 +43,7 @@ kscout frame data/matches/<event>/Q1.mp4 --camera stands-left   # then calibrate
 kscout process data/matches/<event>/Q12.mp4 --camera stands-left --teams 1234,5678,9012,3456
 #   first run opens a window: click each robot, press 1-4 (R1 R2 B1 B2), Enter
 kscout sync                                                   # out/**.json -> DB
-(cd web && npm run dev)                                       # http://localhost:3100, video plays here
+(cd web && npm run dev)                                       # http://localhost:3100, video plays here (this computer only, unless sign-in is set up)
 kscout score out/<event>/Q12.json gt/Q12.json                 # optional: accuracy vs hand count
 ```
 
@@ -93,6 +93,8 @@ Logic and its tests: `web/scout/lib/practice.ts`, `web/tests/practice.test.ts`.
    This injects `DATABASE_URL` (pooled) automatically.
 3. Project → **Settings → Environment Variables** → add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `TEAM_CREATORS`
    (Google sign-in; step-by-step setup in [`docs/google-sign-in.md`](google-sign-in.md)).
+   Without `GOOGLE_CLIENT_ID` the site answers every page with "KalipScout is closed" (403). That includes preview URLs if you
+   set it for Production only.
    Do **not** set `KSCOUT_ROOT`: Vercel has no video files, so Match Review shows data without video.
 4. **Deploy.** The build runs `scripts/migrate.mjs`, which creates the tables (idempotent, every deploy).
    Pushes to `main` redeploy production; other branches get preview URLs.

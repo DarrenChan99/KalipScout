@@ -54,7 +54,7 @@ cp .env.example .env
 
 If `createdb` is not found, use `$(brew --prefix postgresql@17)/bin/createdb kscout`.
 
-In `.env`, check that `DATABASE_URL` points at your database and make `KSCOUT_ROOT=` empty (or the full path of this folder, to play match videos in the app). Then:
+In `.env`, check that `DATABASE_URL` points at your database. To play match videos in the app, set `KSCOUT_ROOT` to the full path of this folder. Then:
 
 ```bash
 uv run kscout migrate
@@ -67,9 +67,11 @@ npm run dev
 Open http://localhost:3100.
 
 > [!CAUTION]
-> With no Google sign-in set up, **anyone who can reach this server can read and change your team's data.** Keep it off shared Wi-Fi, or [set up sign-in](docs/google-sign-in.md).
+> With no Google sign-in set up, only this computer can open the app. Phones and other laptops can't. To let your team in, [set up sign-in](docs/google-sign-in.md).
+>
+> `ALLOW_NETWORK_WITHOUT_SIGN_IN=1` in `web/.env.local` skips that. Then **anyone who can reach the server can read and change your team's data**, so never use it on shared Wi-Fi or online.
 
-To show real events you need free [FTC Events API](https://ftc-events.firstinspires.org/services/API) access. Put `FTC_API_USER` and `FTC_API_KEY` in `web/.env.local`. Never commit that file. Without them the Events page shows an error and the Record page crashes.
+To show real events you need free [FTC Events API](https://ftc-events.firstinspires.org/services/API) access. Put `FTC_API_USER` and `FTC_API_KEY` in `web/.env.local`. Never commit that file. Without them, Events and Record tell you which setting is missing.
 
 ## First use
 
@@ -104,6 +106,8 @@ On 2026-12-25, from a fresh clone of `main` (3793391), on macOS with Node 24.11,
 - `uv run pytest`: 38 pass.
 - In `web/`: `npm test` 87 pass, `npm run typecheck` and `npm run build` pass.
 - The sample event and demo scouting load.
+
+After that, the sign-in and missing-key changes were checked the same day: `npm test` 89 pass, type check and build pass. With no sign-in, another address on the network could not connect. With a made-up Google client ID, signed-out requests were refused as before.
 
 Not tried: real event data, Google sign-in, deploying, phones, the video tool on real video, Windows, Linux.
 

@@ -113,7 +113,7 @@ This is the screen people see when they click **Continue with Google**.
    ```
 3. Open <http://localhost:3100/login>. The port is **3100**, not 3000, because the redirect URI must match exactly. You should see the space scene, then the Google sign-in, then the team code screen.
 
-If `GOOGLE_CLIENT_ID` is not set, sign-in is off. That is scouting-laptop mode: no login and no password.
+If `GOOGLE_CLIENT_ID` is not set, sign-in is off. That is scouting-laptop mode: no login and no password, and only that computer can open the app. A site online without it stays closed (403).
 
 ## 5. Turn it on for the live site (Vercel)
 

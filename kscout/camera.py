@@ -239,7 +239,7 @@ def look(az: float, elev: float, dist: float, f: float, size: tuple[int, int]) -
     return np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1]]) @ np.c_[R, -R @ eye]
 
 
-SEARCH_W = 256
+SEARCH_W = 160
 VIEWS = [(az, el, d) for az in (0, -20, 20, -40, 40, 180, 160, 200) for el in (4, 12, 22) for d in (150, 260)]
 SIZES = (0.09, 0.12, 0.16, 0.21, 0.28)  # width of the two hives together, as a share of the picture
 
@@ -268,9 +268,8 @@ def locate(img: np.ndarray, keep: int = 10):
                         r = int(np.abs(q).max()) + 1
                         ker = np.zeros((2 * r + 1, 2 * r + 1), np.float32)
                         np.add.at(ker, (q[:, 1] + r, q[:, 0] + r), wt / len(q))
-                        total = total + cv2.filter2D(by_size[size][k], -1, ker, borderType=cv2.BORDER_CONSTANT)
-                        # filter2D pads with 0 = "on color"; count what falls outside the picture as a miss
-                        total = total + wt - cv2.filter2D(np.ones((sh, sw), np.float32), -1, ker, borderType=cv2.BORDER_CONSTANT)
+                        # Outside the picture filter2D reads 0, which after the shift by 1 means "far from the color".
+                        total = total + wt + cv2.filter2D(by_size[size][k] - 1, -1, ker, borderType=cv2.BORDER_CONSTANT)
                     y, x = np.unravel_index(total.argmin(), total.shape)
                     found.append((float(total[y, x]), az, el, d, f / s, (x + .5) / s, (y + .5) / s))
     found.sort()

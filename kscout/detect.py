@@ -1,0 +1,105 @@
+"""The one GPU pass over a match: boxes for every frame plus an appearance fingerprint for each robot.
+
+Everything after this (paths, balls, corrections) works from the saved file, so the video is read once.
+    python -m kscout.detect VIDEO OUT.npz --start 5.0 [--model models/round3.pt]"""
+import argparse
+import json
+import subprocess
+import time
+
+import numpy as np
+
+PRE_S, MATCH_S = 1.0, 163.0
+BATCH = 16
+LOOK_EVERY = 5      # fingerprint robots on every 5th frame (6 a second)
+CROP = 126          # px, a multiple of DINOv2's 14 px patch
+
+
+def probe(video):
+    s = json.loads(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                   "stream=width,height,avg_frame_rate", "-of", "json", video],
+                                  capture_output=True, text=True, check=True).stdout)["streams"][0]
+    a, b = map(int, s["avg_frame_rate"].split("/"))
+    return s["width"], s["height"], a / b
+
+
+def frames(video, start, seconds, hw):
+    """(first frame number, iterator of BGR frames). ffmpeg decodes on the GPU when it can."""
+    w, h, fps = probe(video)
+    f0 = max(0, round((start - PRE_S) * fps))
+    cmd = ["ffmpeg", "-v", "error", *(["-hwaccel", hw] if hw else []), "-ss", f"{f0 / fps:.4f}", "-t", f"{seconds + PRE_S:.3f}",
+           "-i", video, "-an", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
+    size = w * h * 3
+
+    def it():
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, bufsize=size * 4)
+        while len(q := p.stdout.read(size)) == size:
+            yield np.frombuffer(q, np.uint8).reshape(h, w, 3)
+        p.wait()
+    return f0, fps, it()
+
+
+def fingerprints(net, img, boxes, dev):
+    """(appearance vector, share of red and of blue pixels) for each box."""
+    import cv2
+    import torch
+    H, W = img.shape[:2]
+    X, tint = [], []
+    for x1, y1, x2, y2 in boxes:
+        c = img[max(0, int(y1)):min(H, int(y2) + 1), max(0, int(x1)):min(W, int(x2) + 1)]
+        c = cv2.resize(c, (CROP, CROP), interpolation=cv2.INTER_AREA)
+        X.append(c[..., ::-1])
+        h, s, v = cv2.split(cv2.cvtColor(c, cv2.COLOR_BGR2HSV))
+        vivid = (s > 130) & (v > 60)
+        tint.append((((h < 8) | (h > 172)) & vivid).mean()), tint.append(((h > 100) & (h < 125) & vivid).mean())
+    x = torch.from_numpy(np.stack(X)).to(dev).permute(0, 3, 1, 2).float() / 255
+    x = (x - torch.tensor([.485, .456, .406], device=dev).view(3, 1, 1)) / torch.tensor([.229, .224, .225], device=dev).view(3, 1, 1)
+    with torch.inference_mode(), torch.autocast(dev, enabled=dev == "cuda"):
+        return torch.nn.functional.normalize(net(x).float(), dim=1).cpu().numpy().astype(np.float16), np.float32(tint).reshape(-1, 2)
+
+
+def run(video, out, start, model, seconds=MATCH_S, imgsz=1280):
+    import torch
+    from ultralytics import YOLO
+    dev = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+    yolo = YOLO(model)
+    look = torch.hub.load("facebookresearch/dinov2", "dinov2_vits14", verbose=False).to(dev).eval()
+    robot = next(k for k, v in yolo.names.items() if v == "robot")
+    f0, fps, it = frames(video, start, seconds, {"cuda": "cuda", "mps": "videotoolbox"}.get(dev))
+    t0, det, emb, tint, emb_row, n, batch = time.time(), [], [], [], [], 0, []
+
+    def flush():
+        nonlocal n
+        for im, r in zip(batch, yolo.predict(batch, imgsz=imgsz, conf=0.1, half=dev == "cuda", device=dev, verbose=False, max_det=150)):
+            b = r.boxes
+            rows = np.c_[np.full(len(b), f0 + n), b.cls.cpu(), b.conf.cpu(), b.xyxy.cpu()].astype(np.float32)
+            if n % LOOK_EVERY == 0:
+                k = np.flatnonzero((rows[:, 1] == robot) & (rows[:, 2] > 0.3)) if len(rows) else []
+                if len(k):
+                    base = sum(map(len, det))
+                    e, c = fingerprints(look, im, rows[k, 3:], dev)
+                    emb.append(e), tint.append(c)
+                    emb_row.extend(base + k)
+            det.append(rows)
+            n += 1
+        batch.clear()
+
+    for im in it:
+        batch.append(im)
+        if len(batch) == BATCH:
+            flush()
+    if batch:
+        flush()
+    if not n:
+        raise RuntimeError(f"no frames read from {video}")
+    np.savez_compressed(out, det=np.concatenate(det), look=np.concatenate(emb) if emb else np.zeros((0, 384), np.float16),
+                        tint=np.concatenate(tint) if tint else np.zeros((0, 2), np.float32), look_row=np.array(emb_row, int), fps=fps, start=start, f0=f0, n=n, names=json.dumps(yolo.names))
+    return {"frames": n, "seconds": round(time.time() - t0, 1), "device": dev}
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser()
+    a.add_argument("video"), a.add_argument("out"), a.add_argument("--start", type=float, required=True)
+    a.add_argument("--model", default="models/round3.pt")
+    a = a.parse_args()
+    print(json.dumps(run(a.video, a.out, a.start, a.model)))

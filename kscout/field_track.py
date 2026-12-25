@@ -9,7 +9,7 @@ from . import camera as C
 
 WORK_W = 960          # px: feature matching runs at this width
 MIN_INLIERS = 25
-GOOD_FIT, MIN_FIT = 0.6, 0.45  # agreement(): stop searching / give up. Rough; tune once more venues are scored
+GOOD_FIT, MIN_FIT = 0.5, 0.45  # agreement(): stop searching / give up. Right answers score 0.5+, wrong ones 0.40-
 STEP_S = 0.5
 HOLD_S = 1.0          # a hive state shorter than this is a wobble or something passing in front
 SURE = 1.0            # px at 1920 wide: how much better one state must fit to count as a reading

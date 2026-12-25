@@ -1,0 +1,27 @@
+"""Short tracks are joined into robots by looks and by what was in view at the same time."""
+import numpy as np
+
+from kscout.tracks import group, name
+
+
+def _track(t0, t1, look, red, x0, x1):
+    t = np.arange(t0, t1, 0.1)
+    v = np.zeros(8)
+    v[look] = 1
+    return {"t": list(t), "xy": list(np.c_[np.linspace(x0, x1, len(t)), np.full(len(t), 50.0)]),
+            "look": v, "tint": np.array([0.1, 0.0] if red else [0.0, 0.1]), "n": 10}
+
+
+def test_a_robot_keeps_its_identity_after_it_was_hidden():
+    a, b = _track(0, 10, 0, True, 20, 60), _track(0, 10, 1, False, 120, 60)
+    # They meet at x = 60 and come back swapped in place, but not in looks.
+    a2, b2 = _track(11, 20, 0, True, 62, 120), _track(11, 20, 1, False, 58, 20)
+    robots = name(group([a, b, a2, b2], n=2))
+    assert robots["red1"][0] is a and robots["red1"][1] is a2
+    assert robots["blue1"][0] is b and robots["blue1"][1] is b2
+
+
+def test_two_tracks_in_view_together_are_never_one_robot():
+    a, twin, other = _track(0, 10, 0, True, 20, 30), _track(2, 9, 0, True, 90, 90), _track(0, 10, 1, False, 120, 120)
+    robots = group([a, twin, other], n=2)
+    assert not any(any(x is a for x in g) and any(x is twin for x in g) for g in robots)

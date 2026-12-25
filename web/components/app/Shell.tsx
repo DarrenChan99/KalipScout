@@ -4,9 +4,9 @@ import { usePathname } from "next/navigation";
 import { useTeam } from "@/lib/team-client";
 import { Icon } from "@/components/Icon";
 
-type Key = "home" | "events" | "teams" | "scout" | "practice" | "record" | "team";
+type Key = "home" | "events" | "teams" | "scout" | "practice" | "vision" | "record" | "team";
 // Record is a video camera everywhere (spec 012 FR-10).
-const ICON = { home: "home", events: "events", scout: "scout", practice: "practice", teams: "teams", record: "video", team: "team" } as const;
+const ICON = { home: "home", events: "events", scout: "scout", practice: "practice", teams: "teams", vision: "field", record: "video", team: "team" } as const;
 
 // Match and pit scouting live in each event's Scout tab; the Scout button jumps straight there.
 const SCOUTING = (p: string) => /^\/events\/[^/]+\/[^/]+\/scout/.test(p);
@@ -17,14 +17,15 @@ const TABS: { key: Key; label: string; href: string; on: (p: string) => boolean 
   { key: "scout", label: "Scout", href: "/scout", on: (p) => p === "/scout" || SCOUTING(p) },
   { key: "practice", label: "Practice", href: "/practice", on: (p) => p.startsWith("/practice") },
   { key: "teams", label: "Teams", href: "/teams", on: (p) => p === "/teams" },
+  { key: "vision", label: "Vision", href: "/vision/videos", on: (p) => p.startsWith("/vision") },
   { key: "record", label: "Record", href: "/record", on: (p) => p.startsWith("/record") },
   { key: "team", label: "Team", href: "/space", on: (p) => p.startsWith("/space") },
 ];
 
-// Phone order keeps the round Record button in the middle. Practice has no slot of its own there: it lives under
+// Phone order keeps the round Vision button in the middle. Practice has no slot of its own there: it lives under
 // Scout (the Scouting · Practice switch at the top of both screens), so Scout stays lit on /practice.
-const phoneOn = (k: Key, p: string) => TABS.find((x) => x.key === k)!.on(p) || (k === "scout" && p.startsWith("/practice"));
-const PHONE: Key[] = ["home", "events", "record", "scout", "team"];
+const phoneOn = (k: Key, p: string) => TABS.find((x) => x.key === k)!.on(p) || (k === "scout" && p.startsWith("/practice") || k === "vision" && p.startsWith("/record"));
+const PHONE: Key[] = ["home", "events", "vision", "scout", "team"];
 
 export function Sidebar() {
   const p = usePathname();
@@ -96,10 +97,10 @@ export function TabBar() {
       <ul className="grid grid-cols-5 h-[60px]">
         {PHONE.map((k) => TABS.find((x) => x.key === k)!).map((t) => {
           const on = phoneOn(t.key, p);
-          if (t.key === "record")
+          if (t.key === "vision")
             return (
               <li key={t.key} className="grid place-items-center">
-                <Link href={t.href} aria-label="Record" aria-current={on ? "page" : undefined}
+                <Link href={t.href} aria-label="Vision" aria-current={on ? "page" : undefined}
                   className="-mt-[22px] w-[58px] h-[58px] rounded-full bg-primary text-on-primary grid place-items-center shadow-[0_4px_0_var(--color-primary-lip),0_0_0_4px_var(--color-canvas)] transition-[transform,box-shadow] duration-100 active:translate-y-[3px] active:shadow-[0_0_0_4px_var(--color-canvas)]">
                   <Icon k="video" size={26} />
                 </Link>

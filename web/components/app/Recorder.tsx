@@ -1,4 +1,5 @@
 "use client";
+import { loadYT, type YTPlayer } from "@/lib/youtube";
 import { Icon } from "@/components/Icon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -54,20 +55,6 @@ const ytId = (u: string) => {
 };
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 const teamsOf = (m?: ScheduleMatch) => (m ? [m.red[0], m.red[1], m.blue[0], m.blue[1]].map((t) => String(t ?? "")) : ["", "", "", ""]);
-
-type YTPlayer = { getCurrentTime(): number; destroy(): void };
-declare global { interface Window { YT?: { Player: new (el: HTMLElement, o: object) => YTPlayer }; onYouTubeIframeAPIReady?: () => void } }
-function loadYT(): Promise<NonNullable<Window["YT"]>> {
-  return new Promise((ok) => {
-    if (window.YT?.Player) return ok(window.YT);
-    window.onYouTubeIframeAPIReady = () => ok(window.YT!);
-    if (!document.querySelector("script[data-yt]")) {
-      const s = document.createElement("script");
-      s.src = "https://www.youtube.com/iframe_api"; s.dataset.yt = "1";
-      document.head.appendChild(s);
-    }
-  });
-}
 
 /** The source's player plus a "what time is it" handle for marking. */
 function Player({ source, timeRef }: { source: Source; timeRef: React.RefObject<() => number> }) {

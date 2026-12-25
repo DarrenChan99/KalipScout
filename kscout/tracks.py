@@ -2,6 +2,9 @@
 
 Boxes are linked into short tracks, then the short tracks are grouped into the match's robots by looks, alliance
 color and whether a robot could have driven from one to the next. Two tracks seen together are never one robot."""
+from collections import Counter
+from difflib import SequenceMatcher
+
 import cv2
 import numpy as np
 
@@ -19,10 +22,13 @@ OVERLAP_S = 0.3      # two boxes on one robot may overlap this long while a trac
 SLACK = 24.0         # in: position jumps this much when a robot comes out from behind another
 W_DRIVE = 2.0
 NEXT_S, NEXT_IN, W_NEXT = 1.5, 30.0, 10.0  # a track that starts where another just ended is likely the same robot
-LEAVE_OUT = 6.0, 6.0, 6.0, 15.0, 15.0, 15.0  # cost of "none of the robots" per round: learn from the sure ones first
+LEAVE_OUT = 10.0, 10.0, 10.0, 20.0, 20.0, 20.0  # cost of "none of the robots" per round: learn from the sure ones first
 DIMS, TINT = 24, 5.0 # fingerprint size kept, and the weight of the red and blue share in it
+PLATE_MATCH, PLATE_VOTES, W_PLATE = 0.75, 3, 10.0
 BEAM = 400
 VIEWS = 4
+TWICE_S, W_TWICE = 3.0, 4.0
+SWAP_N, SWAP_GAIN = 6, 25.0  # fingerprints on either side of a swap, and how much better two robots must explain them
 CROWD_IOU = 0.15     # boxes overlapping more than this may swap robots: end both short tracks there
 START_S = 1.0        # robots seen by now are where they started
 
@@ -56,12 +62,15 @@ def one_box_each(rows, box, conf):
     return out
 
 
-def short_tracks(d, robot: int, field) -> list[dict]:
+def short_tracks(d, robot: int, field, plates=None) -> list[dict]:
     d = dict(d)  # an open .npz unpacks an array again every time it is read
     fps, off = float(d["fps"]), float(d["start"])
     det = d["det"]
     keep = np.flatnonzero((det[:, 1] == robot) & (det[:, 2] >= MIN_CONF))
     look = {int(r): i for i, r in enumerate(d["look_row"])}
+    reads = {}
+    for k, text in zip(plates["row"], plates["text"]) if plates is not None else ():
+        reads.setdefault(int(k), []).append(str(text))
     live, done = [], []
     fs, first = np.unique(det[keep, 0], return_index=True)
     for f, rows in zip(fs, np.split(keep, first[1:])):
@@ -83,9 +92,11 @@ def short_tracks(d, robot: int, field) -> list[dict]:
                 # Where two robots meet, boxes can swap. Cut there and let looks decide who came out.
                 if rows[j] in free and live[i]["t"][-1] < t and live[i]["crowded"] == (rows[j] in crowded):
                     _add(live[i], t, det[rows[j]], at[rows[j]], look.get(int(rows[j])), d)
+                    live[i]["reads"] += [(t, r) for r in reads.get(int(rows[j]), ())]
                     free.discard(rows[j])
         for k in free:
-            live.append({"t": [], "box": [], "xy": [], "look": [], "tint": [], "crowded": k in crowded})
+            live.append({"t": [], "box": [], "xy": [], "look": [], "tint": [], "look_t": [], "reads": [], "crowded": k in crowded})
+            live[-1]["reads"] += [(t, r) for r in reads.get(int(k), ())]
             _add(live[-1], t, det[k], at[k], look.get(int(k)), d)
     out = []
     for x in done + live:
@@ -99,7 +110,7 @@ def short_tracks(d, robot: int, field) -> list[dict]:
 def _add(x, t, row, xy, i, d):
     x["t"].append(t), x["box"].append(row[3:7]), x["xy"].append(xy)
     if i is not None:
-        x["look"].append(d["look"][i].astype(float)), x["tint"].append(d["tint"][i])
+        x["look"].append(d["look"][i].astype(float)), x["tint"].append(d["tint"][i]), x["look_t"].append(t)
 
 
 def _side(tint):
@@ -142,6 +153,56 @@ def _drive(a, b):
     return min(max((far - SLACK) / gap / V_MAX - 0.5, 0) * W_DRIVE, 6.0)
 
 
+def _same(read, number):
+    return SequenceMatcher(None, read, number).ratio() >= PLATE_MATCH
+
+
+def _numbers(short, mine, teams):
+    """The number each robot wears, by majority of the reads in its tracks. None = never read well enough."""
+    votes = [Counter(r for i in g for _, r in short[i]["reads"]) for g in mine]
+    names = teams or [r for r, c in sum(votes, Counter()).most_common() if len(r) >= 4 and c >= PLATE_VOTES]
+    score = {(k, m): sum(c for r, c in v.items() if _same(r, m)) for k, v in enumerate(votes) for m in names}
+    out = [None] * len(mine)
+    for (k, m), c in sorted(score.items(), key=lambda q: -q[1]):
+        if c >= PLATE_VOTES and out[k] is None and not any(o and _same(m, o) for o in out):
+            out[k] = m
+    return out
+
+
+def _clash(a, b):
+    """Cost of a and b being one robot although both are in view for a while. None = impossible."""
+    both = a["t"][-1] - b["t"][0]
+    if both <= OVERLAP_S:
+        return 0.0
+    if both > TWICE_S or np.linalg.norm(a["xy"][int(np.searchsorted(a["t"], b["t"][0]))] - b["xy"][0]) > SLACK:
+        return None
+    return both * W_TWICE  # one robot boxed twice, top and bottom
+
+
+def _cut(x, k):
+    """Two short tracks from one, before and after its k-th fingerprint."""
+    at = x["look_t"][k]
+    i = int(np.searchsorted(x["t"], at))
+    out = []
+    for a, b, u, v in ((0, i, 0, k), (i, len(x["t"]), k, len(x["looks"]))):
+        y = {**x, "t": x["t"][a:b], "box": x["box"][a:b], "xy": x["xy"][a:b], "looks": x["looks"][u:v], "tints": x["tints"][u:v],
+             "look_t": x["look_t"][u:v], "reads": [q for q in x["reads"] if (q[0] < at) == (b == i)]}
+        y["n"], y["tint"] = v - u, y["tints"].mean(0)
+        out.append(y)
+    return out
+
+
+def _swapped_at(d):
+    """Fingerprint index where one track stops looking like one robot and starts looking like another, or None.
+    d: fingerprints x robots, how badly each fits."""
+    if len(d) < 2 * SWAP_N:
+        return None
+    c = np.concatenate([np.zeros((1, d.shape[1])), np.cumsum(d, 0)])
+    two = c.min(1) + (c[-1] - c).min(1)
+    k = SWAP_N + int(np.argmin(two[SWAP_N:len(d) - SWAP_N + 1]))
+    return k if c[-1].min() - two[k] > SWAP_GAIN else None
+
+
 def _assign(short, cost, n):
     """Best robot for every short track, in time order (beam search). -1 = not one of them."""
     beam = [(0.0, (None,) * n, ())]  # total, last track of each robot, choices
@@ -151,9 +212,10 @@ def _assign(short, cost, n):
             new.append((c + cost[i, n], last, ch + (-1,)))
             for k in range(n):
                 p = last[k]
-                if p is not None and short[p]["t"][-1] - x["t"][0] > OVERLAP_S:
+                d = 0 if p is None else _clash(short[p], x)
+                if d is None:
                     continue
-                d = 0 if p is None else _drive(short[p], x)
+                d += 0 if p is None else _drive(short[p], x)
                 new.append((c + cost[i, k] + d, last[:k] + (i,) + last[k + 1:], ch + (k,)))
         seen, beam = set(), []
         for q in sorted(new, key=lambda q: q[0]):
@@ -165,8 +227,8 @@ def _assign(short, cost, n):
     return beam[0][2]
 
 
-def group(short: list[dict], n: int = 4) -> list[list[dict]]:
-    """Up to n robots, each a list of short tracks in time order."""
+def group(short: list[dict], n: int = 4, teams: list[str] | None = None) -> list[list[dict]]:
+    """Up to n robots, each a list of short tracks in time order. teams: the match's team numbers, if known."""
     if not short:
         return []
     length = lambda x: x["t"][-1] - x["t"][0]
@@ -180,20 +242,33 @@ def group(short: list[dict], n: int = 4) -> list[list[dict]]:
     n = len(seed)
     F = _features(short)
     mine = [[i] for i in seed]
-    choice = None
-    for leave_out in LEAVE_OUT:
+    fit = lambda f, mu: np.stack([((f[:, None] - m[None]) ** 2).sum(2).min(1) for m in mu], 1) / 2
+    for r, leave_out in enumerate(LEAVE_OUT):
         mu = [_views(np.concatenate([F[i] for i in g])) for g in mine]
+        if r == 2:  # the robots' looks are known well enough by now to notice two of them in one track
+            new, new_F, where = [], [], {}
+            for i, (x, f) in enumerate(zip(short, F)):
+                where[i] = len(new)
+                d = fit(f, mu)
+                k = _swapped_at(np.minimum(d - d.min(1, keepdims=True), 8))
+                new += [x] if k is None else _cut(x, k)
+                new_F += [f] if k is None else [f[:k], f[k:]]
+            short, F, seed = new, new_F, [where[i] for i in seed]
         cost = np.zeros((len(short), n + 1))
+        worn = _numbers(short, mine, teams) if r != 2 else worn
         for i, f in enumerate(F):
-            d = np.stack([((f[:, None] - m[None]) ** 2).sum(2).min(1) for m in mu], 1) / 2
+            d = fit(f, mu)
             d = np.minimum(d - d.min(1, keepdims=True), 8).mean(0)  # how much worse than the best robot
             cost[i, :n] = d * (1 + min(len(f), 60) / 10)
-            cost[i, n] = leave_out * (1 + min(len(f), 60) / 10)
+            cost[i, n] = leave_out * len(f) / 10
+            for text, c in Counter(q for _, q in short[i]["reads"]).items():
+                fits = [k for k in range(n) if worn[k] and _same(text, worn[k])]
+                if len(fits) == 1:  # a number on the robot beats any likeness
+                    cost[i, [k for k in range(n + 1) if k != fits[0]]] += W_PLATE * min(c, 5)
         for k, i in enumerate(seed):  # the seeds define the robots
             cost[i] = 1e6
             cost[i, k] = 0
-        new = _assign(short, cost, n)
-        choice = new
+        choice = _assign(short, cost, n)
         mine = [[i for i, c in enumerate(choice) if c == k] for k in range(n)]
     return [[short[i] for i in g] for g in mine]
 
@@ -210,3 +285,11 @@ def name(robots) -> dict:
         for k, g in enumerate(sorted(own, key=lambda g: g[0]["xy"][0][0])):
             out[f"{color}{k + 1}"] = g
     return out
+
+
+def teams_of(robots: dict, teams: list[str] | None = None) -> dict:
+    """{'red1': '6165', ...} for the robots whose number could be read."""
+    pieces = [x for g in robots.values() for x in g]
+    at = {id(x): i for i, x in enumerate(pieces)}
+    got = _numbers(pieces, [[at[id(x)] for x in g] for g in robots.values()], teams)
+    return {k: m for k, m in zip(robots, got) if m}

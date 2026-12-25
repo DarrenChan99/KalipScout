@@ -24,11 +24,16 @@ SPILL_R = 7.0      # and are counted this many radii around the emptying cell
 class Field:
     """Where each hive cell is in the picture at any match time."""
 
-    def __init__(self, ft: dict):
+    def __init__(self, ft: dict, size=None):
+        """size: (width, height) of the copy of the video in use, if the field was tracked on another one."""
         ok = np.isfinite(np.asarray(ft["P"])).all(axis=(1, 2))
         self.t = np.asarray(ft["t"])[ok]
         P = np.asarray(ft["P"])[ok]
-        self.P = P / P[:, 2:, 3:]
+        P = P / P[:, 2:, 3:]
+        if size is not None:
+            tw, th = ft["size"] if "size" in ft else (1920, 1080)
+            P = P * np.array([size[0] / tw, size[1] / th, 1.0])[None, :, None]
+        self.P = P
         self.tips = {s: tips(ft["t"], ft[s], C.START_UP[s]) for s in ("red", "blue")}
         self._hulls = {}
 

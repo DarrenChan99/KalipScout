@@ -93,7 +93,7 @@ def find_anchor(get, n: int, ref_img=None, ref_P=None):
 
 def track(video: str, start: float, ref_img=None, ref_P=None, end: float = 163.0, hw=None) -> dict:
     """start = match start in video seconds (may be negative). Returns times, camera per time, hive margins."""
-    _, _, fps = detect.probe(video)
+    w, h, fps = detect.probe(video)
     every = max(1, round(fps * STEP_S))
     f0, fps, it = detect.frames(video, start, end, hw, every)
     frames = [((f0 + i * every) / fps - start, cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 92])[1])
@@ -107,7 +107,7 @@ def track(video: str, start: float, ref_img=None, ref_P=None, end: float = 163.0
         return {"ok": False, "why": "field not found"}
     k0, P0, fit = best
     im0 = get(k0)
-    anchor, w = Matcher(im0), im0.shape[1]
+    anchor = Matcher(im0)
     t, P, inl, red, blue = [], [], [], [], []
     for k, (tk, _) in enumerate(frames):
         im = get(k)
@@ -121,4 +121,4 @@ def track(video: str, start: float, ref_img=None, ref_P=None, end: float = 163.0
         red.append(state_margin(M, d, "red", w) if good else np.nan)
         blue.append(state_margin(M, d, "blue", w) if good else np.nan)
     return {"ok": True, "t": t, "P": np.array(P), "inliers": inl, "red": red, "blue": blue, "fit": fit,
-            "anchor_t": frames[k0][0]}
+            "anchor_t": frames[k0][0], "size": (w, h)}

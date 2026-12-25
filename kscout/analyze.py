@@ -68,7 +68,8 @@ def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", 
     det, ft, teams = dict(det), dict(ft), teams or {}
     fps, start = float(det["fps"]), float(det["start"])
     names = json.loads(str(det["names"]))
-    field = scoring.Field(ft)
+    w, h = (int(x) for x in det["size"]) if "size" in det else (1920, 1080)
+    field = scoring.Field(ft, (w, h))
     groups = {SLOT[k]: g for k, g in tracks.name(tracks.group(tracks.short_tracks(
         det, int(next(k for k, v in names.items() if v == "robot")), field))).items() if k in SLOT}
     at = robots_at(groups, fps)
@@ -131,7 +132,6 @@ def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", 
         px = lambda X: [[round(float(u)), round(float(v))] for u, v in C.project(P, X)]
         frames.append({"t": round(float(t), 2), "field": px(np.array([[0, 0, 0], [144, 0, 0], [144, 144, 0], [0, 144, 0.]])),
                        "hives": {s: field.hull(s, t).reshape(-1, 2).round().astype(int).tolist() for s in ("red", "blue")}})
-    w, h = (int(x) for x in det["size"]) if "size" in det else (1920, 1080)
     return {"schema": 1, "event": event, "match": match, "camera": "auto", "video": video, "video_offset_s": start, "fps": fps,
             "width": w, "height": h, "processed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "model": "vision-v2",
             "teams": {s: teams.get(s, "") for s in SLOT.values()}, "tips": tips, "shots": shots, "robots": robots, "flags": flags,

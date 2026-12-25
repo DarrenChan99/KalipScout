@@ -27,7 +27,7 @@ DIMS, TINT = 24, 5.0 # fingerprint size kept, and the weight of the red and blue
 PLATE_MATCH, PLATE_VOTES, W_PLATE = 0.75, 3, 10.0
 BEAM = 400
 VIEWS = 4
-TWICE_S, W_TWICE = 3.0, 4.0
+TWICE_S, W_TWICE, W_APART = 3.0, 4.0, 20.0
 SWAP_N, SWAP_GAIN = 6, 25.0  # fingerprints on either side of a swap, and how much better two robots must explain them
 CROWD_IOU = 0.15     # boxes overlapping more than this may swap robots: end both short tracks there
 START_S = 1.0        # robots seen by now are where they started
@@ -174,9 +174,12 @@ def _clash(a, b):
     both = a["t"][-1] - b["t"][0]
     if both <= OVERLAP_S:
         return 0.0
-    if both > TWICE_S or np.linalg.norm(a["xy"][int(np.searchsorted(a["t"], b["t"][0]))] - b["xy"][0]) > SLACK:
+    if both > TWICE_S:
         return None
-    return both * W_TWICE  # one robot boxed twice, top and bottom
+    # Close together: one robot boxed twice, top and bottom. Far apart: one box is a phantom or changed robots, so
+    # it takes strong evidence, such as its number.
+    far = np.linalg.norm(a["xy"][int(np.searchsorted(a["t"], b["t"][0]))] - b["xy"][0]) > SLACK
+    return both * (W_APART if far else W_TWICE)
 
 
 def _cut(x, k):
@@ -273,18 +276,33 @@ def group(short: list[dict], n: int = 4, teams: list[str] | None = None) -> list
     return [[short[i] for i in g] for g in mine]
 
 
-def name(robots) -> dict:
-    """{'red1': tracks, ...}. Rule G304: a robot starts on its own alliance's half, red on the left from the
-    audience. One that was not seen at the start goes by the color on it. Then left to right within an alliance."""
+def name(robots, teams: dict | None = None) -> dict:
+    """{'red1': tracks, ...}. teams: {'red1': '6165', ...} if the schedule is known; a robot whose number was read then
+    gets its own slot. Otherwise two against two, by starting half (rule G304) and color, left to right."""
     def blue(g):
-        if g[0]["t"][0] <= START_S:
-            return g[0]["xy"][0][0] > 72
-        return _side(np.average([x["tint"] for x in g], 0, [x["n"] for x in g])) > 0
-    out = {}
-    for color, own in (("red", [g for g in robots if not blue(g)]), ("blue", [g for g in robots if blue(g)])):
-        for k, g in enumerate(sorted(own, key=lambda g: g[0]["xy"][0][0])):
-            out[f"{color}{k + 1}"] = g
-    return out
+        """More than 0 = blue. A robot near the middle line says little by its place, so its color decides."""
+        half = np.clip((g[0]["xy"][0][0] - 72) / 36, -1, 1) if g[0]["t"][0] <= START_S else 0
+        return half + 2 * _side(np.average([x["tint"] for x in g], 0, [x["n"] for x in g]))
+    out, left = {}, list(robots)
+    if teams:
+        pieces = [x for g in robots for x in g]
+        at = {id(x): i for i, x in enumerate(pieces)}
+        slot = {str(v): k for k, v in teams.items()}
+        for g, m in zip(robots, _numbers(pieces, [[at[id(x)] for x in g] for g in robots], list(slot))):
+            if m:
+                out[slot[m]] = g
+                left = [x for x in left if x is not g]
+    free = {c: 2 - sum(k.startswith(c) for k in out) for c in ("red", "blue")}
+    left.sort(key=blue)
+    if len(left) == sum(free.values()):
+        reds = free["red"]
+    else:
+        reds = int(np.clip(sum(blue(g) <= 0 for g in left), len(left) - free["blue"], free["red"]))
+    for color, own in (("red", left[:reds]), ("blue", left[reds:])):
+        open_slots = [f"{color}{k}" for k in (1, 2) if f"{color}{k}" not in out]
+        for k, g in zip(open_slots, sorted(own, key=lambda g: g[0]["xy"][0][0])):
+            out[k] = g
+    return {k: out[k] for k in sorted(out, key=lambda k: (k[0] == "b", k))}
 
 
 def teams_of(robots: dict, teams: list[str] | None = None) -> dict:

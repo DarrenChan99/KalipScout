@@ -17,6 +17,8 @@ MIN_POINTS = 4
 OUTSIDE_R = 1.0    # a ball must first be seen this many radii outside the cell...
 MIN_SPEED_R = 35.0 # ...and cross into it this fast, in radii per second (rolling and wobbling balls are slower)
 SAME_S = 0.07      # two entries this close in time and place are one ball seen as two tracks
+RIM_S = 0.3        # a ball can blur out while crossing the rim; look this long for it on the other side
+RIM_R = 5.0        # and this close, in radii, to where it was heading
 SPILL_S = 1.2      # balls pour out within this long after the tip
 SPILL_R = 7.0      # and are counted this many radii around the emptying cell
 
@@ -70,13 +72,44 @@ def balls_by_frame(det, fps, start) -> dict:
     return out
 
 
+def join_at_rim(tracks: list, field: Field) -> list:
+    """Glue a ball flying at a cell to the ball that turns up inside just after, when the crossing itself was not seen."""
+    out, used = [], set()
+    tracks = sorted(tracks, key=lambda t: t[0].t)
+    for i, t in enumerate(tracks):
+        if i in used:
+            continue
+        a, b = t[max(0, len(t) - 4)], t[-1]
+        dt = b.t - a.t
+        if len(t) >= 3 and dt > 0 and np.hypot(b.x - a.x, b.y - a.y) / dt / b.r >= MIN_SPEED_R:
+            side = max(("red", "blue"), key=lambda s: field.depth(s, b))
+            if field.depth(side, a) < field.depth(side, b) <= 0:
+                best = None
+                for j, u in enumerate(tracks):
+                    q = u[0]
+                    w = q.t - b.t
+                    if j not in used and 0 < w <= RIM_S and field.depth(side, q) > 0:
+                        x, y = b.x + (b.x - a.x) / dt * w, b.y + (b.y - a.y) / dt * w
+                        # Anywhere along the way counts too: the back of the cell stops the ball early.
+                        v = np.array([x - b.x, y - b.y])
+                        c = np.clip(np.dot([q.x - b.x, q.y - b.y], v) / max(v @ v, 1e-6), 0, 1)
+                        miss = np.hypot(q.x - b.x - c * v[0], q.y - b.y - c * v[1]) / b.r
+                        if miss <= RIM_R and (best is None or miss < best[0]):
+                            best = miss, j
+                if best:
+                    used.add(best[1])
+                    t = [*t, *tracks[best[1]]]
+        out.append(t)
+    return out
+
+
 def arrivals(balls: dict, field: Field) -> list[dict]:
     """Balls that fly into a raised cell and are still in it when last seen."""
     tr = ArcTracker()
     for f in sorted(balls):
         tr.step(balls[f][0].t, balls[f], {})
     out = []
-    for t in tr.finish():
+    for t in join_at_rim(tr.finish(), field):
         if len(t) < MIN_POINTS:
             continue
         best = None

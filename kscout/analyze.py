@@ -64,14 +64,19 @@ def robots_at(groups, fps):
     return at
 
 
-def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", teams: dict | None = None) -> dict:
-    det, ft, teams = dict(det), dict(ft), teams or {}
+def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", teams: dict | None = None, plates: dict | None = None) -> dict:
+    """teams: {"R1": "6165", ...} if the schedule is known. plates: team numbers read off the robots (kscout.plates)."""
+    det, ft, teams = dict(det), dict(ft), {k: str(v) for k, v in (teams or {}).items()}
     fps, start = float(det["fps"]), float(det["start"])
     names = json.loads(str(det["names"]))
     w, h = (int(x) for x in det["size"]) if "size" in det else (1920, 1080)
     field = scoring.Field(ft, (w, h))
-    groups = {SLOT[k]: g for k, g in tracks.name(tracks.group(tracks.short_tracks(
-        det, int(next(k for k, v in names.items() if v == "robot")), field))).items() if k in SLOT}
+    known = {k: teams[v] for k, v in SLOT.items() if v in teams}
+    short = tracks.short_tracks(det, int(next(k for k, v in names.items() if v == "robot")), field, plates)
+    found = tracks.name(tracks.group(short, teams=list(known.values()) or None), known or None)
+    if not known:
+        teams = {SLOT[k]: v for k, v in tracks.teams_of(found).items()}
+    groups = {SLOT[k]: g for k, g in found.items()}
     at = robots_at(groups, fps)
     balls = {f: b for f, b in scoring.balls_by_frame(det["det"], fps, start).items() if -1 < b[0].t < game.MATCH_END + 4}
 
@@ -140,8 +145,8 @@ def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", 
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
-    a.add_argument("det"), a.add_argument("field"), a.add_argument("out"), a.add_argument("--video", default="")
+    a.add_argument("det"), a.add_argument("field"), a.add_argument("out"), a.add_argument("--video", default=""), a.add_argument("--plates")
     a = a.parse_args()
-    r = run(np.load(a.det), np.load(a.field, allow_pickle=True), a.video)
+    r = run(np.load(a.det), np.load(a.field, allow_pickle=True), a.video, plates=np.load(a.plates) if a.plates else None)
     Path(a.out).write_text(json.dumps(r))
     print(f"{len(r['shots'])} balls seen going in, tips red {len(r['tips']['red'])} blue {len(r['tips']['blue'])}")

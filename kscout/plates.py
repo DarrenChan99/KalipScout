@@ -72,8 +72,10 @@ def grid(spots):
     return found[0] if len(found) == 1 else {}
 
 
-def run(video, det_file, out, hw="videotoolbox" if sys.platform == "darwin" else "cuda"):
+def run(video, det_file, out):
     import easyocr
+    import torch
+    hw = "videotoolbox" if sys.platform == "darwin" else "cuda" if torch.cuda.is_available() else None
     d = dict(np.load(det_file))
     det, fps, start, f0 = d["det"], float(d["fps"]), float(d["start"]), int(d["f0"])
     rd = easyocr.Reader(["en"], gpu=True, verbose=False)

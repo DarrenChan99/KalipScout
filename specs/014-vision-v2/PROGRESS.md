@@ -1,6 +1,8 @@
 # Progress: vision v2
 
 ## House rules for whoever continues this
+- The overnight run is over (2026-12-25). Nothing is running; the watchdog did not survive the restart.
+- Never keep work in `/private/tmp`: a macOS update restarted the Mac at 04:57 and wiped it.
 - Stop if `~/.kalipscout-guard/STOP` exists. The watchdog (`~/.kalipscout-guard/guard.sh`, log beside it) ends everything at 9:30 AM on 2026-12-25.
 - GPU work: Colab only, sessions named `kv2-a` / `kv2-b`. Set SSL_CERT_FILE to the colab tool's certifi bundle or `colab exec` fails.
 - Local jobs: prefix with `~/.kalipscout-guard/quiet`, one heavy job at a time. The user asked for a quiet, cool, energy-efficient Mac.
@@ -25,3 +27,24 @@
 - 03:06 `camera.locate` finds the field with no reference frame, about 6 s per frame on the Mac. By eye on one frame from each of 9 venues: 6 on or close, 3 wrong (R7aMMV7TSXI side view, NnJI7Oynnr8 off by one hive, EFLYcMxrTOM zoomed in). First version collapsed onto tiny patches in 7 of 9; `agreement()` fixed that. Next: try several frames per video, keep the best.
 - About 25 of the internet videos show the official overlay with clock and live tip counts (the number beside the hive icon). That is free truth for tips at venues outside Berkeley.
 - First tip run: P2, P3, P3tb failed with "field not found" because the view differs too much from the Q17 frame. `find_anchor` now falls back to `locate`.
+
+## Results, 2026-12-25
+Run one match: `python -m kscout.run LINK OUT`. Work off the Vision page: `python -m kscout.run --queue web/.vision --cloud`.
+
+| What | Result | Target |
+|---|---|---|
+| Tips, 25 internet matches with a scoreboard (24 different) | 200 of 201 found, 4 extra (2 of them real swings seen in the video), 47 of 50 hives exact | 90% |
+| Tips, 17 Berkeley matches, official | 31 of 34 hives exact; Q03 (2 hives) then fixed; Q07 blue has an auto tip on video that the officials did not record | 90% |
+| Balls against eye counts, 5 clips | 67 against 73 (-8%), about 80% matched one for one | within 15% |
+| Shooter, 74 balls judged by eye (P4, Q10) | 82%; right 91% of the time when it names one. Tuned on these two matches | 80% |
+| Leave / auto park / end park, 4 matches | 12 / 12 / 13 of 16; most misses are robots not seen in Q18 | 90% (missed) |
+| Robots followed | 81% of the match on average, worst 47% (Q18) | 85% (missed) |
+| Scoreboard team numbers | 20 of 25 videos, none wrong | |
+| Time, one match on a Colab T4 | 5 min 51 s | 10 min |
+
+- **Not rechecked everywhere:** key frames for drifting cameras came last and were tested on 6 matches only (Q03 and OWhx fixed, the others unchanged). The full rerun was lost in the restart. Rerun all matches first.
+- **Balls in fast matches:** the seen share is about 84% at Berkeley but 13 to 32% in the fastest matches elsewhere. Causes: blurred balls (round3 finds 27 of 77) and hives cut off by the picture. The missing balls are counted from the tips and carry no shooter; the page splits them by each robot's share of the seen ones (16% misplaced on 8 matches, an even split 30%). Counting launches was tried and is no better than an even split.
+- **Next:** finish the streak training (`bench/streak/`). Keep Shanghai (NnJI7Oynnr8), Bz11, EFLY, P4, P6 out of it, and save the weights at every checkpoint.
+- YouTube refuses Colab, so videos are fetched on the Mac. It also refuses yt-dlp without its `[default]` extras.
+- Free Colab gives one GPU at a time and took one back after about two hours.
+- Wide lenses bend the floor: robot positions near the closest wall are rough there.

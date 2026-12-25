@@ -1,6 +1,6 @@
 """A match video in, scouting data out.
     python -m kscout.run VIDEO_OR_YOUTUBE_LINK OUT_DIR [--start 5.0] [--teams 6165,23279,28118,32130]
-    python -m kscout.run --queue web/.vision      # works off what the Vision page asks for
+    python -m kscout.run --queue web/.vision --cloud      # works off what the Vision page asks for
 
 Every stage saves its own file, so a rerun continues where the last one stopped."""
 import argparse
@@ -16,12 +16,14 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import analyze, camera, detect, field_track, game
+from . import analyze, camera, cloud, detect, field_track, game
 from . import start as match_start
 
 MODEL = Path(__file__).resolve().parent.parent / "models" / "round3.pt"
 SLOTS = ("R1", "R2", "B1", "B2")
 WAIT_S = 3.0
+BUSY_S = 300.0      # between tries for a free cloud GPU
+IDLE_S = 180.0      # with nothing to do, the cloud computer is given back after this long
 
 
 class NeedsFix(Exception):
@@ -88,7 +90,7 @@ def from_corners(video, start, t, corners):
     return best and (im, best[1])
 
 
-def match(video, out: Path, start=None, teams=None, corners=None, say=lambda stage, share: None, model=MODEL) -> dict:
+def match(video, out: Path, start=None, teams=None, corners=None, say=lambda stage, share: None, model=MODEL, on_cloud=False) -> dict:
     """The whole way from a video file to the match data. teams: {'R1': '6165', ...}. corners: (time, four points)."""
     video, out = str(video), Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -108,11 +110,13 @@ def match(video, out: Path, start=None, teams=None, corners=None, say=lambda sta
         if not ft["ok"]:
             raise NeedsFix("field", "Couldn’t line up the field in this video.", 10.0)
         np.savez_compressed(fld, **{k: np.array(v) for k, v in ft.items()}, start=start)
+    if on_cloud and not det.exists():
+        cloud.run(video, start, det, num, model, say)
     if not det.exists():
         part = out / "boxes.part.npz"
         detect.run(video, part, start, str(model), progress=lambda s: say("Finding robots and balls", 0.25 + 0.55 * s))
         part.replace(det)
-    if not num.exists():
+    if not num.exists() and not on_cloud:
         say("Reading team numbers", 0.82)
         plates(video, det, num)
     say("Counting", 0.95)
@@ -128,7 +132,7 @@ def empty(size=(1920, 1080), offset=0.0, **more):
             "shots": [], "robots": [], "flags": [], "events": [], "frames": [], **more}
 
 
-def job(folder: Path):
+def job(folder: Path, on_cloud=False):
     """One request from the Vision page. Writes status.json as it goes, then result.json."""
     ask = json.loads((folder / "request.json").read_text())
     fix = json.loads((folder / "fix.json").read_text()) if (folder / "fix.json").exists() else {}
@@ -152,7 +156,7 @@ def job(folder: Path):
         if vid and not video.exists():
             write(folder / "status.json", {"status": "fetching", "stage": "Getting the video", "progress": 0.01})
             download(vid, video)
-        r = match(video, folder / "work", known.get("start"), corners=known.get("corners"), say=say)
+        r = match(video, folder / "work", known.get("start"), corners=known.get("corners"), say=say, on_cloud=on_cloud)
         r |= {"youtube_id": vid} if vid else {}
         if not vid:  # an upload needs something to play: a small copy
             say("Making the replay", 0.97)
@@ -172,6 +176,9 @@ def job(folder: Path):
             (folder / "replay.mp4").symlink_to(video.name)
         write(folder / "result.json", empty((w, h), at, fix=e.fix, **({"youtube_id": vid} if vid else {})))
         write(folder / "status.json", {"status": "needs-input", "stage": str(e)})
+    except cloud.Busy as e:  # not the video's fault: it keeps its place
+        write(folder / "status.json", {"status": "queued", "stage": str(e)})
+        raise
     except Exception as e:  # noqa: BLE001 - one bad video must not stop the queue
         traceback.print_exc()
         why = "Couldn’t get this video from YouTube." if not video.exists() else f"Couldn’t analyze this video: {e}"
@@ -195,15 +202,33 @@ if __name__ == "__main__":
     a.add_argument("video", nargs="?"), a.add_argument("out", nargs="?")
     a.add_argument("--start", type=float), a.add_argument("--teams", help="red 1, red 2, blue 1, blue 2")
     a.add_argument("--queue", type=Path), a.add_argument("--once", action="store_true", help="stop when the queue is empty")
+    a.add_argument("--cloud", action="store_true", help="use a free Google Colab GPU instead of this computer")
     a = a.parse_args()
+    if a.cloud and not cloud.available():
+        sys.exit("--cloud needs the colab command: see kscout/cloud.py")
     if a.queue:
-        while True:
-            todo = waiting(a.queue)
-            for folder in todo:
-                job(folder)
-            if a.once and not todo:
-                break
-            time.sleep(WAIT_S)
+        used = None  # when the cloud computer last had work
+        try:
+            while True:
+                todo, wait = waiting(a.queue), WAIT_S
+                for folder in todo:
+                    try:
+                        used = time.time()
+                        job(folder, a.cloud)
+                        used = time.time()
+                    except cloud.Busy as e:
+                        print(e, flush=True)
+                        wait = BUSY_S
+                        break
+                if a.cloud and used and not todo and (a.once or time.time() - used > IDLE_S):
+                    cloud.stop()
+                    used = None
+                if a.once and not todo:
+                    break
+                time.sleep(wait)
+        finally:
+            if a.cloud and used:
+                cloud.stop()
     elif a.video and a.out:
         out, src = Path(a.out), Path(a.video)
         if vid := youtube_id(a.video):
@@ -213,7 +238,7 @@ if __name__ == "__main__":
                 download(vid, src)
         t0 = time.time()
         r = match(src, out, a.start, dict(zip(SLOTS, a.teams.split(","))) if a.teams else None,
-                  say=lambda s, p: print(f"{time.time() - t0:5.0f} s  {s}", flush=True) if s != "Finding robots and balls" else None)
+                  on_cloud=a.cloud, say=lambda s, p: print(f"{time.time() - t0:5.0f} s  {s}", flush=True) if s != "Finding robots and balls" else None)
         write(out / "result.json", r | ({"youtube_id": vid} if vid else {}))
         print(f"{time.time() - t0:.0f} s. Tips red {len(r['tips']['red'])}, blue {len(r['tips']['blue'])}. "
               + ", ".join(f"{k} balls {sum(e['kind'] == 'score' and e['alliance'] == k for e in r['events'])}" for k in ("red", "blue")))

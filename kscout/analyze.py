@@ -73,7 +73,7 @@ def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", 
     field = scoring.Field(ft, (w, h))
     known = {k: teams[v] for k, v in SLOT.items() if v in teams}
     short = tracks.short_tracks(det, int(next(k for k, v in names.items() if v == "robot")), field, plates)
-    found = tracks.name(tracks.group(short, teams=list(known.values()) or None), known or None)
+    found = tracks.name(tracks.group(short, teams=known or None), known or None)
     if not known:
         teams = {SLOT[k]: v for k, v in tracks.teams_of(found).items()}
     groups = {SLOT[k]: g for k, g in found.items()}

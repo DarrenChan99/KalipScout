@@ -1,8 +1,9 @@
 """One long event livestream -> every match in it, named, and our results checked against the official ones.
-    python -m kscout.stream URL --event CODE [--audio FILE] [--sheets DIR]     # JSON: the matches found
+    python -m kscout.stream URL --event CODE [--sheets DIR] [--audio FILE]     # JSON: the matches found
 
-The field's own sounds say when a match starts, to a fraction of a second. YouTube's preview pictures (one per 10 s,
-320x180, a few MB for a whole day) show the scoreboard: its clock confirms the start, its team numbers name the match.
+YouTube's preview pictures (one per 10 s, 320x180, about 30 MB for a whole day) show the scoreboard: its clock dates the
+start to half a second, its team numbers name the match. That alone found 152 of 152 matches in four streams.
+--audio also listens for the field's sounds, for streams without a scoreboard. Not yet measured on a whole stream.
 Nothing here downloads the video itself; video.fetch_section does that for the matches someone wants."""
 import argparse
 import json
@@ -301,8 +302,7 @@ if __name__ == "__main__":
     meta = info(a.url)
     work = Path("data/streams") / meta["id"]
     work.mkdir(parents=True, exist_ok=True)
-    audio = a.audio or work / "audio.m4a"
-    if not audio.exists():
-        fetch_audio(a.url, audio)
+    if a.audio and not a.audio.exists():
+        fetch_audio(a.url, a.audio)
     sheets = a.sheets or fetch_sheets(meta, work / "sheets")
-    print(json.dumps(find(audio, sheets, official(a.event), meta["duration"]), indent=1, default=float))
+    print(json.dumps(find(a.audio, sheets, official(a.event), meta["duration"]), indent=1, default=float))

@@ -40,7 +40,8 @@ def leave(samples: list[Sample]) -> bool | None:
     if p is None:
         return None
     x, y = p
-    return min(x, y, game.FIELD - x, game.FIELD - y) > game.LEAVE_MIN_WALL_DIST
+    dx, dy = game.LEAVE_MIN_WALL_DIST
+    return min(x, game.FIELD - x) > dx and min(y, game.FIELD - y) > dy
 
 
 def parked(samples: list[Sample], alliance: str, t: float) -> bool | None:

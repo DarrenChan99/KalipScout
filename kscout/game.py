@@ -25,8 +25,9 @@ LOADING_ZONE = {
     "blue": (133.0, 24.0, 144.0, 47.0),
 }
 
-# Leave: no longer touching the wall -> center > half a robot (9 in) off every wall + margin.
-LEAVE_MIN_WALL_DIST = 12.0
+# Leave: moved off the wall (10.5.2) -> its center is more than half a robot from every wall. Measured on Berkeley Q07, Q10,
+# Q11: against the side walls 5 to 7 in, off them from 11. Along the audience wall, which hides robots, 12 in still touches.
+LEAVE_MIN_WALL_DIST = (9.5, 13.0)
 # Park: "at least partially in" the zone -> center within reach of it: half a robot (9 in, 12.7 turned) and camera error,
 # which is larger along the side wall (y) than away from it. Berkeley Q07+Q11: parked up to 10 and 15 in out, others from 14.
 PARK_MARGIN = (11.0, 16.0)

@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from . import camera as C
-from . import events, game, scoring, tracks
+from . import events, game, patterns, scoring, tracks
 from .shots import box_dist
 
 SLOT = {"red1": "R1", "red2": "R2", "blue1": "B1", "blue2": "B2"}
@@ -120,11 +120,13 @@ def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", 
             if t - last >= 0.1:
                 boxes.append([round(t, 2), *(round(float(v)) for v in b)])
                 last = t
-        r = {"slot": slot, "team": teams.get(slot), "alliance": side, "leave": events.leave(samples),
-             "auto_park": events.parked(samples, side, game.AUTO_END), "teleop_park": events.parked(samples, side, game.MATCH_END),
+        # Parking takes a move: a robot that starts in its loading zone and never leaves the wall gets nothing.
+        left, in_zone = events.leave(samples), events.parked(samples, side, game.AUTO_END)
+        r = {"slot": slot, "team": teams.get(slot), "alliance": side, "leave": left,
+             "auto_park": in_zone and left is not False, "teleop_park": events.parked(samples, side, game.MATCH_END),
              "tracked_pct": round(seen, 3), "launched": {"pollen": n("pollen"), "nectar": n("nectar")},
              "scored": {"pollen": n("pollen"), "nectar": n("nectar")}, "auto_launched": early, "auto_scored": early,
-             "samples": samples, "auto_path": events.auto_path(samples, side), "boxes": boxes}
+             "patterns": patterns.summary(samples, [s["t"] for s in mine], events.at), "samples": samples, "auto_path": events.auto_path(samples, side), "boxes": boxes}
         robots.append(r)
         for kind, t in (("leave", game.AUTO_END), ("teleop_park", game.MATCH_END)):
             if r[kind]:

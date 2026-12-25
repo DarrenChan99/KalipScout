@@ -25,10 +25,11 @@ async function TaggedRecorder({ searchParams }: { searchParams: PageProps<"/reco
   if (sp.practice) return <Recorder tag={{ eventCode: PRACTICE, eventName: "Practice", match: 1, schedule: [], practice: true }} />;
   const code = typeof sp.event === "string" ? sp.event.toUpperCase() : "USCANOBEQ";
   const missing = missingKeys();
-  const e = missing ? null : await getEvent(code);
+  let failed = false;
+  const e = missing ? null : await getEvent(code).catch((err) => { console.warn(String(err)); failed = true; return null; });
   if (!e) return (
     <div className="card p-5 text-[14px] text-text-secondary">
-      {missing ?? `No match schedule from FIRST for ${code} yet.`} <Link className="text-link" href="/record?practice=1">Analyze a practice video instead</Link>
+      {missing ?? (failed ? "FIRST did not answer, or refused this server's FTC API settings. Reload to try again." : `No match schedule from FIRST for ${code} yet.`)} <Link className="text-link" href="/record?practice=1">Analyze a practice video instead</Link>
     </div>
   );
   const m = e.matches.find((x) => String(x.n) === sp.match) ?? e.matches.find((x) => !x.played) ?? e.matches.at(-1);

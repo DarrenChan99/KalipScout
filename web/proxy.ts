@@ -12,7 +12,7 @@ export async function proxy(req: NextRequest) {
   const p = req.nextUrl.pathname;
   const api = p.startsWith("/api/");
   if (!process.env.GOOGLE_CLIENT_ID) {
-    if (openWithoutSignIn(process.env, req.headers.get("host"))) return NextResponse.next();
+    if (openWithoutSignIn(process.env, req.headers.get("host"), req.headers.get("origin"))) return NextResponse.next();
     return api ? Response.json({ error: CLOSED }, { status: 403 }) : new Response(CLOSED, { status: 403 });
   }
   if (OPEN(p) || (!api && isPublicFile(p))) return NextResponse.next(); // public/ files (/logo.svg)

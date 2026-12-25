@@ -22,6 +22,8 @@ def main(argv=None):
     a.add_argument("videos", type=Path, nargs="+")
     a.add_argument("--n", type=int, default=400)
     a.add_argument("--out", type=Path, default=Path("data/frames"))
+    a.add_argument("--shots", action="store_true", help="frames around ball flights (launch, mid-air, arrival)")
+    a.add_argument("--model", type=Path, default=Path("models/round3.pt"), help="detector for --shots")
 
     a = sub.add_parser("prelabel", help="boxes for a frames dir -> Label Studio import JSON (YOLO-World unless --model)")
     a.add_argument("--model", type=Path, help="e.g. models/round3.pt; default: YOLO-World prompts")
@@ -94,8 +96,12 @@ def main(argv=None):
         from .video import cut
         cut(x.video, x.start, x.event, x.match, x.fps)
     elif x.cmd == "sample":
-        from .video import sample
-        sample(x.videos, x.n, x.out)
+        if x.shots:
+            from .label import sample_shots
+            sample_shots(x.videos, x.model, x.out, x.n)
+        else:
+            from .video import sample
+            sample(x.videos, x.n, x.out)
     elif x.cmd == "prelabel":
         from .label import prelabel
         prelabel(x.frames, x.out, x.model, x.conf)

@@ -221,3 +221,27 @@ def find(tracks: list[list[Ball]], robots_at, hives: dict) -> list[Shot]:
                 rest.remove(tr)
                 break
     return out
+
+
+FLIGHT_TRAVEL_R = 10.0  # a flight covers at least this many ball radii (calibration-free stand-in for MIN_TRAVEL)
+
+
+def flights(tracks: list[list[Ball]]) -> list[list[Ball]]:
+    """Tracks that fly like a shot somewhere along them, without hives: used to pick label frames.
+    Returns the arc window of each, in order of start time."""
+    out = []
+    for tr in tracks:
+        if len(tr) < MIN_POINTS:
+            continue
+        # A swinging hive's red/blue edges look like nectar to the color detector: nectar needs a YOLO sighting.
+        if not any(b.kind == "pollen" or b.src == "yolo" for b in tr):
+            continue
+        r = float(np.median([b.r for b in tr]))
+        for i in range(len(tr) - MIN_POINTS + 1):  # ponytail: O(n^2) per track; tracks are short
+            w = [b for b in tr[i:] if b.t - tr[i].t <= ARC_WINDOW_S]
+            if len(w) < MIN_POINTS or np.hypot(w[-1].x - w[0].x, w[-1].y - w[0].y) < FLIGHT_TRAVEL_R * r:
+                continue
+            if _Arc(w, r).ok():
+                out.append(w)
+                break
+    return sorted(out, key=lambda w: w[0].t)

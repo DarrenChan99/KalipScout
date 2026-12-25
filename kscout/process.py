@@ -34,7 +34,7 @@ def _load_model(path: Path):
 def _device():
     import torch
 
-    return "mps" if torch.backends.mps.is_available() else "cpu"
+    return "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 
 
 class _BoxIndex:

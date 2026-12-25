@@ -12,6 +12,7 @@ import numpy as np
 PRE_S, MATCH_S = 1.0, 163.0
 BATCH = 16
 LOOK_EVERY = 5      # fingerprint robots on every 5th frame (6 a second)
+MAX_FPS = 32.0      # 60 fps video costs twice as much and finds no more balls: use every other frame
 CROP = 126          # px, a multiple of DINOv2's 14 px patch
 
 
@@ -58,14 +59,16 @@ def fingerprints(net, img, boxes, dev):
         return torch.nn.functional.normalize(net(x).float(), dim=1).cpu().numpy().astype(np.float16), np.float32(tint).reshape(-1, 2)
 
 
-def run(video, out, start, model, seconds=MATCH_S, imgsz=1280):
+def run(video, out, start, model, seconds=MATCH_S, imgsz=1280, progress=lambda share: None):
     import torch
     from ultralytics import YOLO
     dev = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
     yolo = YOLO(model)
     look = torch.hub.load("facebookresearch/dinov2", "dinov2_vits14", verbose=False).to(dev).eval()
     robot = next(k for k, v in yolo.names.items() if v == "robot")
-    f0, fps, it = frames(video, start, seconds, {"cuda": "cuda", "mps": "videotoolbox"}.get(dev))
+    every = max(1, round(probe(video)[2] / MAX_FPS))
+    f0, fps, it = frames(video, start, seconds, {"cuda": "cuda", "mps": "videotoolbox"}.get(dev), every)
+    f0, fps = f0 / every, fps / every  # from here on, frames are counted at the rate in use
     t0, det, emb, tint, emb_row, n, batch = time.time(), [], [], [], [], 0, []
 
     def flush():
@@ -83,6 +86,7 @@ def run(video, out, start, model, seconds=MATCH_S, imgsz=1280):
             det.append(rows)
             n += 1
         batch.clear()
+        progress(min(n / ((seconds + PRE_S) * fps), 1.0))
 
     for im in it:
         batch.append(im)

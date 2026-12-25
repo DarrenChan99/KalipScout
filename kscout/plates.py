@@ -16,7 +16,7 @@ TALL = 260          # px: crops are scaled up to this height
 READ_CONF = 0.3
 
 
-def run(video, det_file, out, hw="cuda"):
+def run(video, det_file, out, hw="videotoolbox" if sys.platform == "darwin" else "cuda"):
     import easyocr
     d = dict(np.load(det_file))
     det, fps, start, f0 = d["det"], float(d["fps"]), float(d["start"]), int(d["f0"])
@@ -26,7 +26,7 @@ def run(video, det_file, out, hw="cuda"):
     for k in robots:
         by.setdefault(int(det[k, 0]), []).append(k)
     rows, text, conf = [], [], []
-    _, _, it = detect.frames(video, start, int(d["n"]) / fps, hw, EVERY)
+    _, _, it = detect.frames(video, start, int(d["n"]) / fps, hw, EVERY * round(detect.probe(video)[2] / fps))
     for i, im in enumerate(it):
         for k in by.get(f0 + i * EVERY, []):
             x1, y1, x2, y2 = np.maximum(det[k, 3:7], 0).astype(int)

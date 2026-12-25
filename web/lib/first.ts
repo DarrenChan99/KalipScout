@@ -31,9 +31,16 @@ const isComp = (e: FEvent) => e.type in TYPE;
 const EG: Record<number, string> = { 2022: "endgamePoints", 2023: "endgamePoints", 2024: "endGamePoints", 2025: "teleopBasePoints", 2026: "teleopParkPoints" };
 const RP: Record<number, string[]> = { 2025: ["movementRP", "goalRP", "patternRP"], 2026: ["swarmRP", "pollinator1RP", "pollinator2RP"] };
 
+/** What to tell people when the FIRST API settings aren't filled in, or null when they are. */
+export function missingKeys(env: Record<string, string | undefined> = process.env): string | null {
+  const names = ["FTC_API_USER", "FTC_API_KEY"].filter((k) => !env[k]);
+  return names.length ? `This server can't load real events. Missing settings: ${names.join(", ")}. Set them in web/.env.local (see .env.example), then restart.` : null;
+}
+
 async function get<T>(path: string): Promise<T | null> {
+  const missing = missingKeys();
+  if (missing) throw new Error(missing);
   const user = process.env.FTC_API_USER, key = process.env.FTC_API_KEY;
-  if (!user || !key) throw new Error("FTC_API_USER / FTC_API_KEY are not set");
   const res = await fetch(`https://ftc-api.firstinspires.org/v2.0/${path}`, {
     headers: { authorization: `Basic ${btoa(`${user}:${key}`)}` },
   });

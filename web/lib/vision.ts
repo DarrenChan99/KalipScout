@@ -92,7 +92,7 @@ export function running(events: Reviewed[], t: number) {
     whole match, which misplaced 16% of the balls when tested on 8 matches; an even split misplaced 30%. */
 export function likely(now: Reviewed[], all: Reviewed[], slot: Slot) {
   const own = all.filter(e => e.slot === slot).length, known = all.filter(e => e.slot).length;
-  if (known < 4) return null; // too few to say who scores the most
+  if (known < 4 || known*3 < all.length) return null; // too few to say who scores the most
   return Math.round(now.filter(e => e.slot === slot).length+now.filter(e => !e.slot).length*(own+1)/(known+2));
 }
 

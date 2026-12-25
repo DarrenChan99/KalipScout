@@ -69,6 +69,7 @@ test("hidden balls go to robots by their share of the seen ones", () => {
   assert.equal(likely(all,all,"R2"),5);
   assert.equal(likely(seen.slice(0,3),all,"R1"),3); // nothing hidden yet at this moment
   assert.equal(likely(hidden,[...hidden,...seen.slice(0,3)],"R1"),null);
+  assert.equal(likely(all,[...all,...hidden],"R1"),null); // 8 of 28 have a shooter: a guess, not an estimate
 });
 
 test("rejecting a tip takes the hidden balls it stood for with it", () => {

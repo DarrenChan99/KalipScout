@@ -16,6 +16,8 @@ REST_CONF = 0.25
 MIN_POINTS = 4
 OUTSIDE_R = 1.0    # a ball must first be seen this many radii outside the cell...
 MIN_SPEED_R = 35.0 # ...and cross into it this fast, in radii per second (rolling and wobbling balls are slower)
+DROP_R, DROP_S = 2.5, 0.35   # a ball first seen inside the outline must move this many radii this soon, from a place where...
+CLEAR_S, CLEAR_R = 0.4, 3.0  # ...no ball of its color was seen this recently and this near (or it is a knocked-up one)
 SAME_S = 0.07      # two entries this close in time and place are one ball seen as two tracks
 RIM_S = 0.3        # a ball can blur out while crossing the rim; look this long for it on the other side
 RIM_R = 5.0        # and this close, in radii, to where it was heading
@@ -108,6 +110,13 @@ def arrivals(balls: dict, field: Field) -> list[dict]:
     tr = ArcTracker()
     for f in sorted(balls):
         tr.step(balls[f][0].t, balls[f], {})
+    frames = sorted(balls)
+    at = np.array([balls[f][0].t for f in frames])
+
+    def was_here(b):
+        i, j = np.searchsorted(at, [b.t - CLEAR_S, b.t - 1e-6])
+        return any(q.kind == b.kind and np.hypot(q.x - b.x, q.y - b.y) < CLEAR_R * b.r for f in frames[i:j] for q in balls[f])
+
     out = []
     for t in join_at_rim(tr.finish(), field):
         if len(t) < MIN_POINTS:
@@ -115,19 +124,26 @@ def arrivals(balls: dict, field: Field) -> list[dict]:
         best = None
         for side in ("red", "blue"):
             d = [field.depth(side, b) for b in t]
-            k = next((i for i, v in enumerate(d) if v > 0), 0)
-            if k == 0 or min(d[:k]) > -OUTSIDE_R:
+            k = next((i for i, v in enumerate(d) if v > 0), None)
+            if k is None:
                 continue
-            a, b = t[max(0, k - 4)], t[k]
-            speed = np.hypot(b.x - a.x, b.y - a.y) / max(b.t - a.t, 1e-3) / b.r
+            if k and min(d[:k]) <= -OUTSIDE_R:  # came in over the edge; a lob is slow at its top, so take its best speed
+                near = t[max(0, k - 10):k + 1]
+                fast = max(np.hypot(b.x - a.x, b.y - a.y) / max(b.t - a.t, 1e-3) / b.r
+                           for a, b in zip(near, near[min(4, len(near) - 1):]))
+                came = fast >= MIN_SPEED_R
+            else:  # first seen in front of the opening, on its way up or down
+                a = t[0]
+                far = max(np.hypot(q.x - a.x, q.y - a.y) for q in t if q.t <= a.t + DROP_S)
+                came = far >= DROP_R * a.r and not was_here(a)
             # The track may outlive the fill: judge where the ball is a second after it came in.
-            j = max(i for i, q in enumerate(t) if q.t <= b.t + 1.0)
-            if speed >= MIN_SPEED_R and d[j] > 0 and (best is None or d[j] > best[0]):
+            j = max(i for i, q in enumerate(t) if q.t <= t[k].t + 1.0)
+            if came and d[j] > 0 and (best is None or d[j] > best[0]):
                 best = d[j], side, k
         if best:
             _, side, k = best
             seen = [q.kind for q in t[:k + 10]]
-            out.append({"t": t[k].t, "hive": side, "kind": max(set(seen), key=seen.count), "track": t[:k + 1],
+            out.append({"t": t[k].t, "hive": side, "kind": max(set(seen), key=seen.count), "track": t[:max(k + 1, MIN_POINTS)],
                         "conf": float(np.mean([q.conf for q in t[:k + 10]]))})
     out.sort(key=lambda e: e["t"])
     keep = []

@@ -12,6 +12,7 @@ WORK_W = 960          # px: feature matching runs at this width
 MIN_INLIERS = 25
 GOOD_FIT, MIN_FIT = 0.65, 0.55  # agreement(): stop searching / ask a person. Right answers scored 0.60+, a wrong one 0.51
 STEP_S = 0.5
+END_S = 168.0         # a hive still swinging at the buzzer counts once it settles; one took 5 s
 FIRST_S = 2.0         # no hive can fill and tip sooner, so an earlier reading is noise
 HOLD_S = 1.0          # a hive state shorter than this is a wobble or something passing in front
 SURE = 1.0            # px at 1920 wide: how much better one state must fit to count as a reading
@@ -92,7 +93,7 @@ def find_anchor(get, n: int, ref_img=None, ref_P=None):
     return best if best and best[2] >= MIN_FIT else None
 
 
-def track(video: str, start: float, ref_img=None, ref_P=None, end: float = 163.0, hw=None) -> dict:
+def track(video: str, start: float, ref_img=None, ref_P=None, end: float = END_S, hw=None) -> dict:
     """start = match start in video seconds (may be negative). Returns times, camera per time, hive margins."""
     w, h, fps = detect.probe(video)
     every = max(1, round(fps * STEP_S))

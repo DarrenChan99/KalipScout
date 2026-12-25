@@ -4,6 +4,7 @@ import numpy as np
 from . import game
 
 Sample = tuple[float, float, float]
+STILL_IN = 10.0
 
 
 def resample(raw: list[Sample], hz: float = 5.0, window: int = 5) -> list[Sample]:
@@ -20,11 +21,18 @@ def resample(raw: list[Sample], hz: float = 5.0, window: int = 5) -> list[Sample
 
 
 def at(samples: list[Sample], t: float, max_gap: float = 1.5):
-    """Position nearest to t, or None if the robot wasn't seen within max_gap seconds."""
+    """Position nearest to t, or None if the robot wasn't seen within max_gap seconds. A robot that comes back into
+    view where it went out of view was there all along."""
     if not samples:
         return None
     s = min(samples, key=lambda p: abs(p[0] - t))
-    return (s[1], s[2]) if abs(s[0] - t) <= max_gap else None
+    if abs(s[0] - t) <= max_gap:
+        return s[1], s[2]
+    a = max((p for p in samples if p[0] <= t), default=None)
+    b = min((p for p in samples if p[0] >= t), default=None)
+    if a and b and np.hypot(a[1] - b[1], a[2] - b[2]) <= STILL_IN:
+        return a[1], a[2]
+    return None
 
 
 def leave(samples: list[Sample]) -> bool | None:
@@ -36,12 +44,14 @@ def leave(samples: list[Sample]) -> bool | None:
 
 
 def parked(samples: list[Sample], alliance: str, t: float) -> bool | None:
-    p = at(samples, t)
+    """At least partly in its loading zone when it comes to rest after t."""
+    rest = [s for s in samples if t <= s[0] <= t + game.REST_S]
+    p = rest[-1][1:] if rest else at(samples, t, 3.0)
     if p is None:
         return None
     x0, y0, x1, y1 = game.LOADING_ZONE[alliance]
-    m = game.PARK_MARGIN
-    return x0 - m <= p[0] <= x1 + m and y0 - m <= p[1] <= y1 + m
+    mx, my = game.PARK_MARGIN
+    return x0 - mx <= p[0] <= x1 + mx and y0 - my <= p[1] <= y1 + my
 
 
 def auto_path(samples: list[Sample], alliance: str) -> list[Sample]:

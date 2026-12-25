@@ -77,6 +77,7 @@ def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", 
     if not known:
         teams = {SLOT[k]: v for k, v in tracks.teams_of(found).items()}
     groups = {SLOT[k]: g for k, g in found.items()}
+    tracks.lift_hidden(groups.values(), field)
     at = robots_at(groups, fps)
     balls = {f: b for f, b in scoring.balls_by_frame(det["det"], fps, start).items() if -1 < b[0].t < game.MATCH_END + 4}
 
@@ -108,7 +109,7 @@ def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", 
     robots = []
     for slot, g in groups.items():
         side = game.slot_alliance(slot)
-        seq = [(float(t), b, xy) for x in g for t, b, xy in zip(x["t"], x["box"], x["xy"]) if 0 <= t <= game.MATCH_END + 2]
+        seq = [(float(t), b, xy) for x in g for t, b, xy in zip(x["t"], x["box"], x["xy"]) if 0 <= t <= game.MATCH_END + 4]
         samples = events.resample([(t, *np.clip(xy, 0, game.FIELD)) for t, _, xy in seq])
         mine = [s for s in shots if s["slot"] == slot]
         n = lambda ball: sum(s["ball"] == ball for s in mine)

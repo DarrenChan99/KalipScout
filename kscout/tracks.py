@@ -17,6 +17,9 @@ GAP_S = 0.4          # a box may vanish this long inside one short track
 MIN_TRACK_S = 0.3
 IN_FIELD = 14.0      # in: how far outside the walls a robot's floor point may land from camera error
 BOX_DEPTH = 8.0      # in: the box bottom is the robot's near edge, its middle is about this much farther away
+NEAR_WALL_IN = 60.0  # in from the audience wall, which can hide the lower part of a robot...
+HIDDEN = 0.85        # ...that then looks less than this share of its height
+ROBOT_HALF = 9.0
 V_MAX = 120.0        # in/s
 OVERLAP_S = 0.3      # two boxes on one robot may overlap this long while a track hands over
 SLACK = 24.0         # in: position jumps this much when a robot comes out from behind another
@@ -50,6 +53,36 @@ def floor(P, boxes):
     p = C.floor_xy(P, np.c_[(boxes[:, 0] + boxes[:, 2]) / 2, boxes[:, 3]])
     d = p + np.linalg.solve(P[:, :3], P[:, 3])[:2]  # from the camera to the robot
     return p + d / np.linalg.norm(d, axis=1, keepdims=True) * BOX_DEPTH
+
+
+def stand(P, boxes, xy):
+    """How tall (in) what is in each box is, if it stands at xy."""
+    X = np.c_[xy, np.zeros(len(xy))]
+    a, b = C.project(P, X), C.project(P, X + (0, 0, 10.0))
+    return (boxes[:, 3] - boxes[:, 1]) / np.maximum(np.hypot(*(a - b).T) / 10, 1e-6)
+
+
+def lift_hidden(robots, field):
+    """Moves robots whose lower part is hidden, mostly by the near wall. The bottom of the box is then too high in the
+    picture, which puts the robot too far away; its top is still right, and its height is known from the rest of the match."""
+    for g in robots:
+        tall = [stand(field.pose(t), b[None], p[None])[0] for x in g for t, b, p in zip(x["t"][::5], x["box"][::5], x["xy"][::5])
+                if p[1] > NEAR_WALL_IN]
+        if len(tall) < 10:
+            continue
+        H = float(np.median(tall))
+        for x in g:
+            xy = []
+            for t, b, p in zip(x["t"], x["box"], x["xy"]):
+                if p[1] <= NEAR_WALL_IN:
+                    P = field.pose(t)
+                    if stand(P, b[None], p[None])[0] < HIDDEN * H:
+                        up = P.copy()
+                        up[:, 3] += P[:, 2] * H  # the floor raised to the robot's top
+                        q = floor(up, np.array([[b[0], b[1], b[2], b[1]]]))[0]
+                        p = np.array([q[0], np.clip(q[1], ROBOT_HALF, p[1])])
+                xy.append(p)
+            x["xy"] = xy
 
 
 def one_box_each(rows, box, conf):

@@ -27,8 +27,10 @@ LOADING_ZONE = {
 
 # Leave: no longer touching the wall -> center > half a robot (9 in) off every wall + margin.
 LEAVE_MIN_WALL_DIST = 12.0
-# Park: "at least partially in" the zone -> center within zone grown by this much (< 9 in half-robot).
-PARK_MARGIN = 6.0
+# Park: "at least partially in" the zone -> center within reach of it: half a robot (9 in, 12.7 turned) and camera error,
+# which is larger along the side wall (y) than away from it. Berkeley Q07+Q11: parked up to 10 and 15 in out, others from 14.
+PARK_MARGIN = (11.0, 16.0)
+REST_S = 3.0  # a robot may still roll into the zone this long after the buzzer
 
 SLOTS = ("R1", "R2", "B1", "B2")
 PRACTICE = "PRACTICE"  # event key for practice videos (web/lib/jobs.ts PRACTICE): no schedule, no team stats

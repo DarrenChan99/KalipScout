@@ -2,7 +2,7 @@ import { mkdir, readFile, readdir, rename, writeFile, unlink } from "node:fs/pro
 import { existsSync, createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import path from "node:path";
-import { MAX_UPLOAD_BYTES } from "@/lib/jobs";
+import { MAX_UPLOAD_BYTES, parseFix } from "@/lib/jobs";
 import { videoUrl, serveVideo } from "@/lib/video";
 import { type VisionResult, type VideoJob, youtubeId } from "@/lib/vision";
 import { UUID } from "../jobs/scope";
@@ -74,7 +74,8 @@ export async function POST(req: Request) {
   if (target) {
     if (!UUID.test(target) || (await job(target)).status !== "needs-input") return fail("This fix is no longer needed.");
     const folder = path.join(root,target);
-    const fix = await req.json();
+    const fix = parseFix(await req.json().catch(() => null));
+    if (!fix) return fail("That answer isn’t complete. Try again.");
     await writeFile(path.join(folder,"fix.tmp"),JSON.stringify(fix));
     await rename(path.join(folder,"fix.tmp"),path.join(folder,"fix.json"));
     return Response.json({ ok: true });

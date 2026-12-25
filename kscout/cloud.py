@@ -2,6 +2,7 @@
 Needs the `colab` command, signed in once: uv tool install google-colab-cli && colab new && colab stop
 
 Google may take the computer back at any time. Then a new one is started, and the match begins its GPU stages again."""
+import fcntl
 import glob
 import hashlib
 import json
@@ -12,6 +13,8 @@ import tarfile
 import tempfile
 import time
 from pathlib import Path
+
+import numpy as np
 
 NAME = "kscout"
 HERE = Path(__file__).resolve().parent
@@ -42,6 +45,8 @@ def _colab(*args, wait=120):
         r = subprocess.run(["colab", *map(str, args)], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=wait, env=env)
     except subprocess.TimeoutExpired as e:
         raise Lost(f"colab {args[0]} took over {wait} s") from e
+    if r.returncode and args[0] in ("upload", "download"):
+        raise Lost((r.stdout + r.stderr).strip()[-300:])
     return r.stdout + r.stderr
 
 
@@ -75,8 +80,12 @@ def _fetch(there, path):
     part = Path(path).with_suffix(".part")
     part.unlink(missing_ok=True)
     text = _colab("download", "-s", NAME, there, part, wait=300)
-    if not part.exists():
-        raise Lost(text.strip()[-300:])
+    try:
+        with np.load(part) as z:  # reads every array, so a cut-off file shows here and not in the next run
+            [z[k] for k in z.files]
+    except Exception as e:
+        part.unlink(missing_ok=True)
+        raise Lost(f"{there} did not arrive whole: {text.strip()[-200:]}") from e
     part.replace(path)
 
 
@@ -170,12 +179,17 @@ print('KSCOUT 0')""")
 def run(video, start, det, num, model, say=lambda stage, share: None, gpu="T4", seconds=None):
     """Fills det (robots and balls) and num (team numbers)."""
     from .detect import MATCH_S
-    for k in range(TRIES):
+    with open(Path(tempfile.gettempdir()) / f"{NAME}-cloud.lock", "w") as lock:
         try:
-            return _once(video, start, det, num, model, say, gpu, seconds or MATCH_S)
-        except Lost as e:
-            print("cloud computer lost:", e, flush=True)
-            stop()
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as e:
+            raise Busy("Another run is using the cloud computer.") from e
+        for _ in range(TRIES):
+            try:
+                return _once(video, start, det, num, model, say, gpu, seconds or MATCH_S)
+            except Lost as e:
+                print("cloud computer lost:", e, flush=True)
+                stop()
     raise Busy("The cloud computer kept disappearing.")
 
 

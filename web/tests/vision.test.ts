@@ -70,3 +70,11 @@ test("hidden balls go to robots by their share of the seen ones", () => {
   assert.equal(likely(seen.slice(0,3),all,"R1"),3); // nothing hidden yet at this moment
   assert.equal(likely(hidden,[...hidden,...seen.slice(0,3)],"R1"),null);
 });
+
+test("rejecting a tip takes the hidden balls it stood for with it", () => {
+  const tip: Moment = { id:"tip-red-9", kind:"tip", alliance:"red", slot:null, t:9, conf:.9 };
+  const ball = (id: string, of: string | null): Moment => ({ id, kind:"score", alliance:"red", slot:null, t:8, conf:.7, inferred:true, tip:of });
+  const left = running(applyCorrections([tip, ball("a","tip-red-9"), ball("b","tip-red-50"), ball("c",null)], { "tip-red-9":{ action:"wrong" } }), 60);
+  assert.deepEqual(left("red","score").map(e => e.id), ["b","c"]);
+  assert.equal(left("red","tip").length, 0);
+});

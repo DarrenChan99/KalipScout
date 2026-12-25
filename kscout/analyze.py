@@ -14,6 +14,7 @@ from .shots import box_dist
 
 SLOT = {"red1": "R1", "red2": "R2", "blue1": "B1", "blue2": "B2"}
 NEAR = 0.6           # a path that passes this close to a robot (in robot heights) started there
+TIE = 0.05           # two robots this equally close (in robot heights): nobody can say which
 MAX_BACK_S = 0.9     # longest flight that can go unseen
 HIDDEN_S = 1.0       # a robot unseen for longer than this has no known place
 LATE = 0.3           # robot heights per second: prefer the robot the path meets first
@@ -45,7 +46,7 @@ def shooter(track, boxes_at, side, fall):
         return None, 0.3
     order = sorted(miss, key=miss.get)
     lead = (miss[order[1]] if len(order) > 1 else 2.0) - miss[order[0]]
-    if miss[order[0]] > NEAR:
+    if miss[order[0]] > NEAR or lead < TIE:
         return None, 0.3
     return order[0], float(np.clip(0.5 + lead, 0.5, 0.95))
 
@@ -114,7 +115,7 @@ def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", 
     for i, f in enumerate(scoring.fills(balls, field)):
         for k in range(f["balls"] - f["in"]):
             moments.append({"id": f"unseen-{f['hive']}-{i}-{k}", "t": round(f["to"] - 0.3, 2), "kind": "score", "alliance": f["hive"],
-                            "slot": None, "conf": UNSEEN_CONF, "review": False, "inferred": True})
+                            "slot": None, "tip": f"tip-{f['hive']}-{round(f['to'], 2)}" if f["tipped"] else None, "conf": UNSEEN_CONF, "review": False, "inferred": True})
 
     robots = []
     for slot, g in groups.items():
@@ -143,6 +144,10 @@ def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", 
                 moments.append({"id": f"{kind}-{slot}", "t": t, "kind": kind.split("_")[-1], "alliance": side, "slot": slot, "conf": 0.8})
         if seen < 0.7:
             flags.append({"t": 0, "kind": "low_tracking", "slot": slot, "msg": f"{slot} was followed for {seen:.0%} of the match."})
+
+    seen_to = (float(det["f0"]) + float(det["n"])) / fps - start if "n" in det else game.MATCH_END
+    if seen_to < game.MATCH_END - 1:
+        flags.append({"t": round(seen_to, 1), "kind": "short_video", "msg": f"The video stops {seen_to:.0f} s into the match."})
 
     frames = []
     for t in np.arange(field.t[0], field.t[-1], 0.5):

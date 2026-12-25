@@ -63,6 +63,18 @@ export function parseTaps(b: unknown, w: number, h: number): Tap[] | null {
   return out;
 }
 
+export type VisionFix = { kind: "start" | "field"; video_s: number; t: number; points: [number, number][] };
+/** A person's answer to "where does the match start" or "where are the four field corners". null = not usable. */
+export function parseFix(b: unknown): VisionFix | null {
+  const o = (b ?? {}) as Record<string, unknown>;
+  const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+  if (!num(o.video_s) || o.video_s < 0 || !num(o.t)) return null;
+  const points = Array.isArray(o.points) ? o.points : [];
+  if (!points.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => num(v) && v >= 0 && v <= 8192))) return null;
+  if (o.kind === "start" ? points.length > 0 : o.kind !== "field" || points.length !== 4) return null;
+  return { kind: o.kind as VisionFix["kind"], video_s: o.video_s, t: o.t, points };
+}
+
 const ACTIVE: JobStatus[] = ["queued", "fetching", "processing"];
 /** Worker-side states with neither a heartbeat nor a status change for 2 min: the Mac worker is off. */
 export function isOffline(status: JobStatus, workerAt: string | null, statusAt: string, now = Date.now()) {

@@ -170,7 +170,7 @@ def _features(short):
     mean = np.array([X[who == i].mean(0) for i in range(len(short))])
     W = X - mean[who]
     S = W.T @ W / max(len(W) - len(short), 1)
-    S += np.eye(len(S)) * np.trace(S) / len(S) * 0.1
+    S += np.eye(len(S)) * (np.trace(S) / len(S) * 0.1 + 1e-6)  # a robot that never moves looks the same every time
     L = np.linalg.cholesky(np.linalg.inv(S))
     X = X @ L
     return [X[who == i] for i in range(len(short))]
@@ -198,6 +198,11 @@ def _same(read, number):
     return SequenceMatcher(None, read, number).ratio() >= PLATE_MATCH
 
 
+def _fits(read, numbers):
+    """The numbers a read may stand for. An exact one leaves no doubt, however alike two teams' numbers are."""
+    return [read] if read in numbers else [m for m in numbers if _same(read, m)]
+
+
 def _numbers(short, mine, teams):
     """The number each robot wears, by majority of the reads in its tracks. None = never read well enough.
     teams: {'red1': '6165', ...} if known. A robot that starts deep in one half cannot be a team of the other."""
@@ -208,10 +213,10 @@ def _numbers(short, mine, teams):
         return m in color and abs(x - 72) > DEEP_IN and color[m] != ("red" if x < 72 else "blue")
     votes = [Counter(q[1] for i in g for q in short[i]["reads"]) for g in mine]
     names = list(color) or [r for r, c in sum(votes, Counter()).most_common() if len(r) >= 4 and c >= PLATE_VOTES]
-    score = {(k, m): sum(c for r, c in v.items() if _same(r, m)) for k, v in enumerate(votes) for m in names if not barred(mine[k], m)}
+    score = {(k, m): sum(c for r, c in v.items() if m in (_fits(r, names) if color else [m] * _same(r, m))) for k, v in enumerate(votes) for m in names if not barred(mine[k], m)}
     out = [None] * len(mine)
     for (k, m), c in sorted(score.items(), key=lambda q: -q[1]):
-        if c >= PLATE_VOTES and out[k] is None and not any(o and _same(m, o) for o in out):
+        if c >= PLATE_VOTES and out[k] is None and not any(o and (m == o if color else _same(m, o)) for o in out):
             out[k] = m
     return out
 
@@ -325,7 +330,8 @@ def _grow(short, F, seed, real, teams):
             cost[i, :n] = d * (1 + min(len(f), 60) / 10)
             cost[i, n] = leave_out * len(f) / 10
             for text, c in Counter(q[1] for q in short[i]["reads"]).items():
-                fits = [k for k in range(n) if worn[k] and _same(text, worn[k])]
+                near = _fits(text, [m for m in worn if m])
+                fits = [k for k in range(n) if worn[k] in near]
                 if len(fits) == 1:  # a number on the robot beats any likeness
                     cost[i, [k for k in range(n + 1) if k != fits[0]]] += W_PLATE * min(c, 5)
         for k, i in enumerate(seed):  # the seeds define the robots

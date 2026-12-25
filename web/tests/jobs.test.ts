@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isBlobUrl, isOffline, isYoutube, parseJob, parseTaps, practiceSlug, workerState } from "../lib/jobs.ts";
+import { isBlobUrl, isOffline, isYoutube, parseFix, parseJob, parseTaps, practiceSlug, workerState } from "../lib/jobs.ts";
 
 const m = (over = {}) => ({ match: "Q12", start_s: 61.5, teams: [1, 2, 3, 4], ...over });
 
@@ -83,4 +83,13 @@ test("practice: -1 = robot without a team number, 1-4 robots, PRACTICE event", (
   assert.ok(!parseJob({ source: "upload", event: "PRACTICE", matches: [m({ teams: [0, 0, 0, 0] })] }).ok);
   assert.ok(!parseJob({ source: "upload", event: "PRACTICE", matches: [m({ teams: [-2, 0, 0, 0] })] }).ok);
   assert.match(practiceSlug(new Date(2026, 11, 10, 9, 5)), /^p1210-0905$/);
+});
+
+test("an answer to a vision question is complete or refused", () => {
+  const corners = [[1, 2], [3, 4], [5, 6], [7, 8]];
+  assert.ok(parseFix({ kind: "start", video_s: 12.5, t: 0, points: [] }));
+  assert.ok(parseFix({ kind: "field", video_s: 45, t: 10, points: corners, message: "x" }));
+  for (const bad of [null, {}, { kind: "field" }, { kind: "field", video_s: 45, t: 10, points: corners.slice(1) },
+    { kind: "field", video_s: 45, t: 10, points: [...corners.slice(1), [1, -5]] }, { kind: "start", video_s: NaN, t: 0, points: [] }, { kind: "robot", video_s: 1, t: 0, points: [] }])
+    assert.equal(parseFix(bad), null);
 });

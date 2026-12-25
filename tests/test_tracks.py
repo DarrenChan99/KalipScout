@@ -44,3 +44,17 @@ def test_number_plate_color_beats_the_starting_half():
     robots[1][0]["reads"], robots[2][0]["reads"] = [(1, "23543", 0.0, 0.5)] * 20, [(1, "6165", 0.5, 0.0)] * 20
     got = name(robots)
     assert got["red1"] is robots[0] and got["red2"] is robots[2]
+
+
+def test_teams_with_near_equal_numbers_keep_their_own_robot():
+    a, b = _track(0, 10, 0, True, 20, 20), _track(0, 10, 1, True, 40, 40)
+    a["reads"], b["reads"] = [(1, "1235")] * 3, [(1, "1234")] * 3
+    got = name([[a], [b]], {"red1": "1234", "red2": "1235"})
+    assert got["red1"][0] is b and got["red2"][0] is a
+
+
+def test_robots_that_never_move_do_not_break_the_grouping():
+    a, b = _track(0, 10, 0, True, 20, 20), _track(0, 10, 1, False, 120, 120)
+    for x in (a, b):
+        x["looks"][:] = x["looks"][0]
+    assert len(group([a, b], n=2)) == 2

@@ -7,6 +7,7 @@ export type Moment = {
   alliance: Alliance | null; slot: Slot | null; conf: number | null;
   review?: boolean; shot_id?: string; pts?: Sample[];
   inferred?: boolean; // nobody saw this ball go in; the hive's tip proves it was there
+  tip?: string | null; // id of that tip
 };
 
 export type Patterns = {
@@ -70,6 +71,8 @@ export function applyCorrections(events: Moment[], edits: Corrections): Reviewed
   return events.map(event => {
     const correction = edits[event.id];
     if (event.kind === "tip") return { ...event, slot: null, correction };
+    // Without the tip nothing says these balls were there.
+    if (event.tip && edits[event.tip]?.action === "wrong") return { ...event, correction: { action: "wrong" } };
     if (correction?.action === "assign" || (event.shot_id && credit.has(event.shot_id))) {
       const slot = correction?.action === "assign" ? correction.slot : credit.get(event.shot_id!)!;
       if (slot && event.alliance && sideOf(slot) !== event.alliance) return event;

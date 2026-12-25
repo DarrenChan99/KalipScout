@@ -4,6 +4,7 @@
 
 Every stage saves its own file, so a rerun continues where the last one stopped."""
 import argparse
+import fcntl
 import json
 import re
 import shutil
@@ -29,8 +30,9 @@ IDLE_S = 180.0      # with nothing to do, the cloud computer is given back after
 class NeedsFix(Exception):
     """Something only a person can point at. kind: 'start' or 'field'."""
 
-    def __init__(self, kind, message, t=0.0):
+    def __init__(self, kind, message, t=0.0, start=None):
         super().__init__(message)
+        self.start = start  # the match start, if it was found: the picture and the taps go by it
         self.fix = {"kind": kind, "t": t, "message": message}
 
 
@@ -108,7 +110,7 @@ def match(video, out: Path, start=None, teams=None, corners=None, say=lambda sta
         ref = from_corners(video, start, *corners) if corners else None
         ft = field_track.track(video, start, *(ref or ()), hw=hw)
         if not ft["ok"]:
-            raise NeedsFix("field", "Couldn’t line up the field in this video.", 10.0)
+            raise NeedsFix("field", "Couldn’t line up the field in this video.", 10.0, start)
         np.savez_compressed(fld, **{k: np.array(v) for k, v in ft.items()}, start=start)
     if on_cloud and not det.exists():
         cloud.run(video, start, det, num, model, say)
@@ -132,18 +134,35 @@ def empty(size=(1920, 1080), offset=0.0, **more):
             "shots": [], "robots": [], "flags": [], "events": [], "frames": [], **more}
 
 
+def answers(folder: Path) -> dict:
+    """What a person already told us, with a new answer added."""
+    memo, new = folder / "answers.json", folder / "fix.json"
+    known = json.loads(memo.read_text()) if memo.exists() else {}
+    if new.exists():
+        fix = json.loads(new.read_text())
+        if fix["kind"] == "start":
+            known = {"start": float(fix["video_s"])}
+        elif fix["kind"] == "field":
+            points = np.array(fix["points"], float)
+            if points.shape != (4, 2) or not np.isfinite(points).all():
+                raise ValueError("four corners are needed")
+            known["corners"] = [float(fix["t"]), points.tolist()]
+        write(memo, known)
+        write(folder / "status.json", {"status": "queued"})  # first, so a stop right here doesn't lose the job
+        new.unlink()
+    return known
+
+
 def job(folder: Path, on_cloud=False):
     """One request from the Vision page. Writes status.json as it goes, then result.json."""
-    ask = json.loads((folder / "request.json").read_text())
-    fix = json.loads((folder / "fix.json").read_text()) if (folder / "fix.json").exists() else {}
-    memo = folder / "answers.json"  # what a person already told us
-    known = json.loads(memo.read_text()) if memo.exists() else {}
-    if fix.get("kind") == "start":
-        known["start"] = fix["video_s"]
-    elif fix.get("kind") == "field":
-        known["corners"] = [fix["t"], fix["points"]]
-    write(memo, known)
-    (folder / "fix.json").unlink(missing_ok=True)
+    try:
+        ask = json.loads((folder / "request.json").read_text())
+        known = answers(folder)
+    except (ValueError, KeyError, TypeError) as e:
+        traceback.print_exc()
+        (folder / "fix.json").unlink(missing_ok=True)
+        write(folder / "status.json", {"status": "failed", "error": f"This request can’t be read: {e!r}"})
+        return
     vid, last = youtube_id(ask.get("url") or ""), [0.0, ""]
 
     def say(stage, share):
@@ -166,9 +185,11 @@ def job(folder: Path, on_cloud=False):
             part.replace(folder / "replay.mp4")
         write(folder / "result.json", r)
         write(folder / "status.json", {"status": "done", "progress": 1})
-        video.unlink()  # YouTube plays from YouTube, an upload from its small copy
     except NeedsFix as e:
         w, h, _ = detect.probe(str(video))
+        if e.start is not None:
+            known["start"] = e.start
+            write(folder / "answers.json", known)
         at = known.get("start") or 0.0
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(max(at + e.fix["t"], 0)), "-i", str(video), "-frames:v", "1",
                         str(folder / "frame.jpg")], check=False)
@@ -184,6 +205,11 @@ def job(folder: Path, on_cloud=False):
         why = "Couldn’t get this video from YouTube." if not video.exists() else f"Couldn’t analyze this video: {e}"
         write(folder / "result.json", empty(error=why))
         write(folder / "status.json", {"status": "failed", "error": why})
+    else:
+        try:
+            video.unlink()  # YouTube plays from YouTube, an upload from its small copy
+        except OSError as e:
+            print(f"{video} is done but could not be removed: {e}", flush=True)
 
 
 def waiting(root: Path):
@@ -207,6 +233,11 @@ if __name__ == "__main__":
     if a.cloud and not cloud.available():
         sys.exit("--cloud needs the colab command: see kscout/cloud.py")
     if a.queue:
+        lock = open(a.queue / ".worker.lock", "w")  # held until this process ends, however it ends
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            sys.exit("Another worker already runs this queue.")
         used = None  # when the cloud computer last had work
         try:
             while True:
@@ -237,8 +268,12 @@ if __name__ == "__main__":
             if not src.exists():
                 download(vid, src)
         t0 = time.time()
-        r = match(src, out, a.start, dict(zip(SLOTS, a.teams.split(","))) if a.teams else None,
-                  on_cloud=a.cloud, say=lambda s, p: print(f"{time.time() - t0:5.0f} s  {s}", flush=True) if s != "Finding robots and balls" else None)
+        try:
+            r = match(src, out, a.start, dict(zip(SLOTS, a.teams.split(","))) if a.teams else None,
+                      on_cloud=a.cloud, say=lambda s, p: print(f"{time.time() - t0:5.0f} s  {s}", flush=True) if s != "Finding robots and balls" else None)
+        finally:
+            if a.cloud:
+                cloud.stop()
         write(out / "result.json", r | ({"youtube_id": vid} if vid else {}))
         print(f"{time.time() - t0:.0f} s. Tips red {len(r['tips']['red'])}, blue {len(r['tips']['blue'])}. "
               + ", ".join(f"{k} balls {sum(e['kind'] == 'score' and e['alliance'] == k for e in r['events'])}" for k in ("red", "blue")))

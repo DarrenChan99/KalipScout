@@ -18,25 +18,35 @@ CROP = 126          # px, a multiple of DINOv2's 14 px patch
 
 def probe(video):
     s = json.loads(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                                   "stream=width,height,avg_frame_rate", "-of", "json", video],
+                                   "stream=width,height,avg_frame_rate:stream_side_data=rotation", "-of", "json", video],
                                   capture_output=True, text=True, check=True).stdout)["streams"][0]
     a, b = map(int, s["avg_frame_rate"].split("/"))
-    return s["width"], s["height"], a / b
+    w, h = s["width"], s["height"]
+    if any(round(abs(d.get("rotation", 0))) % 180 == 90 for d in s.get("side_data_list", [])):
+        w, h = h, w  # a phone held upright stores a lying picture; ffmpeg and OpenCV both turn it
+    return w, h, a / b
 
 
 def frames(video, start, seconds, hw=None, every=1):
     """(first frame number, fps, iterator over every nth BGR frame). ffmpeg decodes on the GPU when it can."""
     w, h, fps = probe(video)
     f0 = max(0, round((start - PRE_S) * fps))
-    cmd = ["ffmpeg", "-v", "error", *(["-hwaccel", hw] if hw else []), "-ss", f"{f0 / fps:.4f}", "-t", f"{seconds + PRE_S:.3f}",
+    cmd = lambda hw: ["ffmpeg", "-v", "error", *(["-hwaccel", hw] if hw else []), "-ss", f"{f0 / fps:.4f}", "-t", f"{seconds + PRE_S:.3f}",
            "-i", video, "-an", "-vf", f"select=not(mod(n\\,{every}))", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
     size = w * h * 3
 
     def it():
-        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, bufsize=size * 4)
-        while len(q := p.stdout.read(size)) == size:
-            yield np.frombuffer(q, np.uint8).reshape(h, w, 3)
-        p.wait()
+        sent = 0
+        for way in (hw, None) if hw else (None,):  # a decoder on the GPU may give up halfway: go on without it
+            p, n = subprocess.Popen(cmd(way), stdout=subprocess.PIPE, bufsize=size * 4), 0
+            while len(q := p.stdout.read(size)) == size:
+                n += 1
+                if n > sent:
+                    sent = n
+                    yield np.frombuffer(q, np.uint8).reshape(h, w, 3)
+            if p.wait() == 0:
+                return
+        raise RuntimeError(f"the video could not be read past frame {sent}")
     return f0, fps, it()
 
 

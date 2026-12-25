@@ -1,0 +1,147 @@
+"""Saved detections + tracked field -> the match file the app reads. CPU only and takes seconds, so a rule change
+or a correction never needs the video again.
+    python -m kscout.analyze DET.npz FIELD.npz OUT.json [--video URL_OR_PATH]"""
+import argparse
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+
+from . import camera as C
+from . import events, game, scoring, tracks
+from .shots import box_dist
+
+SLOT = {"red1": "R1", "red2": "R2", "blue1": "B1", "blue2": "B2"}
+PRELOAD = 3          # nectar in each raised cell before the match (10.3.1 B)
+NEAR = 0.6           # a path that passes this close to a robot (in robot heights) started there
+MAX_BACK_S = 0.9     # longest flight that can go unseen
+LATE = 0.3           # robot heights per second: prefer the robot the path meets first
+G_IN = 386.0         # in/s^2
+SURE_CONF = 0.6      # below this an event goes on the "check these" list
+RAN_IN_CONF = 0.35   # a ball counted in the cell that nobody saw fly in
+
+
+def shooter(track, boxes_at, side, fall):
+    """(slot, confidence). Runs the ball's path backwards until it meets a robot. How fast things fall in the picture
+    is known from the camera (`fall`, px/s^2), so a few points are enough to fix the path. Only the hive's own
+    alliance scores in it, so only its robots are candidates."""
+    own = lambda t: {s: b for s, b in boxes_at(t).items() if game.slot_alliance(s) == side}
+    t = np.array([b.t for b in track]) - track[0].t
+    xy = np.array([(b.x, b.y) for b in track])
+    if len(track) >= 2:
+        A = np.c_[np.ones(len(t)), t]
+        drop = np.c_[np.zeros(len(t)), 0.5 * fall * t ** 2]
+        (p0, v), *_ = np.linalg.lstsq(A, xy - drop, rcond=None)
+    else:
+        p0, v = xy[0], np.zeros(2)
+    miss = {}
+    for back in np.arange(0, MAX_BACK_S if len(track) >= 2 else 0.01, 1 / 60):
+        x, y = p0 - v * back + (0, 0.5 * fall * back ** 2)
+        for s, bx in own(track[0].t - back).items():
+            d = box_dist(x, y, bx) / (bx[3] - bx[1]) + back * LATE
+            miss[s] = min(miss.get(s, 9.0), d)
+    if not miss:
+        return None, 0.3
+    order = sorted(miss, key=miss.get)
+    lead = (miss[order[1]] if len(order) > 1 else 2.0) - miss[order[0]]
+    if miss[order[0]] > NEAR:
+        return None, 0.3
+    return order[0], float(np.clip(0.5 + lead, 0.5, 0.95))
+
+
+def robots_at(groups, fps):
+    """boxes_at(t) -> {slot: box} for the nearest frame within a few frames."""
+    index = {s: {round(t * fps): b for x in g for t, b in zip(x["t"], x["box"])} for s, g in groups.items()}
+
+    def at(t):
+        f, out = round(t * fps), {}
+        for s, by in index.items():
+            k = next((f + d for d in (0, -1, 1, -2, 2, -4, 4, -8, 8) if f + d in by), None)
+            if k is not None:
+                out[s] = by[k]
+        return out
+    return at
+
+
+def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", teams: dict | None = None) -> dict:
+    det, ft, teams = dict(det), dict(ft), teams or {}
+    fps, start = float(det["fps"]), float(det["start"])
+    names = json.loads(str(det["names"]))
+    field = scoring.Field(ft)
+    groups = {SLOT[k]: g for k, g in tracks.name(tracks.group(tracks.short_tracks(
+        det, int(next(k for k, v in names.items() if v == "robot")), field))).items() if k in SLOT}
+    at = robots_at(groups, fps)
+    balls = {f: b for f, b in scoring.balls_by_frame(det["det"], fps, start).items() if -1 < b[0].t < game.MATCH_END + 4}
+
+    shots, moments, flags = [], [], []
+    for e in scoring.arrivals(balls, field):
+        P = field.pose(e["t"])
+        x = C.HIVE_X[e["hive"]]
+        a, b = C.project(P, np.array([[x, 72, 40.0], [x, 72, 50.0]]))
+        slot, sure = shooter(e["track"], at, e["hive"], G_IN * abs(a[1] - b[1]) / 10)
+        k = len(shots)
+        shots.append({"id": k, "t": round(e["track"][0].t, 2), "slot": slot, "team": teams.get(slot), "kind": e["kind"],
+                      "ball": "pollen" if e["kind"] == "pollen" else "nectar", "scored": True, "hive": e["hive"],
+                      "period": game.period(e["t"]), "conf": round(min(e["conf"] + 0.2, 1) * sure ** 0.5, 2),
+                      "pts": [[round(b.t, 3), round(b.x), round(b.y)] for b in e["track"]]})
+        moments.append({"id": f"shot-{k}", "shot_id": str(k), "t": round(e["t"], 2), "kind": "score", "alliance": e["hive"],
+                        "slot": slot, "conf": shots[-1]["conf"], "review": sure < SURE_CONF, "pts": shots[-1]["pts"]})
+
+    tips = {s: [{"t": round(t, 2), "period": game.period(t), "conf": 0.95} for t in field.tips[s]] for s in ("red", "blue")}
+    for s, v in tips.items():
+        moments += [{"id": f"tip-{s}-{x['t']}", "t": x["t"], "kind": "tip", "alliance": s, "slot": None, "conf": x["conf"]} for x in v]
+
+    # Balls that are in the cell although nobody saw them arrive: hidden behind the hive, a robot or a spectator.
+    for i, f in enumerate(fl := scoring.fills(balls, field)):
+        first = not any(g["hive"] == f["hive"] for g in fl[:i])
+        for k in range(max(0, f["rest"] - (PRELOAD if first else 0) - f["in"])):
+            moments.append({"id": f"unseen-{f['hive']}-{i}-{k}", "t": round(f["to"] - 0.3, 2), "kind": "score",
+                            "alliance": f["hive"], "slot": None, "conf": RAN_IN_CONF, "review": True})
+
+    robots = []
+    for slot, g in groups.items():
+        side = game.slot_alliance(slot)
+        seq = [(float(t), b, xy) for x in g for t, b, xy in zip(x["t"], x["box"], x["xy"]) if 0 <= t <= game.MATCH_END + 2]
+        samples = events.resample([(t, *np.clip(xy, 0, game.FIELD)) for t, _, xy in seq])
+        mine = [s for s in shots if s["slot"] == slot]
+        n = lambda ball: sum(s["ball"] == ball for s in mine)
+        early = sum(s["period"] == "auto" for s in mine)
+        seen = len({round(s[0] * 5) for s in samples if s[0] <= game.MATCH_END}) / (game.MATCH_END * 5 + 1)
+        boxes, last = [], -1.0
+        for t, b, _ in seq:
+            if t - last >= 0.1:
+                boxes.append([round(t, 2), *(round(float(v)) for v in b)])
+                last = t
+        r = {"slot": slot, "team": teams.get(slot), "alliance": side, "leave": events.leave(samples),
+             "auto_park": events.parked(samples, side, game.AUTO_END), "teleop_park": events.parked(samples, side, game.MATCH_END),
+             "tracked_pct": round(seen, 3), "launched": {"pollen": n("pollen"), "nectar": n("nectar")},
+             "scored": {"pollen": n("pollen"), "nectar": n("nectar")}, "auto_launched": early, "auto_scored": early,
+             "samples": samples, "auto_path": events.auto_path(samples, side), "boxes": boxes}
+        robots.append(r)
+        for kind, t in (("leave", game.AUTO_END), ("teleop_park", game.MATCH_END)):
+            if r[kind]:
+                moments.append({"id": f"{kind}-{slot}", "t": t, "kind": kind.split("_")[-1], "alliance": side, "slot": slot, "conf": 0.8})
+        if seen < 0.7:
+            flags.append({"t": 0, "kind": "low_tracking", "slot": slot, "msg": f"{slot} was followed for {seen:.0%} of the match."})
+
+    frames = []
+    for t in np.arange(field.t[0], field.t[-1], 0.5):
+        P = field.pose(t)
+        px = lambda X: [[round(float(u)), round(float(v))] for u, v in C.project(P, X)]
+        frames.append({"t": round(float(t), 2), "field": px(np.array([[0, 0, 0], [144, 0, 0], [144, 144, 0], [0, 144, 0.]])),
+                       "hives": {s: field.hull(s, t).reshape(-1, 2).round().astype(int).tolist() for s in ("red", "blue")}})
+    w, h = (int(x) for x in det["size"]) if "size" in det else (1920, 1080)
+    return {"schema": 1, "event": event, "match": match, "camera": "auto", "video": video, "video_offset_s": start, "fps": fps,
+            "width": w, "height": h, "processed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "model": "vision-v2",
+            "teams": {s: teams.get(s, "") for s in SLOT.values()}, "tips": tips, "shots": shots, "robots": robots, "flags": flags,
+            "events": sorted(moments, key=lambda m: m["t"]), "frames": frames}
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser()
+    a.add_argument("det"), a.add_argument("field"), a.add_argument("out"), a.add_argument("--video", default="")
+    a = a.parse_args()
+    r = run(np.load(a.det), np.load(a.field, allow_pickle=True), a.video)
+    Path(a.out).write_text(json.dumps(r))
+    print(f"{len(r['shots'])} balls seen going in, tips red {len(r['tips']['red'])} blue {len(r['tips']['blue'])}")

@@ -252,6 +252,7 @@ def look(az: float, elev: float, dist: float, f: float, size: tuple[int, int]) -
 
 SEARCH_W = 160
 VIEWS = [(az, el, d) for az in (0, -20, 20, -40, 40, 180, 160, 200) for el in (4, 12, 22) for d in (150, 260)]
+VIEWS += [(az, el, 260) for az in (0, 90, 180, 270) for el in (40, 62, 88)]  # cameras up high or straight above
 SIZES = (0.09, 0.12, 0.16, 0.21, 0.28)  # width of the two hives together, as a share of the picture
 
 

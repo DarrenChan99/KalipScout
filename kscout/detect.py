@@ -93,7 +93,7 @@ def run(video, out, start, model, seconds=MATCH_S, imgsz=1280):
     if not n:
         raise RuntimeError(f"no frames read from {video}")
     np.savez_compressed(out, det=np.concatenate(det), look=np.concatenate(emb) if emb else np.zeros((0, 384), np.float16),
-                        tint=np.concatenate(tint) if tint else np.zeros((0, 2), np.float32), look_row=np.array(emb_row, int), fps=fps, start=start, f0=f0, n=n, names=json.dumps(yolo.names))
+                        tint=np.concatenate(tint) if tint else np.zeros((0, 2), np.float32), look_row=np.array(emb_row, int), size=probe(video)[:2], fps=fps, start=start, f0=f0, n=n, names=json.dumps(yolo.names))
     return {"frames": n, "seconds": round(time.time() - t0, 1), "device": dev}
 
 

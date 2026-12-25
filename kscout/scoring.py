@@ -58,7 +58,7 @@ class Field:
 def balls_by_frame(det, fps, start) -> dict:
     """det rows: frame, class, confidence, x1, y1, x2, y2."""
     out = {}
-    for f, c, p, x1, y1, x2, y2 in det:
+    for f, c, p, x1, y1, x2, y2 in np.asarray(det).tolist():
         if int(c) in KINDS and p >= MIN_CONF:
             out.setdefault(int(f), []).append(
                 Ball(f / fps - start, (x1 + x2) / 2, (y1 + y2) / 2, max((x2 - x1 + y2 - y1) / 4, 1), KINDS[int(c)], p, "yolo"))

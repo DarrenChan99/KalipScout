@@ -2,6 +2,7 @@
 
 Boxes are linked into short tracks, then the short tracks are grouped into the match's robots by looks, alliance
 color and whether a robot could have driven from one to the next. Two tracks seen together are never one robot."""
+import cv2
 import numpy as np
 
 from . import camera as C
@@ -10,13 +11,19 @@ MIN_CONF = 0.35
 LINK_IOU = 0.3
 NESTED = 0.85        # share of the smaller box inside the bigger one
 GAP_S = 0.4          # a box may vanish this long inside one short track
-MIN_TRACK_S = 0.5
+MIN_TRACK_S = 0.3
 IN_FIELD = 14.0      # in: how far outside the walls a robot's floor point may land from camera error
 BOX_DEPTH = 8.0      # in: the box bottom is the robot's near edge, its middle is about this much farther away
 V_MAX = 120.0        # in/s
 OVERLAP_S = 0.3      # two boxes on one robot may overlap this long while a track hands over
-W_LOOK, W_TINT, W_DRIVE = 1.0, 0.3, 0.3
-MAX_COST = 0.6
+SLACK = 24.0         # in: position jumps this much when a robot comes out from behind another
+W_DRIVE = 2.0
+NEXT_S, NEXT_IN, W_NEXT = 1.5, 30.0, 10.0  # a track that starts where another just ended is likely the same robot
+LEAVE_OUT = 6.0, 6.0, 6.0, 15.0, 15.0, 15.0  # cost of "none of the robots" per round: learn from the sure ones first
+DIMS, TINT = 24, 5.0 # fingerprint size kept, and the weight of the red and blue share in it
+BEAM = 400
+VIEWS = 4
+CROWD_IOU = 0.15     # boxes overlapping more than this may swap robots: end both short tracks there
 START_S = 1.0        # robots seen by now are where they started
 
 
@@ -64,21 +71,27 @@ def short_tracks(d, robot: int, field) -> list[dict]:
         rows = [k for k in rows if (at[k] > -IN_FIELD).all() and (at[k] < 144 + IN_FIELD).all()]
         done += [x for x in live if t - x["t"][-1] > GAP_S]
         live = [x for x in live if t - x["t"][-1] <= GAP_S]
+        if len(rows) > 1:
+            m = iou(det[rows, 3:7], det[rows, 3:7])
+            crowded = {k for i, k in enumerate(rows) if (np.delete(m[i], i) > CROWD_IOU).any()}
+        else:
+            crowded = set()
         free = set(rows)
         if live and rows:
             m = iou(np.array([x["box"][-1] for x in live]), det[rows, 3:7])
             for i, j in sorted(np.argwhere(m > LINK_IOU).tolist(), key=lambda q: -m[q[0], q[1]]):
-                if rows[j] in free and live[i]["t"][-1] < t:
+                # Where two robots meet, boxes can swap. Cut there and let looks decide who came out.
+                if rows[j] in free and live[i]["t"][-1] < t and live[i]["crowded"] == (rows[j] in crowded):
                     _add(live[i], t, det[rows[j]], at[rows[j]], look.get(int(rows[j])), d)
                     free.discard(rows[j])
         for k in free:
-            live.append({"t": [], "box": [], "xy": [], "look": [], "tint": []})
+            live.append({"t": [], "box": [], "xy": [], "look": [], "tint": [], "crowded": k in crowded})
             _add(live[-1], t, det[k], at[k], look.get(int(k)), d)
     out = []
     for x in done + live:
         if x["t"][-1] - x["t"][0] >= MIN_TRACK_S and x["look"]:
-            x["n"] = len(x["look"])
-            x["look"], x["tint"] = np.mean(x["look"], 0), np.mean(x["tint"], 0)
+            x["looks"], x["tints"] = np.array(x.pop("look")), np.array(x.pop("tint"))
+            x["n"], x["tint"] = len(x["looks"]), x["tints"].mean(0)
             out.append(x)
     return sorted(out, key=lambda x: x["t"][0])
 
@@ -89,58 +102,100 @@ def _add(x, t, row, xy, i, d):
         x["look"].append(d["look"][i].astype(float)), x["tint"].append(d["tint"][i])
 
 
-def _cos(a, b):
-    return 1 - float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-9))
-
-
 def _side(tint):
     return float((tint[1] - tint[0]) / (tint.sum() + 0.02))  # -1 red ... +1 blue
 
 
-def _clash(x, group):
-    return any(min(x["t"][-1], g["t"][-1]) - max(x["t"][0], g["t"][0]) > OVERLAP_S for g in group)
+def _features(short):
+    """Every fingerprint of every short track, rescaled so that only what tells this match's robots apart counts.
+
+    Within one short track the robot is the same, so whatever varies there (angle, light, blur) is noise."""
+    X = np.concatenate([np.c_[x["looks"], x["tints"] * TINT] for x in short])
+    who = np.repeat(np.arange(len(short)), [len(x["looks"]) for x in short])
+    X = X - X.mean(0)
+    _, _, V = np.linalg.svd(X, full_matrices=False)
+    X = X @ V[:DIMS].T
+    mean = np.array([X[who == i].mean(0) for i in range(len(short))])
+    W = X - mean[who]
+    S = W.T @ W / max(len(W) - len(short), 1)
+    S += np.eye(len(S)) * np.trace(S) / len(S) * 0.1
+    L = np.linalg.cholesky(np.linalg.inv(S))
+    X = X @ L
+    return [X[who == i] for i in range(len(short))]
 
 
-def _cost(x, group):
-    n = np.array([g["n"] for g in group], float)
-    look = np.average([g["look"] for g in group], 0, n)
-    tint = np.average([g["tint"] for g in group], 0, n)
-    before = max((g for g in group if g["t"][0] <= x["t"][0]), key=lambda g: g["t"][-1], default=None)
-    after = min((g for g in group if g["t"][0] > x["t"][0]), key=lambda g: g["t"][0], default=None)
-    drive = 0.0
-    for a, b in ((before, x), (x, after)):
-        if a and b:
-            gap = max(b["t"][0] - a["t"][-1], 0.1)
-            need = np.linalg.norm(b["xy"][0] - a["xy"][-1]) - 24  # a robot can hide behind another
-            drive = max(drive, need / gap / V_MAX if need > 0 else 0)
-    return W_LOOK * _cos(x["look"], look) + W_TINT * abs(_side(x["tint"]) - _side(tint)) / 2 + W_DRIVE * min(drive, 3)
+def _views(X):
+    """A few typical looks of one robot: its front, back and sides differ more than two robots can."""
+    k = min(VIEWS, max(1, len(X) // 15))
+    if k == 1:
+        return X.mean(0, keepdims=True)
+    _, _, c = cv2.kmeans(X.astype(np.float32), k, None, (3, 30, 0.01), 3, cv2.KMEANS_PP_CENTERS)
+    return c
+
+
+def _drive(a, b):
+    """Cost of the trip from the end of one track to the start of the next. Negative = it carries straight on."""
+    gap = max(b["t"][0] - a["t"][-1], 0.1)
+    far = np.linalg.norm(b["xy"][0] - a["xy"][-1])
+    if gap < NEXT_S and far < NEXT_IN:
+        return -W_NEXT * (1 - gap / NEXT_S) * (1 - far / NEXT_IN)
+    return min(max((far - SLACK) / gap / V_MAX - 0.5, 0) * W_DRIVE, 6.0)
+
+
+def _assign(short, cost, n):
+    """Best robot for every short track, in time order (beam search). -1 = not one of them."""
+    beam = [(0.0, (None,) * n, ())]  # total, last track of each robot, choices
+    for i, x in enumerate(short):
+        new = []
+        for c, last, ch in beam:
+            new.append((c + cost[i, n], last, ch + (-1,)))
+            for k in range(n):
+                p = last[k]
+                if p is not None and short[p]["t"][-1] - x["t"][0] > OVERLAP_S:
+                    continue
+                d = 0 if p is None else _drive(short[p], x)
+                new.append((c + cost[i, k] + d, last[:k] + (i,) + last[k + 1:], ch + (k,)))
+        seen, beam = set(), []
+        for q in sorted(new, key=lambda q: q[0]):
+            if q[1] not in seen:  # same robots in the same places: only the cheapest history matters
+                seen.add(q[1])
+                beam.append(q)
+                if len(beam) == BEAM:
+                    break
+    return beam[0][2]
 
 
 def group(short: list[dict], n: int = 4) -> list[list[dict]]:
-    """Up to n robots. Starts from the moment when the most tracks were in view for the longest."""
+    """Up to n robots, each a list of short tracks in time order."""
     if not short:
         return []
     length = lambda x: x["t"][-1] - x["t"][0]
     # Everyone is parked against a wall when the match starts, so that is the best time to tell robots apart.
-    now = lambda t: sorted((y for y in short if y["t"][0] <= t <= y["t"][-1]), key=length, reverse=True)[:n]
-    best = now(START_S)
+    now = lambda t: sorted((i for i, y in enumerate(short) if y["t"][0] <= t <= y["t"][-1]), key=lambda i: -length(short[i]))[:n]
+    seed = now(START_S)
     for x in short:
         c = now(x["t"][0] + 0.1)
-        if len(c) > len(best):
-            best = c
-    robots = [[x] for x in best]
-    rest = [x for x in short if not any(x is b for b in best)]
-    while rest:
-        # Settle the surest match first; every one makes the robots' looks better known.
-        c = [(min(_cost(x, g) / (1 + min(length(x), 10) / 10) if not _clash(x, g) else np.inf for g in robots), i) for i, x in enumerate(rest)]
-        v, i = min(c)
-        if v > MAX_COST:
-            break
-        x = rest.pop(i)
-        min((g for g in robots if not _clash(x, g)), key=lambda g: _cost(x, g)).append(x)
-    for g in robots:
-        g.sort(key=lambda x: x["t"][0])
-    return robots
+        if len(c) > len(seed):
+            seed = c
+    n = len(seed)
+    F = _features(short)
+    mine = [[i] for i in seed]
+    choice = None
+    for leave_out in LEAVE_OUT:
+        mu = [_views(np.concatenate([F[i] for i in g])) for g in mine]
+        cost = np.zeros((len(short), n + 1))
+        for i, f in enumerate(F):
+            d = np.stack([((f[:, None] - m[None]) ** 2).sum(2).min(1) for m in mu], 1) / 2
+            d = np.minimum(d - d.min(1, keepdims=True), 8).mean(0)  # how much worse than the best robot
+            cost[i, :n] = d * (1 + min(len(f), 60) / 10)
+            cost[i, n] = leave_out * (1 + min(len(f), 60) / 10)
+        for k, i in enumerate(seed):  # the seeds define the robots
+            cost[i] = 1e6
+            cost[i, k] = 0
+        new = _assign(short, cost, n)
+        choice = new
+        mine = [[i for i, c in enumerate(choice) if c == k] for k in range(n)]
+    return [[short[i] for i in g] for g in mine]
 
 
 def name(robots) -> dict:

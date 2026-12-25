@@ -6,10 +6,11 @@ from kscout.tracks import group, name
 
 def _track(t0, t1, look, red, x0, x1):
     t = np.arange(t0, t1, 0.1)
-    v = np.zeros(8)
-    v[look] = 1
+    v = np.random.default_rng(int(t0 * 10) + look).normal(0, 0.1, (10, 8))  # ten views of one robot
+    v[:, look] += 1
     return {"t": list(t), "xy": list(np.c_[np.linspace(x0, x1, len(t)), np.full(len(t), 50.0)]),
-            "look": v, "tint": np.array([0.1, 0.0] if red else [0.0, 0.1]), "n": 10}
+            "looks": v, "tints": np.zeros((10, 2)),
+            "tint": np.array([0.1, 0.0] if red else [0.0, 0.1]), "n": 10}
 
 
 def test_a_robot_keeps_its_identity_after_it_was_hidden():

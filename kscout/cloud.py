@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 PIECE = 50_000_000   # bytes per upload
 POLL_S = 6.0
 TRIES = 3
-QUIET_S = 300.0      # no progress for this long = the computer is gone or stuck
+QUIET_S = 300.0      # no progress for this long = the computer is gone or stuck. Time this Mac sleeps does not count.
 
 
 class Busy(Exception):
@@ -107,7 +107,7 @@ def _ready(model, gpu, say):
             raise Busy("No free cloud GPU right now.")
     say("Setting up the cloud computer", 0.22)
     with tempfile.TemporaryDirectory() as tmp:
-        with tarfile.open(Path(tmp) / "code.tar", "w") as t:
+        with tarfile.open(Path(tmp) / "code.tar", "w", dereference=True) as t:  # the model may be a link
             for f in files:
                 t.add(f, "model.pt" if f == Path(model) else f"kscout/{f.name}")
         _send(Path(tmp) / "code.tar", "/content/code.tar")
@@ -116,9 +116,9 @@ import subprocess, json
 subprocess.run('mkdir -p /content/app && tar xf /content/code.tar -C /content/app', shell=True, check=True)
 subprocess.Popen('pip -q install ultralytics easyocr && echo {version} | tr -d "\\n" > /content/version', shell=True, start_new_session=True)
 print('KSCOUT 0')""")
-    t0 = time.time()
+    t0 = time.monotonic()
     while _python(look) != version:
-        if time.time() - t0 > 600:
+        if time.monotonic() - t0 > 600:
             raise Lost("setup did not finish")
         time.sleep(POLL_S)
 
@@ -153,22 +153,22 @@ import subprocess, sys
 open('/content/work.py', 'w').write({work!r})
 subprocess.Popen([sys.executable, '/content/work.py'], stdout=open('/content/work.log', 'w'), stderr=subprocess.STDOUT, start_new_session=True)
 print('KSCOUT 0')""")
-    last, moved = None, time.time()
+    last, moved = None, time.monotonic()
     while True:
         time.sleep(POLL_S)
         try:
             now = _python("import os, json; print('KSCOUT', open('/content/now').read() if os.path.exists('/content/now') else '{}')")
         except Lost:  # a busy computer answers late; only a long silence means it is gone
-            if time.time() - moved > QUIET_S:
+            if time.monotonic() - moved > QUIET_S:
                 raise
             continue
         if now != last:
-            last, moved = now, time.time()
+            last, moved = now, time.monotonic()
         if now.get("error"):
             raise RuntimeError(now["error"])
         if now.get("done"):
             break
-        if time.time() - moved > QUIET_S:
+        if time.monotonic() - moved > QUIET_S:
             raise Lost("no progress")
         say("Reading team numbers" if now.get("reading") else "Finding robots and balls", 0.85 if now.get("reading") else 0.3 + 0.5 * now.get("share", 0))
     if now["numbers"]:

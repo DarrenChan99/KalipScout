@@ -10,7 +10,7 @@ from . import detect
 
 WORK_W = 960          # px: feature matching runs at this width
 MIN_INLIERS = 25
-GOOD_FIT, MIN_FIT = 0.5, 0.45  # agreement(): stop searching / give up. Right answers score 0.5+, wrong ones 0.40-
+GOOD_FIT, MIN_FIT = 0.65, 0.5  # agreement(): stop searching / give up. On 21 matches right answers scored 0.56+, the wrong one 0.42
 STEP_S = 0.5
 HOLD_S = 1.0          # a hive state shorter than this is a wobble or something passing in front
 SURE = 1.0            # px at 1920 wide: how much better one state must fit to count as a reading

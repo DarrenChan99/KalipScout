@@ -106,19 +106,22 @@ def draw(img: np.ndarray, P: np.ndarray, red_up: str = "aud", blue_up: str = "fa
 FLOWERS = ((48.0, F - 2), (2.0, 48.0), (F - 2, 96.0), (96.0, 2.0))  # manual Figure 9-17; posts stand just inside the wall
 FLOWER_TOP = 19.0
 TUBE_MAX = 26    # px at 1920 wide: thickest a hive edge gets
+TUBE_MIN = 28    # how much redder (bluer) than its surroundings, 0-255
 SNAP_MAX = 40.0  # px at 1920 wide: farther than this from its color, an edge point is treated as hidden
 
 
 def color_dist(img: np.ndarray) -> dict[str, np.ndarray]:
     """Distance (px) from every pixel to the nearest hive-red, hive-blue and flower-green pixel."""
+    # Hive edges are thin tubes, so look for lines redder (bluer) than what is right beside them. A fixed color range
+    # loses red tubes against a magenta wall and keeps shirts, banners and scoreboard graphics.
+    b, g, r = (c.astype(np.int16) for c in cv2.split(img))
+    k = cv2.getStructuringElement(cv2.MORPH_RECT, (max(3, img.shape[1] * TUBE_MAX // 1920) | 1,) * 2)
+    m = {}
+    for c, more in (("red", r - np.maximum(g, b)), ("blue", b - np.maximum(r, g * 9 // 10))):
+        more = np.clip(more, 0, 255).astype(np.uint8)
+        m[c] = cv2.subtract(more, cv2.morphologyEx(more, cv2.MORPH_OPEN, k)) > TUBE_MIN
     h, s, v = cv2.split(cv2.cvtColor(img, cv2.COLOR_BGR2HSV))
-    m = {"red": ((h < 8) | (h > 172)) & (s > 150) & (v > 90), "blue": (h > 105) & (h < 125) & (s > 140) & (v > 60),
-         "green": (h > 45) & (h < 85) & (s > 110) & (v > 50)}
-    # Hive edges are thin tubes. Drop thick patches of the same color: shirts, banners, scoreboard graphics.
-    k = cv2.getStructuringElement(cv2.MORPH_RECT, (max(3, img.shape[1] * TUBE_MAX // 1920),) * 2)
-    for c in ("red", "blue"):
-        x = m[c].astype(np.uint8)
-        m[c] = (x & ~cv2.dilate(cv2.morphologyEx(x, cv2.MORPH_OPEN, k), k)).astype(bool)
+    m["green"] = (h > 45) & (h < 85) & (s > 110) & (v > 50)
     return {k: cv2.distanceTransform((~x).astype(np.uint8), cv2.DIST_L2, 5) for k, x in m.items()}
 
 
@@ -155,12 +158,16 @@ def hive_span(P: np.ndarray) -> float:
 
 def agreement(P: np.ndarray, red_up: str, blue_up: str, dist: dict) -> float:
     """0-1: do the hives in the picture and in the model cover each other? Model points must land on their color,
-    and the thin red and blue edges in the picture must be explained by the model. A shrunken model fails the second."""
-    tol = 0.03 * hive_span(P)
+    and the thin red and blue edges around the hives must be explained by the model. A shrunken model fails the second."""
+    span = hive_span(P)
+    tol = 0.03 * span
     h, w = dist["red"].shape
     on, near = [], []
-    for k, X in _model(red_up, blue_up)[:2]:
-        q = project(P, X)
+    model = [(k, project(P, X)) for k, X in _model(red_up, blue_up)]
+    hive = np.concatenate([q for _, q in model[:2]])
+    x0, y0 = np.clip(((hive.min(0) - span / 2) / 4).astype(int), 0, (w // 4, h // 4))
+    x1, y1 = np.clip(((hive.max(0) + span / 2) / 4).astype(int), 0, (w // 4, h // 4))
+    for k, q in model[:2]:
         on.append(_sample(dist[k], q, tol * 4) < tol)
         img = np.full((h // 4, w // 4), 255, np.uint8)
         for u, v in np.round(q / 4).astype(int):
@@ -168,9 +175,13 @@ def agreement(P: np.ndarray, red_up: str, blue_up: str, dist: dict) -> float:
                 img[v, u] = 0
         gap = cv2.distanceTransform(img, cv2.DIST_L2, 5)
         ys, xs = np.nonzero(dist[k][::4, ::4][:h // 4, :w // 4] < 1)
-        near.append(gap[ys, xs] < 2 * tol / 4 + 1)
+        here = (xs >= x0) & (xs < x1) & (ys >= y0) & (ys < y1)  # shirts elsewhere in the room say nothing
+        near.append(gap[ys, xs][here] < 2 * tol / 4 + 1)
     a, b = np.concatenate(on).mean(), np.concatenate(near).mean() if sum(map(len, near)) else 0.0
-    return float(2 * a * b / (a + b)) if a + b else 0.0
+    q = model[2][1]
+    q = q[(q[:, 0] >= 0) & (q[:, 0] < w) & (q[:, 1] >= 0) & (q[:, 1] < h)]
+    flowers = (_sample(dist["green"], q, tol * 4) < tol).mean() if len(q) else 0.0
+    return float((2 * a * b / (a + b) if a + b else 0.0) * 0.75 + flowers * 0.25)
 
 
 def refine(P: np.ndarray, img: np.ndarray, dist: dict | None = None, iters: int = 25):

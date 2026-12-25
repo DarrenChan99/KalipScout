@@ -8,6 +8,7 @@ from . import camera as C
 
 MIN_CONF = 0.35
 LINK_IOU = 0.3
+NESTED = 0.85        # share of the smaller box inside the bigger one
 GAP_S = 0.4          # a box may vanish this long inside one short track
 MIN_TRACK_S = 0.5
 IN_FIELD = 14.0      # in: how far outside the walls a robot's floor point may land from camera error
@@ -26,25 +27,40 @@ def iou(a, b):
     return x * y / (area(a)[:, None] + area(b)[None] - x * y + 1e-6)
 
 
-def floor(field, t, box):
-    """Field position (in) of the robot in a box."""
-    P = field.pose(t)
-    p = C.floor_xy(P, np.array([[(box[0] + box[2]) / 2, box[3]]]))[0]
-    eye = -np.linalg.solve(P[:, :3], P[:, 3])[:2]
-    d = p - eye
-    return p + d / np.linalg.norm(d) * BOX_DEPTH
+def floor(P, boxes):
+    """Field positions (in) of the robots in these boxes, seen by camera P."""
+    p = C.floor_xy(P, np.c_[(boxes[:, 0] + boxes[:, 2]) / 2, boxes[:, 3]])
+    d = p + np.linalg.solve(P[:, :3], P[:, 3])[:2]  # from the camera to the robot
+    return p + d / np.linalg.norm(d, axis=1, keepdims=True) * BOX_DEPTH
+
+
+def one_box_each(rows, box, conf):
+    """Drop a box that lies inside a surer one: a robot half hidden by the wall is often boxed twice."""
+    out = []
+    for k in sorted(rows, key=lambda k: -conf[k]):
+        a = box[k]
+        for o in out:
+            b = box[o]
+            both = max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+            if both > NESTED * min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1])):
+                break
+        else:
+            out.append(k)
+    return out
 
 
 def short_tracks(d, robot: int, field) -> list[dict]:
+    d = dict(d)  # an open .npz unpacks an array again every time it is read
     fps, off = float(d["fps"]), float(d["start"])
     det = d["det"]
     keep = np.flatnonzero((det[:, 1] == robot) & (det[:, 2] >= MIN_CONF))
     look = {int(r): i for i, r in enumerate(d["look_row"])}
     live, done = [], []
-    for f in np.unique(det[keep, 0]):
+    fs, first = np.unique(det[keep, 0], return_index=True)
+    for f, rows in zip(fs, np.split(keep, first[1:])):
         t = f / fps - off
-        rows = [k for k in keep[np.searchsorted(det[keep, 0], f):np.searchsorted(det[keep, 0], f, "right")]]
-        at = {k: floor(field, t, det[k, 3:7]) for k in rows}
+        rows = one_box_each(rows, det[:, 3:7], det[:, 2])
+        at = dict(zip(rows, floor(field.pose(t), det[rows, 3:7])))
         rows = [k for k in rows if (at[k] > -IN_FIELD).all() and (at[k] < 144 + IN_FIELD).all()]
         done += [x for x in live if t - x["t"][-1] > GAP_S]
         live = [x for x in live if t - x["t"][-1] <= GAP_S]

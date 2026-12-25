@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isBlobUrl, isOffline, isYoutube, parseFix, parseJob, parseTaps, practiceSlug, workerState } from "../lib/jobs.ts";
+import { isBlobUrl, isOffline, isYoutube, parseFix, parseJob, parsePicks, parseTaps, practiceSlug, workerState } from "../lib/jobs.ts";
 
 const m = (over = {}) => ({ match: "Q12", start_s: 61.5, teams: [1, 2, 3, 4], ...over });
 
@@ -92,4 +92,15 @@ test("an answer to a vision question is complete or refused", () => {
   for (const bad of [null, {}, { kind: "field" }, { kind: "field", video_s: 45, t: 10, points: corners.slice(1) },
     { kind: "field", video_s: 45, t: 10, points: [...corners.slice(1), [1, -5]] }, { kind: "start", video_s: NaN, t: 0, points: [] }, { kind: "robot", video_s: 1, t: 0, points: [] }])
     assert.equal(parseFix(bad), null);
+});
+
+test("a livestream's event answer is a clean code or a plain no", () => {
+  assert.deepEqual(parseFix({ kind: "event", event: " usutsaq " }), { kind: "event", event: "USUTSAQ" });
+  assert.deepEqual(parseFix({ kind: "event", event: null }), { kind: "event", event: null });
+  for (const event of ["", undefined, 7, "../teams/1", "A".repeat(17)]) assert.equal(parseFix({ kind: "event", event }), null);
+});
+
+test("picked matches are places in the list, each once, in playing order", () => {
+  assert.deepEqual(parsePicks([5, 0, 5], 6), [0, 5]);
+  for (const bad of [null, [], [6], [-1], [1.5], ["1"], { 0: 1 }]) assert.equal(parsePicks(bad, 6), null);
 });

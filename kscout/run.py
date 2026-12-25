@@ -17,18 +17,20 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import analyze, camera, cloud, detect, field_track, game
+from . import analyze, camera, cloud, detect, field_track, game, stream
 from . import start as match_start
+from .video import SECTION_PAD
 
 MODEL = Path(__file__).resolve().parent.parent / "models" / "round3.pt"
 SLOTS = ("R1", "R2", "B1", "B2")
 WAIT_S = 3.0
 BUSY_S = 300.0      # between tries for a free cloud GPU
+PIECE_TRIES, RETRY_S = 4, 10.0
 IDLE_S = 180.0      # with nothing to do, the cloud computer is given back after this long
 
 
 class NeedsFix(Exception):
-    """Something only a person can point at. kind: 'start' or 'field'."""
+    """Something only a person can tell. kind: 'start', 'field' or, for a livestream, 'event'."""
 
     def __init__(self, kind, message, t=0.0, start=None):
         super().__init__(message)
@@ -44,16 +46,48 @@ def youtube_id(link):
 def write(path, data):
     """In one step, so the web page never reads half a file."""
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data))
+    tmp.write_text(json.dumps(data, default=float))  # numpy numbers too
     tmp.replace(path)
 
 
-def download(vid, out):
+def yt_dlp(vid, out, *options):
     # YouTube refuses an old yt-dlp, or one without its [default] extras, partway through with "403 Forbidden"
     tool = ["uvx", "--refresh-package", "yt-dlp", "--from", "yt-dlp[default]", "yt-dlp"] if shutil.which("uvx") else [sys.executable, "-m", "yt_dlp"]
-    subprocess.run([*tool, "-q", "--no-warnings", "--no-playlist", "-f",
-                    "bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]/bv*[height<=1080]+ba", "--merge-output-format", "mp4",
-                    "-o", str(out), "--", f"https://www.youtube.com/watch?v={vid}"], check=True)
+    subprocess.run([*tool, "-q", "--no-warnings", "--no-playlist", *options, "-o", str(out), "--", f"https://www.youtube.com/watch?v={vid}"], check=True)
+
+
+def length(video) -> float:
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "csv=p=0", str(video)],
+                       capture_output=True, text=True)
+    try:
+        return float(r.stdout.strip().strip(","))
+    except ValueError:
+        return 0.0
+
+
+def download(vid, out, section=None, stream_s=None):
+    """section: only the match that starts at this second of a stream (stream_s long), with a few seconds around it."""
+    options = ["-f", "bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]/bv*[height<=1080]+ba", "--merge-output-format", "mp4"]
+    if section is None:
+        return yt_dlp(vid, out, *options)
+    a, b = max(section - SECTION_PAD, 0), min(section + game.MATCH_END + SECTION_PAD, stream_s or float("inf"))
+    options += ["--download-sections", f"*{a}-{b}", "--force-keyframes-at-cuts"]  # else the start would be off by up to a keyframe
+    if sys.platform == "darwin":  # the exact cut re-encodes the piece: on the video chip, or it takes five cores
+        options += ["--downloader-args", "ffmpeg_i:-hwaccel videotoolbox", "--downloader-args", "ffmpeg_o:-c:v h264_videotoolbox -b:v 6M"]
+    piece = out.with_name("piece.mp4")
+    for k in range(PIECE_TRIES):  # YouTube refuses about one piece in three, and most of those work the next time
+        time.sleep(k * RETRY_S)
+        piece.unlink(missing_ok=True)
+        try:
+            yt_dlp(vid, piece, *options)
+        except subprocess.CalledProcessError as e:
+            print(f"piece at {a:.0f} s, try {k + 1}: {e}", file=sys.stderr, flush=True)
+            continue
+        if length(piece) >= b - a - 1:
+            piece.replace(out)
+            return
+        print(f"piece at {a:.0f} s, try {k + 1}: only {length(piece):.0f} of {b - a:.0f} s", file=sys.stderr, flush=True)
+    raise RuntimeError("YouTube didn’t give the whole match")
 
 
 def plates(video, det, out):
@@ -147,10 +181,78 @@ def answers(folder: Path) -> dict:
             if points.shape != (4, 2) or not np.isfinite(points).all():
                 raise ValueError("four corners are needed")
             known["corners"] = [float(fix["t"]), points.tolist()]
+        elif fix["kind"] == "event":
+            if fix["event"] is not None and not re.fullmatch(r"[A-Z0-9-]{1,16}", fix["event"]):
+                raise ValueError("not an event code")
+            known["event"] = fix["event"]
         write(memo, known)
         write(folder / "status.json", {"status": "queued"})  # first, so a stop right here doesn't lose the job
         new.unlink()
     return known
+
+
+def which_event(vid, known) -> dict | None:
+    """The event a stream shows: what a person said, else what FTCScout says. None: it has no official schedule."""
+    if "event" in known:
+        if known["event"] is None:
+            return None
+        if e := stream.event(known["event"]):
+            return e
+        raise NeedsFix("event", f"FTCScout has no event {known['event']}. Check the code.")
+    got = stream.events_showing(vid)
+    if len(got) == 1:
+        return got[0]
+    raise NeedsFix("event", "FTCScout lists this stream for " + ", ".join(e["code"] for e in got) + ". Which one is it?" if got else
+                   "FTCScout doesn’t list this stream for any event. Which event is it?")
+
+
+def list_matches(folder: Path, vid, known, say):
+    """A livestream -> result.json with every match in it. Only small preview pictures are fetched, or the sound without those."""
+    work, meta, out = folder / "work", {}, {"youtube_id": vid, "matches": []}
+    try:
+        say("Looking up the event", 0.02)
+        meta = stream.info(f"https://www.youtube.com/watch?v={vid}")
+        out |= {"title": meta["title"], "duration_s": meta.get("duration")}
+        if not meta.get("duration") or meta.get("is_live"):
+            raise ValueError("it has to be over first")
+        e = which_event(vid, known)
+        official = stream.official(e["code"]) if e else []
+        work.mkdir(exist_ok=True)
+        say("Getting the preview pictures", 0.1)
+        sheets = stream.fetch_sheets(meta, work / "sheets") if any(f["format_id"].startswith("sb") for f in meta["formats"]) else None
+        say("Reading the scoreboard", 0.4)
+        found = stream.find(None, sheets, official, meta["duration"])
+        if not found:  # no scoreboard in the picture: listen for the field's sounds
+            audio = work / "audio.m4a"
+            say("Getting the sound", 0.6)
+            if not audio.exists():
+                yt_dlp(vid, audio, "-f", "139/249/wa")
+            say("Listening for matches", 0.8)
+            found = stream.find(audio, None, official, meta["duration"])
+        shown, have = stream.during(found, official, meta["duration"]), {m["id"] for m in found}
+        out |= {"matches": found if official else [m | {"extra": None} for m in found], "official": len(shown),
+                "event": e and {"code": e["code"], "name": e["name"]},
+                "missing": [stream.label(m) for m in shown if m["id"] not in have]}
+        write(folder / "result.json", out)
+        write(folder / "status.json", {"status": "done", "progress": 1, "title": e["name"] if e else meta["title"], "found": sum(m["extra"] != "started again" for m in found)})
+    except NeedsFix as x:
+        write(folder / "result.json", out | {"fix": x.fix})
+        write(folder / "status.json", {"status": "needs-input", "stage": str(x), "title": meta["title"]})
+        return
+    except Exception as x:  # noqa: BLE001 - one bad stream must not stop the queue
+        traceback.print_exc()
+        write(folder / "status.json", {"status": "failed", "error": f"Couldn’t list the matches in this stream: {x}" if meta else "Couldn’t get this stream from YouTube."})
+    shutil.rmtree(work, ignore_errors=True)
+
+
+def against_official(r, ask):
+    """stream.check for a match from a livestream; None when the official result can't be had now."""
+    try:
+        theirs = next(m for m in stream.official(ask["event"]) if m["id"] == ask["official"])
+        return stream.check(r, theirs)
+    except Exception:  # noqa: BLE001 - our own result must not be lost over this
+        traceback.print_exc()
+        return None
 
 
 def job(folder: Path, on_cloud=False):
@@ -158,6 +260,10 @@ def job(folder: Path, on_cloud=False):
     try:
         ask = json.loads((folder / "request.json").read_text())
         known = answers(folder)
+        section = ask.get("section")  # this match's start in a long stream, in seconds
+        if section is not None:
+            section = float(section)
+            known["start"] = min(section, SECTION_PAD)  # in the piece that download() cuts out
     except (ValueError, KeyError, TypeError) as e:
         traceback.print_exc()
         (folder / "fix.json").unlink(missing_ok=True)
@@ -170,13 +276,19 @@ def job(folder: Path, on_cloud=False):
             last[:] = time.time(), stage
             write(folder / "status.json", {"status": "processing", "stage": stage, "progress": round(share, 2)})
 
+    if ask.get("kind") == "stream":
+        return list_matches(folder, vid, known, say)
+    here = {} if section is None else {"video_offset_s": section, "video_from_s": section - known["start"]}  # the page plays the whole stream
     video = folder / ("youtube.mp4" if vid else "original")
     try:
         if vid and not video.exists():
             write(folder / "status.json", {"status": "fetching", "stage": "Getting the video", "progress": 0.01})
-            download(vid, video)
-        r = match(video, folder / "work", known.get("start"), corners=known.get("corners"), say=say, on_cloud=on_cloud)
-        r |= {"youtube_id": vid} if vid else {}
+            download(vid, video, section, ask.get("stream_s"))
+        r = match(video, folder / "work", known.get("start"), ask.get("teams"), corners=known.get("corners"), say=say, on_cloud=on_cloud)
+        r |= ({"youtube_id": vid} if vid else {}) | here
+        if ask.get("official") is not None:  # after the counting, so the official score can't influence it
+            say("Comparing with the official result", 0.98)
+            r["check"] = against_official(r, ask)
         if not vid:  # an upload needs something to play: a small copy
             say("Making the replay", 0.97)
             part = folder / "replay.part.mp4"
@@ -184,7 +296,7 @@ def job(folder: Path, on_cloud=False):
                             "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", str(part)], check=True)
             part.replace(folder / "replay.mp4")
         write(folder / "result.json", r)
-        write(folder / "status.json", {"status": "done", "progress": 1})
+        write(folder / "status.json", {"status": "done", "progress": 1} | ({"differ": len(r["check"]["differ"])} if r.get("check") else {}))
     except NeedsFix as e:
         w, h, _ = detect.probe(str(video))
         if e.start is not None:
@@ -195,7 +307,7 @@ def job(folder: Path, on_cloud=False):
                         str(folder / "frame.jpg")], check=False)
         if not vid and not (folder / "replay.mp4").exists():
             (folder / "replay.mp4").symlink_to(video.name)
-        write(folder / "result.json", empty((w, h), at, fix=e.fix, **({"youtube_id": vid} if vid else {})))
+        write(folder / "result.json", empty((w, h), at, fix=e.fix, **({"youtube_id": vid} if vid else {})) | here)
         write(folder / "status.json", {"status": "needs-input", "stage": str(e)})
     except cloud.Busy as e:  # not the video's fault: it keeps its place
         write(folder / "status.json", {"status": "queued", "stage": str(e)})

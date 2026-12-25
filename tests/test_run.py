@@ -75,3 +75,115 @@ def test_a_video_that_cannot_be_decoded_is_an_error(tmp_path):
     bad.unlink()
     with pytest.raises(RuntimeError):
         list(frames)
+
+
+# --- livestreams
+
+VID = "cqFq4RJTydw"
+
+
+@pytest.fixture
+def live(tmp_path, monkeypatch):
+    """A livestream job where YouTube, FTCScout and the listening are stood in for."""
+    (tmp_path / "request.json").write_text(json.dumps({"source": "youtube", "kind": "stream", "url": f"https://www.youtube.com/watch?v={VID}"}))
+    played = [{"id": 1, "tournamentLevel": "Quals", "series": 0}, {"id": 2, "tournamentLevel": "Quals", "series": 0}]
+    monkeypatch.setattr(run.stream, "info", lambda url: {"title": "Day 1", "duration": 9000, "webpage_url": url, "formats": []})
+    monkeypatch.setattr(run.stream, "events_showing", lambda vid: [])
+    monkeypatch.setattr(run.stream, "event", lambda code: {"code": code, "name": "Beehive"} if code == "USUTSAQ" else None)
+    monkeypatch.setattr(run.stream, "official", lambda code: played)
+    monkeypatch.setattr(run, "yt_dlp", lambda vid, out, *o: out.write_text("sound"))
+    monkeypatch.setattr(run.stream, "during", lambda found, official, s: official)
+    monkeypatch.setattr(run.stream, "find", lambda audio, sheets, official, s: audio and [  # no scoreboard: only the sound helps
+        {"start": np.float32(1442.5), "match": "Q1" if official else None, "id": 1 if official else None, "extra": None if official else "not on the schedule"}])
+    return tmp_path
+
+
+def answer(folder, event):
+    (folder / "fix.json").write_text(json.dumps({"kind": "event", "event": event}))
+    run.job(folder)
+    return json.loads((folder / "result.json").read_text())
+
+
+def test_an_unlisted_stream_asks_for_its_event_until_the_code_is_right(live):
+    run.job(live)
+    assert status(live) == "needs-input" and json.loads((live / "result.json").read_text())["fix"]["kind"] == "event"
+    assert "NOPE" in answer(live, "NOPE")["fix"]["message"] and status(live) == "needs-input"
+    got = answer(live, "USUTSAQ")
+    assert status(live) == "done" and got["event"] == {"code": "USUTSAQ", "name": "Beehive"}
+    assert got["matches"][0]["start"] == 1442.5 and got["missing"] == ["Q2"] and "fix" not in got
+    assert not (live / "work").exists()  # hours of sound are not kept
+
+
+def test_a_stream_without_a_schedule_still_gives_a_list(live):
+    run.job(live)
+    got = answer(live, None)
+    assert status(live) == "done" and got["event"] is None
+    assert [m["extra"] for m in got["matches"]] == [None]  # nothing to be "not on the schedule" of
+
+
+def test_an_event_code_never_reaches_a_web_address_unchecked(live):
+    (live / "fix.json").write_text(json.dumps({"kind": "event", "event": "../teams/1"}))
+    run.job(live)
+    assert status(live) == "failed"
+
+
+@pytest.mark.parametrize("section, start, first", [(8840.5, 10.0, 8830.5), (4.0, 4.0, 0.0)])
+def test_a_match_from_a_stream_uses_only_its_section_and_the_known_start_and_teams(tmp_path, monkeypatch, section, start, first):
+    teams = {"R1": "36546", "B2": "32272"}
+    (tmp_path / "request.json").write_text(json.dumps({"source": "youtube", "url": f"https://www.youtube.com/watch?v={VID}", "section": section,
+                                                       "teams": teams, "event": "USUTSAQ", "official": 12}))
+    asked, used = [], {}
+
+    def fetch(vid, out, *options):
+        asked.extend(options)
+        out.write_text("clip")
+
+    def match(video, out, start=None, teams=None, **more):
+        used.update(start=start, teams=teams)
+        return {"video_offset_s": start, "tips": {}}
+    monkeypatch.setattr(run, "yt_dlp", fetch)
+    monkeypatch.setattr(run, "length", lambda p: 999.0)
+    monkeypatch.setattr(run, "match", match)
+    monkeypatch.setattr(run.stream, "official", lambda code: [{"id": 11}, {"id": 12}])
+    monkeypatch.setattr(run.stream, "check", lambda ours, theirs: {"differ": [theirs["id"]]})
+    run.job(tmp_path)
+    assert [float(x) for x in asked[asked.index("--download-sections") + 1][1:].split("-")] == [first, section + 168]
+    assert used == {"start": start, "teams": teams}
+    got = json.loads((tmp_path / "result.json").read_text())
+    assert (got["video_offset_s"], got["video_from_s"]) == (section, first)  # the page plays the whole stream
+    assert got["check"] == {"differ": [12]} and json.loads((tmp_path / "status.json").read_text())["differ"] == 1
+
+
+def test_a_result_survives_when_the_official_one_cannot_be_had(tmp_path, monkeypatch):
+    (tmp_path / "request.json").write_text(json.dumps({"source": "youtube", "url": f"https://youtu.be/{VID}", "section": 100, "event": "X", "official": 1}))
+    (tmp_path / "youtube.mp4").write_text("clip")
+
+    def down(code):
+        raise OSError
+    monkeypatch.setattr(run, "match", lambda *a, **k: {"tips": "real"})
+    monkeypatch.setattr(run.stream, "official", down)
+    run.job(tmp_path)
+    got = json.loads((tmp_path / "result.json").read_text())
+    assert status(tmp_path) == "done" and got["tips"] == "real" and got["check"] is None
+
+
+def test_a_piece_of_a_stream_is_tried_again_until_it_is_whole(tmp_path, monkeypatch):
+    tries = iter(["refused", 60.0, 178.0])
+    monkeypatch.setattr(run, "RETRY_S", 0)
+    monkeypatch.setattr(run, "length", lambda p: float(p.read_text()))
+
+    def fetch(vid, out, *options):
+        got = next(tries)
+        if got == "refused":
+            raise subprocess.CalledProcessError(8, "yt-dlp")
+        out.write_text(str(got))
+    monkeypatch.setattr(run, "yt_dlp", fetch)
+    run.download(VID, tmp_path / "youtube.mp4", 500.0)
+    assert (tmp_path / "youtube.mp4").read_text() == "178.0"
+    # Never whole: nothing is left behind that a later try would take for the match. A stream may end early, though.
+    tries = iter([60.0] * run.PIECE_TRIES + [100.0])
+    with pytest.raises(RuntimeError):
+        run.download(VID, tmp_path / "other.mp4", 500.0)
+    assert not (tmp_path / "other.mp4").exists()
+    run.download(VID, tmp_path / "last.mp4", 500.0, stream_s=590.0)
+    assert (tmp_path / "last.mp4").exists()

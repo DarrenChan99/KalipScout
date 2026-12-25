@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyCorrections, likely, running, needsCheck, trail, type Moment, type Reviewed } from "../lib/vision.ts";
+import { applyCorrections, covers, likely, marks, matchJob, newest, running, needsCheck, subject, told, trail,
+  type Moment, type Reviewed, type StreamMatch, type StreamResult, type VideoJob } from "../lib/vision.ts";
 import type { Slot } from "../lib/types.ts";
 
 const events: Moment[] = [
@@ -78,4 +79,51 @@ test("rejecting a tip takes the hidden balls it stood for with it", () => {
   const left = running(applyCorrections([tip, ball("a","tip-red-9"), ball("b","tip-red-50"), ball("c",null)], { "tip-red-9":{ action:"wrong" } }), 60);
   assert.deepEqual(left("red","score").map(e => e.id), ["b","c"]);
   assert.equal(left("red","tip").length, 0);
+});
+
+const found = (more: Partial<StreamMatch> = {}): StreamMatch =>
+  ({ start:8840.5, match:"Q12", id:12, teams:[36546,20515,0,32272], extra:null, named_by:"teams", stopped:false, ...more });
+const streamJob: VideoJob = { id:"s1", title:"Livestream", status:"done", source:"youtube", kind:"stream", url:"https://www.youtube.com/watch?v=cqFq4RJTydw" };
+const listed = (m: StreamMatch): StreamResult => ({ youtube_id:"cqFq4RJTydw", event:{ code:"USUTSAQ", name:"Beehive Qualifier" }, matches:[m] });
+
+test("a match from a livestream carries its start, known teams and official id", () => {
+  assert.deepEqual(matchJob(streamJob,listed(found({ skips:[[8926,37.2]] })),0), {
+    source:"youtube", url:streamJob.url, stream:"s1", n:0, section:8840.5, title:"Q12 · Beehive Qualifier",
+    teams:{ R1:"36546", R2:"20515", B2:"32272" }, event:"USUTSAQ", official:12, lost:37, gap:76 });
+});
+
+test("only a start that counted is compared with the official result", () => {
+  for (const m of [found({ extra:"started again" }), found({ match:null, id:null, teams:null, extra:"before the first match: practice?" })])
+    assert.equal("official" in matchJob(streamJob,listed(m),0),false);
+  const unnamed = matchJob(streamJob,{ ...listed(found({ match:null, id:null, teams:null })), event:null, title:"Day 1" },0);
+  assert.deepEqual([unnamed.title,unnamed.event,unnamed.teams],["#1 · Day 1",undefined,undefined]);
+});
+
+test("a match only shows marks for what is unusual about it", () => {
+  const short = (m: StreamMatch) => marks(m).map(x => x.short);
+  assert.deepEqual(short(found()),[]);
+  assert.deepEqual(short(found({ skips:[[8926,20],[8950,17.4]] })),["Unreliable after 1:16"]);
+  assert.deepEqual(short(found({ extra:"started again", stopped:true })),["Restarted","Stopped"]);
+  assert.deepEqual(short(found({ match:"M3 (2)" })),["Replay"]);
+  assert.deepEqual(short(found({ match:null, extra:"not on the schedule" })),["Not on schedule"]);
+});
+
+test("a match tried again shows its newest job", () => {
+  const j = (id: string, n: number, created: number): VideoJob => ({ ...streamJob, id, n, created });
+  assert.deepEqual([...newest([j("new",0,9),j("old",0,2),j("other",3,1)])].map(([n,x]) => [n,x.id]),[[0,"new"],[3,"other"]]);
+});
+
+test("differences to the official result name their alliance or team", () => {
+  assert.deepEqual(subject("red tips in AUTO"),{ side:"red", team:null, what:"Tips in AUTO" });
+  assert.deepEqual(subject("8400 left the wall"),{ side:null, team:"8400", what:"Left the wall" });
+  assert.deepEqual([told(0),told(false),told(true)],["0","No","Yes"]);
+});
+
+test("the heading names what the stream covers, not what the event had on other days", () => {
+  const day2 = { ...listed(found({ match:"Q14", id:14 })), official:2 };
+  day2.matches.unshift(found({ match:null, id:null, extra:"before the first match: practice?" }),found({ match:"Q14", id:14, extra:"started again" }));
+  day2.matches.push(found({ match:"M6", id:26001 }));
+  assert.equal(covers(day2),"Q14 to M6, 2 matches · None missing");
+  assert.equal(covers({ ...day2, official:3, missing:["M5"] }),"Q14 to M6, 2 matches · Played but not found: M5");
+  assert.match(covers({ ...listed(found({ match:null, id:null })), event:null }),/^1 match\. No official schedule/);
 });

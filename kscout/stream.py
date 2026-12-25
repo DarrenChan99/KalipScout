@@ -4,10 +4,11 @@
 YouTube's preview pictures (one per 10 s, 320x180, about 30 MB for a whole day) show the scoreboard: its clock dates the
 start to half a second, its team numbers name the match. That alone found 152 of 152 matches in four streams.
 --audio also listens for the field's sounds, for streams without a scoreboard. Not yet measured on a whole stream.
-Nothing here downloads the video itself; video.fetch_section does that for the matches someone wants."""
+Nothing here downloads the video itself; run.download does that for the matches someone wants."""
 import argparse
 import json
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -46,6 +47,22 @@ def official(event: str, season: int = 2026) -> list[dict]:
     """The played matches of an event, by the time they really started."""
     got = [m for m in json.loads(_get(f"{FTCSCOUT}events/{season}/{event}/matches")) if m["hasBeenPlayed"] and m["actualStartTime"]]
     return sorted(got, key=lambda m: m["actualStartTime"])
+
+
+def event(code: str, season: int = 2026) -> dict | None:
+    """The event with this code, or None if FTCScout has no such event."""
+    try:
+        return json.loads(_get(f"{FTCSCOUT}events/{season}/{code}"))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
+def events_showing(video_id: str, season: int = 2026) -> list[dict]:
+    """The events that name this YouTube video as their livestream."""
+    every = json.loads(_get(f"{FTCSCOUT}events/search/{season}?limit=5000"))
+    return [e for e in every if video_id in json.dumps([e.get(k) for k in ("liveStreamURL", "livestreamsByDay", "webcasts")])]
 
 
 def info(url: str) -> dict:
@@ -247,6 +264,13 @@ def name(found: list[dict], matches: list[dict]) -> list[dict]:
             "named_by": m and ("teams" if i in told else "time"), "zero": m and not extra and round(_at(m) - f["start"], 1),
             "stopped": f["end"] < STOPPED and not f.get("skips") if "end" in f else None})
     return out
+
+
+def during(found: list[dict], matches: list[dict], seconds: float) -> list[dict]:
+    """The official matches played while the stream ran: it may show one day of several. Found by the real time of the
+    recording's first second, which moves on when the recording drops out."""
+    zeros = [f["zero"] for f in found if f.get("zero")]
+    return [m for m in matches if zeros and zeros[0] <= _at(m) <= zeros[-1] + seconds]
 
 
 # --- checking our result

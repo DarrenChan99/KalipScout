@@ -44,6 +44,8 @@ Run one match: `python -m kscout.run LINK OUT`. Work off the Vision page: `pytho
 
 - **Not rechecked everywhere:** key frames for drifting cameras came last and were tested on 6 matches only (Q03 and OWhx fixed, the others unchanged). The full rerun was lost in the restart. Rerun all matches first.
 - **Balls in fast matches:** the seen share is about 84% at Berkeley but 13 to 32% in the fastest matches elsewhere. Causes: blurred balls (round3 finds 27 of 77) and hives cut off by the picture. The missing balls are counted from the tips and carry no shooter; the page splits them by each robot's share of the seen ones (16% misplaced on 8 matches, an even split 30%). Counting launches was tried and is no better than an even split.
+- **Livestreams:** paste a link on the Vision page, choose Livestream. Run through the real queue on the Mac: Utah 39 of 39, Romania ROB1M3 20 of 20 (3 stopped starts), Brazil BRREQ day 2 11 of 11, all named with no question asked. One 3.7 hour stream took 17 s, most of it waiting for downloads.
+- **Section downloads** go through `run.download`: up to 4 tries, length checked, exact cut on the Mac's video chip (0.25 of a core; the software encoder took 5 to 7 cores). `video.fetch_section` is still used by the old `worker.py` and has none of this.
 - **Next:** finish the streak training (`bench/streak/`). Keep Shanghai (NnJI7Oynnr8), Bz11, EFLY, P4, P6 out of it, and save the weights at every checkpoint.
 - YouTube refuses Colab, so videos are fetched on the Mac. It also refuses yt-dlp without its `[default]` extras.
 - Free Colab gives one GPU at a time and took one back after about two hours.

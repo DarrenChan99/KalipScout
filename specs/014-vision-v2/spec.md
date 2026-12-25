@@ -91,6 +91,18 @@ The system finds videos, labels frames, trains and tests by itself, and keeps a 
 - Several balls entering a hive at almost the same moment.
 - Low resolution, low frame rate, or variable frame rate.
 
+### User Story: Matches of an event livestream (added 2026-12-25)
+
+A scout pastes the link of a long event livestream and gets a list of its matches: name, time, teams, status. Clicking one jumps to it. They choose which ones to analyze. Not for practice matches.
+
+**Acceptance Scenarios**:
+
+1. **Given** a stream that FTCScout lists for one event, **When** it is added, **Then** its matches appear by name without any question. Otherwise the app asks for the event code, and "it has no code" still gives an unnamed list.
+2. **Given** the list, **When** matches are chosen, **Then** only those are queued, one after another, each with only its own section of the stream and with its start and teams known. Nothing is queued by itself.
+3. **Given** a stream that shows one day of a longer event, **Then** matches from other days are not reported as missing.
+4. **Given** a gap in the recording, a stopped start, or a match before the event, **Then** the list says so, and "select all" leaves stopped starts and practice out.
+5. **Given** an analyzed match with an official result, **Then** the result page shows where both agree, differ, or have no answer. It calls neither side wrong, and the official score never fills in Vision's result.
+
 ## Requirements *(mandatory)*
 
 ### Functional Requirements

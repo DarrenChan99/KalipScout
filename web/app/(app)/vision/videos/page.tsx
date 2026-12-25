@@ -5,10 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { MAX_UPLOAD_BYTES, WAITING } from "@/lib/jobs";
-import { youtubeId, type VideoJob, type VisionResult } from "@/lib/vision";
+import { youtubeId, type StreamResult, type VideoJob, type VisionResult } from "@/lib/vision";
 import { Replay } from "@/components/vision/Replay";
+import { StreamList } from "@/components/vision/StreamList";
 
-type Detail = { data: VisionResult; video: string | null; job: VideoJob };
+type Detail = { data: VisionResult; video: string | null; job: VideoJob; jobs?: undefined } | { data: StreamResult; job: VideoJob; jobs: VideoJob[] };
 
 async function request(url: string, init?: RequestInit) {
   const response = await fetch(url, init);
@@ -28,9 +29,10 @@ function Match({ id }: { id: string }) {
   useEffect(() => {
     request("/api/vision?id="+encodeURIComponent(id)).then(setDetail).catch(e => setError(e.message));
   }, [id]);
+  const { stream, n } = detail?.job ?? {};
   return <>
-    <Link href="/vision/videos" className="text-link font-semibold">← All videos</Link>
-    {error ? <p role="alert">{error}</p> : detail ? <Replay {...detail} /> :
+    <Link href={"/vision/videos"+(stream ? `?video=${stream}&m=${n}` : "")} className="text-link font-semibold">{stream ? "← All matches of this stream" : "← All videos"}</Link>
+    {error ? <p role="alert">{error}</p> : detail ? detail.jobs ? <StreamList {...detail}/> : <Replay {...detail}/> :
       <div className="mt-5 card p-6" aria-busy="true">Opening replay…</div>}
   </>;
 }
@@ -43,6 +45,7 @@ function Videos() {
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [url,setUrl] = useState("");
+  const [stream,setStream] = useState(false);
   const [busy,setBusy] = useState(false);
   const [loaded,setLoaded] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -67,7 +70,7 @@ function Videos() {
     setBusy(true);
     try {
       const job = await request("/api/vision"+(video ? "?name="+encodeURIComponent(video.name) : ""),
-        { method:"POST", body: video ?? JSON.stringify({ url:url.trim() }) });
+        { method:"POST", body: video ?? JSON.stringify({ url:url.trim(), ...(stream && { kind:"stream" }) }) });
       setJobs(list => [job,...list]);
       setUrl("");
     } catch (e) { setError((e as Error).message); }
@@ -79,15 +82,21 @@ function Videos() {
       <Link href="/record" className="text-link font-semibold flex items-center gap-2"><Icon k="video" size={17}/> Record</Link>
     </header>
     <form className="card p-5 md:p-6" onSubmit={e => { e.preventDefault(); void add(); }}>
-      <h2 className="text-lg font-semibold">Add a match</h2>
-      <p className="mt-1 text-text-secondary">Follow the ball count, then check the moments Vision flagged.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">{stream ? "Add an event livestream" : "Add a match"}</h2>
+        <div className="seg">
+          <button type="button" aria-pressed={!stream} onClick={() => setStream(false)}>One match</button>
+          <button type="button" aria-pressed={stream} onClick={() => setStream(true)}>Livestream</button>
+        </div>
+      </div>
+      <p className="mt-2 text-text-secondary">{stream ? "Vision lists every match in it. Then you choose which ones to analyze." : "Follow the ball count, then check the moments Vision flagged."}</p>
       <div className="flex flex-wrap items-center gap-3 mt-5">
         <input aria-label="YouTube link" type="url" value={url} onChange={e => setUrl(e.target.value)}
           className="bg-inset border-2 border-control-border rounded-control px-3 h-12 text-base w-full lg:flex-1 min-w-0"
           placeholder="Paste a YouTube link"/>
-        <button disabled={busy} className="btn btn-primary justify-center grow lg:grow-0">Analyze</button>
-        <span className="text-text-secondary">or</span>
-        <button type="button" disabled={busy} className="btn btn-secondary justify-center grow lg:grow-0" onClick={() => file.current?.click()}>Upload video</button>
+        <button disabled={busy} className="btn btn-primary justify-center grow lg:grow-0">{stream ? "Find matches" : "Analyze"}</button>
+        {!stream && <><span className="text-text-secondary">or</span>
+        <button type="button" disabled={busy} className="btn btn-secondary justify-center grow lg:grow-0" onClick={() => file.current?.click()}>Upload video</button></>}
         <input hidden type="file" accept="video/*" ref={file} onChange={e => {
           const f = e.target.files?.[0]; if (f) void add(f); e.target.value="";
         }}/>
@@ -102,7 +111,8 @@ function Videos() {
     {loadError && <p role="alert">{loadError}</p>}
     <div className="card overflow-hidden divide-y divide-hairline" aria-live="polite">
       {!jobs.length && !loadError && <p className="p-5 text-text-secondary">{loaded ? "Your first video will appear here." : "Loading videos…"}</p>}
-      {jobs.map(j => {
+      {jobs.filter(j => !jobs.some(s => s.id === j.stream)).map(j => {
+        const own = jobs.filter(k => k.stream === j.id), left = own.filter(k => WAITING.includes(k.status)).length;
         const ready = j.status === "done", fix = j.status === "needs-input", failed = j.status === "failed";
         const working = labels[j.status] === "Working";
         const content = <>
@@ -111,6 +121,7 @@ function Videos() {
             <div className="font-bold text-base truncate">{j.title}</div>
             <div className="text-text-secondary text-[13px] mt-1 break-words">{j.sample ? "Sample data · Counts are unreliable" :
               failed ? j.error || "Processing stopped unexpectedly." : working ? (j.stage || "Loading video")+" · "+Math.round((j.progress ?? 0)*100)+"%" :
+              ready && j.kind === "stream" ? [`${j.found} matches found`,own.some(k => k.status === "done") && own.filter(k => k.status === "done").length+" analyzed",left > 0 && left+" waiting"].filter(Boolean).join(" · ") :
               ready ? "Open replay" : fix ? "Vision needs your help with one step" : "Waiting for the local analysis worker"}</div>
             {working && <progress aria-label="Analysis" className="w-full h-1.5 accent-primary" value={j.progress ?? 0} max="1"/>}
           </div>

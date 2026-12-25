@@ -7,31 +7,27 @@ import { loadYT, type YTPlayer } from "@/lib/youtube";
 type Controls = { seek(t: number): void; toggle(): void };
 export type PlayerRef = RefObject<Controls | null>;
 
-export function Player({ data, video, youtube, time, events, controls, onTime, children }: {
-  data: VisionResult; video: string | null; youtube: string | null; time: number;
-  events: Moment[]; controls: PlayerRef; onTime(t: number): void; children?: ReactNode;
-}) {
+/** A YouTube video. from: the second it starts at. offset: where time 0 is in it. play: a seek also plays. */
+export function YouTube({ id, from = 0, offset = 0, play, controls, onTime }: { id: string; from?: number; offset?: number; play?: boolean; controls: PlayerRef; onTime(t: number): void }) {
   const host = useRef<HTMLDivElement>(null);
-  const native = useRef<HTMLVideoElement>(null);
   const [error,setError] = useState("");
-  const [layers,setLayers] = useState({ Field:true, Hives:true, Robots:true, "Ball paths":true });
-  const offset = data.video_offset_s;
+  const live = useRef({ from, onTime }); // the player is made once per video
+  useEffect(() => { live.current.onTime = onTime; });
   useEffect(() => {
-    if (!youtube || !host.current) return;
-    const root = host.current;
+    const root = host.current!;
     const node = document.createElement("div");
     root.appendChild(node);
     let player: YTPlayer | undefined;
     let ready = false, disposed = false;
     loadYT().then(api => {
       if (disposed) return;
-      player = new api.Player(node, { width:"100%", height:"100%", videoId:youtube,
-          playerVars:{ playsinline:1, origin:location.origin },
+      player = new api.Player(node, { width:"100%", height:"100%", videoId:id,
+          playerVars:{ playsinline:1, origin:location.origin, start:Math.floor(live.current.from) },
           events:{
             onReady: () => {
               ready = true;
               controls.current = {
-                seek: t => { player?.pauseVideo(); player?.seekTo(Math.max(0,t+offset),true); },
+                seek: t => { if (!play) player?.pauseVideo(); player?.seekTo(Math.max(0,t+offset),true); if (play) player?.playVideo(); },
                 toggle: () => player?.getPlayerState() === 1 ? player.pauseVideo() : player?.playVideo(),
               };
             },
@@ -40,12 +36,23 @@ export function Player({ data, video, youtube, time, events, controls, onTime, c
         });
     });
     const timer = setInterval(() => {
-      if (ready && player) onTime(player.getCurrentTime()-offset);
+      // Until it plays, YouTube says 0 whatever second it is going to start at.
+      if (ready && player && ![-1,5].includes(player.getPlayerState())) live.current.onTime(player.getCurrentTime()-offset);
     },100);
     const timeout = setTimeout(() => { if (!ready) setError("YouTube didn’t load. Check your connection."); },15000);
     return () => { disposed = true; clearInterval(timer); clearTimeout(timeout); controls.current = null; player?.destroy(); root.replaceChildren(); };
-  }, [controls,offset,onTime,youtube]);
+  },[controls,id,offset,play]);
+  return <><div ref={host} className="aspect-video min-h-[200px] bg-black rounded-panel overflow-hidden"/>{error && <p role="alert" className="mt-2">{error}</p>}</>;
+}
 
+export function Player({ data, video, youtube, time, events, controls, onTime, children }: {
+  data: VisionResult; video: string | null; youtube: string | null; time: number;
+  events: Moment[]; controls: PlayerRef; onTime(t: number): void; children?: ReactNode;
+}) {
+  const native = useRef<HTMLVideoElement>(null);
+  const [error,setError] = useState("");
+  const [layers,setLayers] = useState({ Field:true, Hives:true, Robots:true, "Ball paths":true });
+  const offset = data.video_offset_s;
   useEffect(() => {
     const el = native.current;
     if (!el) return;
@@ -92,7 +99,7 @@ export function Player({ data, video, youtube, time, events, controls, onTime, c
     })}
   </svg>;
   return <div>
-    {youtube && <div ref={host} className="aspect-video min-h-[200px] bg-black rounded-panel overflow-hidden"/>}
+    {youtube && <YouTube id={youtube} from={data.video_from_s} offset={offset} controls={controls} onTime={onTime}/>}
     {youtube && children}
     {(youtube || !video) && <p className="lbl mt-4 mb-2">Field view</p>}
     <div className="relative overflow-hidden rounded-panel bg-inset" style={{ aspectRatio:w/h }}>

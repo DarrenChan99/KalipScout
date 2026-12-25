@@ -63,16 +63,27 @@ export function parseTaps(b: unknown, w: number, h: number): Tap[] | null {
   return out;
 }
 
-export type VisionFix = { kind: "start" | "field"; video_s: number; t: number; points: [number, number][] };
-/** A person's answer to "where does the match start" or "where are the four field corners". null = not usable. */
+export type VisionFix = { kind: "start" | "field"; video_s: number; t: number; points: [number, number][] } | { kind: "event"; event: string | null };
+/** A person's answer to "where does the match start", "where are the four field corners" or, for a livestream,
+    "which event is this" (event null: it has no official schedule). null = not usable. */
 export function parseFix(b: unknown): VisionFix | null {
   const o = (b ?? {}) as Record<string, unknown>;
+  if (o.kind === "event") {
+    const event = typeof o.event === "string" ? o.event.trim().toUpperCase() : null;
+    return (event ? NAME.test(event) : o.event === null) ? { kind: "event", event } : null;
+  }
   const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
   if (!num(o.video_s) || o.video_s < 0 || !num(o.t)) return null;
   const points = Array.isArray(o.points) ? o.points : [];
   if (!points.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => num(v) && v >= 0 && v <= 8192))) return null;
   if (o.kind === "start" ? points.length > 0 : o.kind !== "field" || points.length !== 4) return null;
-  return { kind: o.kind as VisionFix["kind"], video_s: o.video_s, t: o.t, points };
+  return { kind: o.kind as "start" | "field", video_s: o.video_s, t: o.t, points };
+}
+
+/** Which matches of a livestream to analyze: places in its list, in playing order. null = not usable. */
+export function parsePicks(b: unknown, total: number): number[] | null {
+  if (!Array.isArray(b) || !b.length || !b.every(n => Number.isInteger(n) && n >= 0 && n < total)) return null;
+  return [...new Set<number>(b)].sort((x,y) => x-y);
 }
 
 const ACTIVE: JobStatus[] = ["queued", "fetching", "processing"];

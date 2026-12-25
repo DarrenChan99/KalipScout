@@ -31,3 +31,9 @@
 ## Phase 7: App
 - [x] T017 Vision section: link, progress, replay with running count, doubtful moments
 - [x] T018 YouTube playback with no stored video; originals deleted after processing
+
+## Phase 8: Event livestreams
+- [x] T019 `kscout/stream.py`: find and name every match, official check
+- [x] T020 Livestream job, event question, clickable match list, queue one, several or all
+- [x] T021 Official check on the result page
+- [ ] T022 One livestream match analyzed from start to finish (Utah Q20 is queued with its section downloaded)

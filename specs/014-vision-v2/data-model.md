@@ -14,6 +14,11 @@ Ball and robot tracks are computed from `det`, so linking can change without the
 ## Event
 `t, kind (launch, score, miss, bounce_out, tip, pickup, leave, park), alliance, slot or null, conf, evidence`
 
+## Livestream job: `web/.vision/<id>/`
+- `request.json`: as for a match, plus `kind: "stream"`.
+- `result.json`: `youtube_id, title, duration_s, event {code, name} or null, matches` (from `kscout/stream.py`), `official` (official matches played during the stream), `missing` (their names, if not found), or `fix {kind: "event"}`.
+- A match queued from it is a normal job, plus `stream` and `n` (its list and place in it), `section` (start in the stream, s), `stream_s`, `teams`, `event` and `official` (match id), `lost` and `gap` (seconds missing, and from when). Its result has `video_offset_s` and `video_from_s` in stream time, and `check`.
+
 ## Correction
 `match, event id or new event, field, value, author, time`. Applied after events are computed. Stored apart from the analysis, so re-running keeps it.
 

@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 
 from kscout import start, stream
@@ -95,3 +97,19 @@ def test_check_reports_differences_and_never_guesses():
     assert set(differ) == {"red tips in AUTO", "red tips in TELEOP", "blue tips", "blue tips in TELEOP"}
     assert "either period" in differ["red tips in AUTO"]["note"] and "note" not in differ["blue tips"]
     assert len(got["unsure"]) == 6 and "balls per robot" in got["cannot_tell"]  # 22 not measured, 4444 not found
+
+
+def test_the_event_is_the_one_that_shows_the_stream(monkeypatch):
+    listed = [{"code": "AAA", "liveStreamURL": "https://www.youtube.com/live/cqFq4RJTydw", "livestreamsByDay": None},
+              {"code": "BBB", "liveStreamURL": None, "livestreamsByDay": ["https://youtu.be/abcdefghijk"]}]
+    monkeypatch.setattr(stream, "_get", lambda url: json.dumps(listed))
+    assert [e["code"] for e in stream.events_showing("cqFq4RJTydw")] == ["AAA"]
+    assert [e["code"] for e in stream.events_showing("abcdefghijk")] == ["BBB"]
+    assert stream.events_showing("zzzzzzzzzzz") == []
+
+
+def test_only_matches_played_during_the_stream_can_be_missing():
+    days = [played(1, "10:00:00"), played(2, "10:10:00"), played(3, "18:00:00"), played(4, "18:10:00"), played(5, "18:20:00")]
+    found = [{"zero": False}, {"zero": stream._at(days[2]) - 100}, {"zero": stream._at(days[4]) - 1300 + 37}]  # 37 s lost
+    assert [m["id"] for m in stream.during(found, days, 1500)] == [3, 4, 5]
+    assert stream.during([{"zero": None}], days, 1500) == []

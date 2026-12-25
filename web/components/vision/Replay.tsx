@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { applyCorrections, clock, likely, moments, needsCheck, robotName, running, sides, youtubeId,
+import { applyCorrections, clock, gapNote, likely, moments, needsCheck, robotName, running, sides, youtubeId,
   type Correction, type Corrections, type Reviewed, type VideoJob, type VisionResult } from "@/lib/vision";
 import type { Alliance, Slot } from "@/lib/types";
 import { FieldMap } from "./FieldMap";
+import { OfficialCheck } from "./OfficialCheck";
 import { Player, type PlayerRef } from "./Player";
 import { Timeline } from "./Timeline";
 
@@ -12,9 +13,10 @@ const ink = { red:"text-red", blue:"text-blue" };
 
 export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob; video: string | null }) {
   const router = useRouter();
+  const first = (data.video_from_s ?? 0)-data.video_offset_s; // where playback begins, in match time
   const controls: PlayerRef = useRef(null);
   const key = "vision:"+job.id+":"+data.event+":"+data.match;
-  const [time,setTime] = useState(-data.video_offset_s);
+  const [time,setTime] = useState(first);
   const [edits,setEdits] = useState<Corrections>({});
   const [message,setMessage] = useState("");
   const [filter,setFilter] = useState("all");
@@ -64,7 +66,7 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
     function keydown(e: KeyboardEvent) {
       if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest("input,select,textarea,video,button,a,[contenteditable]")) return;
       if (e.key === " ") controls.current?.toggle();
-      else if (e.key === "ArrowLeft" || e.key === "ArrowRight") jump(Math.max(-data.video_offset_s,time+(e.key === "ArrowLeft" ? -5 : 5)));
+      else if (e.key === "ArrowLeft" || e.key === "ArrowRight") jump(Math.max(first,time+(e.key === "ArrowLeft" ? -5 : 5)));
       else return;
       e.preventDefault();
     }
@@ -137,6 +139,7 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
     <header className="flex flex-wrap items-center gap-3 mt-3 mb-5">
       <h1 className="display font-bold text-2xl md:text-3xl break-all">{job.title}</h1>
       {job.sample && <span className="pill pill-review">Sample data · Unreliable counts</span>}
+      {job.lost && <p className="w-full text-review-text">{gapNote(job.lost,job.gap ?? 0)}</p>}
     </header>
     {message && <p role="alert" className="mb-4">{message}</p>}
     {data.error && !fix ? <p className="card p-5">{data.error}</p> :
@@ -148,7 +151,7 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
         </Player>
         <div className="hidden md:flex gap-4 mt-2 text-text-secondary items-center">
           <button className="min-h-9 hover:text-text" onClick={() => controls.current?.toggle()}>Play / pause <kbd className="kb">Space</kbd></button>
-          <button className="min-h-9 hover:text-text" onClick={() => jump(Math.max(-data.video_offset_s,time-5))}>Back 5s <kbd className="kb">←</kbd></button>
+          <button className="min-h-9 hover:text-text" onClick={() => jump(Math.max(first,time-5))}>Back 5s <kbd className="kb">←</kbd></button>
           <button className="min-h-9 hover:text-text" onClick={() => jump(time+5)}>Forward 5s <kbd className="kb">→</kbd></button>
         </div>
         </div>
@@ -224,6 +227,7 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
           </table>
           {robots.length > 0 && <p className="mt-2 pt-3 border-t border-divider text-xs text-text-secondary">Likely total is the robot’s seen balls plus its share of the balls with no clear shooter. Hidden balls were never seen going in; the hive’s tip shows they were there.</p>}
         </section>
+        {data.check !== undefined && <OfficialCheck check={data.check} gap={!!job.lost} edited={Object.keys(edits).length > 0}/>}
         {lists}
       </div>}
     </div>}

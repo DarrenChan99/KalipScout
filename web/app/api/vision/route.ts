@@ -2,16 +2,19 @@ import { mkdir, readFile, readdir, rename, writeFile, unlink } from "node:fs/pro
 import { existsSync, createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import path from "node:path";
-import { MAX_UPLOAD_BYTES, parseFix } from "@/lib/jobs";
+import { MAX_UPLOAD_BYTES, parseFix, parsePicks } from "@/lib/jobs";
 import { videoUrl, serveVideo } from "@/lib/video";
-import { type VisionResult, type VideoJob, youtubeId } from "@/lib/vision";
+import { matchJob, newest, type StreamResult, type VisionResult, type VideoJob, youtubeId } from "@/lib/vision";
 import { UUID } from "../jobs/scope";
 
 // Local handoff only. Workers publish status.json and result.json by atomic rename.
 const root = path.resolve(".vision");
-const local = (req: Request) => process.env.NODE_ENV === "development" &&
-  ["localhost", "127.0.0.1", "[::1]"].includes(new URL(req.url).hostname) &&
-  (!req.headers.has("origin") || new URL(req.url).host === req.headers.get("origin")!.split("/")[2]);
+// The Host header is what the browser really asked for; Next writes localhost into req.url whatever it was.
+const local = (req: Request) => {
+  const host = req.headers.get("host") ?? "", origin = req.headers.get("origin");
+  return process.env.NODE_ENV === "development" && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) &&
+    (!origin || origin.split("/")[2] === host);
+};
 const fail = (error: string, status = 400) => Response.json({ error }, { status });
 const read = async (file: string) => JSON.parse(await readFile(file, "utf8"));
 const samples = [
@@ -28,6 +31,18 @@ async function job(id: string): Promise<VideoJob> {
   return { ...request, ...state, id };
 }
 
+async function all(): Promise<VideoJob[]> {
+  const ids = existsSync(root) ? await readdir(root) : [];
+  return Promise.all(ids.filter(i => UUID.test(i) && existsSync(path.join(root,i,"request.json"))).map(job));
+}
+async function save(item: VideoJob) {
+  const folder = path.join(root,item.id);
+  await mkdir(folder,{ recursive:true });
+  await writeFile(path.join(folder,"pending.json"),JSON.stringify(item));
+  await rename(path.join(folder,"pending.json"),path.join(folder,"request.json"));
+  return item;
+}
+
 export async function GET(req: Request) {
   if (!local(req)) return fail("Local development only", 403);
   const query = new URL(req.url).searchParams;
@@ -36,8 +51,7 @@ export async function GET(req: Request) {
   const available = samples.filter(s => base && existsSync(path.join(base,"out",s.file+".json")));
   const sample = available.find(s => s.id === id);
   if (!id) {
-    const ids = existsSync(root) ? await readdir(root) : [];
-    const jobs = await Promise.all(ids.filter(i => UUID.test(i) && existsSync(path.join(root,i,"request.json"))).map(job));
+    const jobs = await all();
     jobs.sort((a,b) => (b.created ?? 0) - (a.created ?? 0));
     jobs.push(...available);
     return Response.json({ jobs });
@@ -65,24 +79,40 @@ export async function GET(req: Request) {
     return item.source === "upload" && existsSync(file) ? serveVideo(req,file) : fail("No replay",404);
   }
   const data: VisionResult = await read(path.join(folder,"result.json"));
+  if (item.kind === "stream") return Response.json({ job: item, data, jobs: (await all()).filter(j => j.stream === id) });
   return Response.json({ job: item, data, video: item.source === "upload" ? "/api/vision?id="+id+"&video=1" : null });
 }
 
 export async function POST(req: Request) {
   if (!local(req)) return fail("Local development only",403);
-  const target = new URL(req.url).searchParams.get("fix");
+  const query = new URL(req.url).searchParams;
+  const from = query.get("stream");
+  if (from) {
+    if (!UUID.test(from) || !existsSync(path.join(root,from,"request.json"))) return fail("Unknown livestream.",404);
+    const stream = await job(from);
+    if (stream.kind !== "stream" || stream.status !== "done") return fail("This livestream isn’t ready.");
+    const data: StreamResult = await read(path.join(root,from,"result.json"));
+    const picks = parsePicks(await req.json().catch(() => null),data.matches.length);
+    if (!picks) return fail("Pick matches from the list.");
+    const have = newest((await all()).filter(j => j.stream === from)), created = Date.now();
+    const fresh = picks.filter(n => (have.get(n)?.status ?? "failed") === "failed");
+    // One apart, because the worker takes the oldest first: they run in playing order.
+    const jobs = await Promise.all(fresh.map((n,i) => save({ ...matchJob(stream,data,n), id:crypto.randomUUID(), created:created+i, status:"queued" })));
+    return Response.json({ jobs });
+  }
+  const target = query.get("fix");
   if (target) {
     if (!UUID.test(target) || (await job(target)).status !== "needs-input") return fail("This fix is no longer needed.");
     const folder = path.join(root,target);
     const fix = parseFix(await req.json().catch(() => null));
-    if (!fix) return fail("That answer isn’t complete. Try again.");
+    if (!fix || (fix.kind === "event") !== ((await job(target)).kind === "stream")) return fail("That answer isn’t complete. Try again.");
     await writeFile(path.join(folder,"fix.tmp"),JSON.stringify(fix));
     await rename(path.join(folder,"fix.tmp"),path.join(folder,"fix.json"));
     return Response.json({ ok: true });
   }
   const id = crypto.randomUUID();
   const folder = path.join(root,id);
-  const name = new URL(req.url).searchParams.get("name");
+  const name = query.get("name");
   const item: VideoJob = { id, source: name ? "upload" : "youtube", title: name ?? "", created: Date.now(), status: "queued" };
   if (name) {
     const size = Number(req.headers.get("content-length"));
@@ -104,15 +134,13 @@ export async function POST(req: Request) {
       return fail("Upload interrupted. Try again.");
     }
   } else {
-    const { url } = await req.json();
+    const { url, kind } = await req.json();
     const key = youtubeId(url);
     if (!key) return fail("Paste a YouTube video link.");
-    item.title = "YouTube · "+key;
+    item.title = (kind === "stream" ? "Livestream · " : "YouTube · ")+key;
+    if (kind === "stream") item.kind = kind;
     item.url = "https://www.youtube.com/watch?v="+key;
-    await mkdir(folder,{ recursive:true });
   }
-  await writeFile(path.join(folder,"pending.json"),JSON.stringify(item));
-  await rename(path.join(folder,"pending.json"),path.join(folder,"request.json"));
-  return Response.json(item);
+  return Response.json(await save(item));
 }
 

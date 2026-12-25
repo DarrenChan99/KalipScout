@@ -26,6 +26,13 @@ export type VisionResult = Omit<MatchData, "robots"> & {
   youtube_id?: string;
   fix?: { kind: "start" | "field" | "robot"; t: number; message: string; slot?: Slot };
   error?: string;
+  video_from_s?: number; // a match from a livestream: playback starts here, not at the start of the stream
+  check?: Check | null; // next to the official result; null: it couldn't be fetched
+};
+type Told = boolean | number;
+export type Check = {
+  agree: { what: string; value: Told }[]; differ: { what: string; ours: Told; official: Told; note?: string }[];
+  unsure: { what: string; official: Told }[]; cannot_tell: string[];
 };
 
 export type Correction = { action: "accept" | "wrong" } | { action: "assign"; slot: Slot | null };
@@ -38,6 +45,11 @@ export const robotName = (data: VisionResult, slot: Slot) =>
 export function clock(t: number) {
   const s = Math.floor(Math.abs(t));
   return (t <= -1 ? "−" : "")+Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+}
+/** A time in a long stream, 3:04:34, the way YouTube shows it. */
+export function longClock(t: number) {
+  const s = Math.max(0,Math.floor(t));
+  return Math.floor(s/3600)+":"+String(Math.floor(s/60)%60).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
 }
 
 export function moments(data: VisionResult): Moment[] {
@@ -126,7 +138,77 @@ export function trail(samples: Sample[], from: number, to: number, gap = .5) {
 export type VideoJob = {
   id: string; title: string; status: JobStatus; source: "youtube" | "upload";
   url?: string; sample?: boolean; created?: number; error?: string; stage?: string; progress?: number;
+  kind?: "stream"; found?: number; // a whole livestream, and how many matches it has
+  // One match of a livestream: which stream, its place in the list, its start in the stream, teams and official id.
+  stream?: string; n?: number; section?: number; teams?: Partial<Record<Slot,string>>; event?: string; official?: number;
+  stream_s?: number; differ?: number; // length of the stream; differences to the official result
+  lost?: number; gap?: number; // the recording skips `lost` seconds, `gap` seconds into the match: nothing after that is reliable
 };
+
+/** What kscout/stream.py says about one match of a livestream. teams: red 1, red 2, blue 1, blue 2 (0 = unknown). */
+export type StreamMatch = {
+  start: number; match: string | null; id: number | null; teams: number[] | null; extra: string | null;
+  named_by: "teams" | "time" | null; stopped: boolean | null; skips?: [number,number][];
+};
+export type StreamResult = {
+  youtube_id: string; title?: string; duration_s?: number; event?: { code: string; name: string } | null;
+  matches: StreamMatch[]; official?: number; missing?: string[]; fix?: { kind: "event"; message: string };
+};
+export const matchName = (m: StreamMatch, n: number) => m.match ?? "#"+(n+1);
+export const lostSeconds = (m: StreamMatch) => Math.round((m.skips ?? []).reduce((s,[,lost]) => s+lost,0));
+/** Seconds into the match up to which the recording is whole. The preview pictures that show a gap are 10 s apart. */
+const gapAt = (m: StreamMatch) => Math.max(0,Math.round(Math.min(...(m.skips ?? []).map(([t]) => t))-m.start-10));
+export const gapNote = (lost: number, gap: number) => `The recording skips ${lost} s in this match. Nothing after about ${clock(gap)} can be trusted.`;
+/** A start that was stopped: the same match was started again. */
+export const isRestart = (m: StreamMatch) => m.extra === "started again";
+export const isPractice = (m: StreamMatch) => !!m.extra?.startsWith("before");
+/** What the stream covers. It may show one day of several, so only matches played during it count as not found. */
+export function covers({ matches, official, missing = [], event }: StreamResult) {
+  const real = matches.filter(m => !isRestart(m) && !isPractice(m)), named = real.filter(m => m.match && !m.extra);
+  const n = (k: number) => k+(k === 1 ? " match" : " matches");
+  if (!named.length) return n(real.length)+(event ? ". None fits the official schedule" : ". No official schedule, so they have no names");
+  const [a,b] = [named[0],named.at(-1)!].map(m => m.match);
+  return (a === b ? a : `${a} to ${b}`)+", "+n(named.length)+(missing.length ? " · Played but not found: "+missing.join(", ") : official ? " · None missing" : "");
+}
+
+/** The analysis job for match n of a livestream. Everything comes from the stream's own list, nothing from the browser. */
+export function matchJob(stream: VideoJob, data: StreamResult, n: number): Omit<VideoJob,"id" | "status" | "created"> {
+  const m = data.matches[n], lost = lostSeconds(m);
+  const teams = Object.fromEntries((["R1","R2","B1","B2"] as const).flatMap((s,i) => m.teams?.[i] ? [[s,String(m.teams[i])]] : []));
+  return {
+    source: "youtube", url: stream.url, stream: stream.id, n, section: m.start,
+    title: matchName(m,n)+" · "+(data.event?.name ?? data.title ?? stream.title),
+    ...(Object.keys(teams).length && { teams }),
+    // A start that was stopped or practice has no official result of its own.
+    ...(data.event && m.id != null && !m.extra && { event: data.event.code, official: m.id }),
+    ...(data.duration_s && { stream_s: data.duration_s }),
+    ...(lost && { lost, gap: gapAt(m) }),
+  };
+}
+/** Short marks for what is unusual about a match, each with a sentence that explains it. */
+export function marks(m: StreamMatch): { short: string; long: string }[] {
+  const lost = lostSeconds(m), again = /\((\d+)\)$/.exec(m.match ?? "");
+  return [
+    lost && { short: "Unreliable after "+clock(gapAt(m)), long: gapNote(lost,gapAt(m)) },
+    isRestart(m) && { short: "Restarted", long: "This start didn’t count. The match was started again later." },
+    m.stopped && { short: "Stopped", long: "The closing sounds are missing, so this start was probably stopped early." },
+    again && { short: "Replay", long: "Played again after a tie or a problem." },
+    isPractice(m) && { short: "Practice?", long: "This was before the first official match, so it may be practice." },
+    m.extra === "not on the schedule" && { short: "Not on schedule", long: "No official match fits this one." },
+  ].filter(x => !!x);
+}
+/** The newest job of every match, by its place in the stream's list. */
+export function newest(jobs: VideoJob[]) {
+  const out = new Map<number, VideoJob>();
+  for (const j of jobs) if (j.n != null && (j.created ?? 0) >= (out.get(j.n)?.created ?? 0)) out.set(j.n,j);
+  return out;
+}
+/** "red tips in AUTO" -> { side:"red", what:"Tips in AUTO" }, "8400 left the wall" -> { team:"8400", what:"Left the wall" } */
+export function subject(what: string) {
+  const [, who, rest] = /^(red|blue|\d+) (.+)$/.exec(what) ?? [null,"",what];
+  return { side: who === "red" || who === "blue" ? who as Alliance : null, team: /^\d/.test(who) ? who : null, what: rest[0].toUpperCase()+rest.slice(1) };
+}
+export const told = (v: Told) => typeof v === "number" ? String(v) : v ? "Yes" : "No";
 export function youtubeId(url?: string) {
   if (!url || !isYoutube(url)) return null;
   const u = new URL(url);

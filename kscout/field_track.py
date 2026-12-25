@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 
 from . import camera as C
+from . import detect
 
 WORK_W = 960          # px: feature matching runs at this width
 MIN_INLIERS = 25
@@ -17,7 +18,7 @@ SURE = 1.0            # px at 1920 wide: how much better one state must fit to c
 
 class Matcher:
     def __init__(self, img: np.ndarray):
-        self.sift = cv2.SIFT_create(3000)
+        self.sift = cv2.SIFT_create(1500)
         self.k, self.d, self.s = self._feats(img)
 
     def _feats(self, img):
@@ -90,20 +91,13 @@ def find_anchor(get, n: int, ref_img=None, ref_P=None):
     return best if best and best[2] >= MIN_FIT else None
 
 
-def track(video: str, start: float, ref_img=None, ref_P=None, end: float = 163.0) -> dict:
+def track(video: str, start: float, ref_img=None, ref_P=None, end: float = 163.0, hw=None) -> dict:
     """start = match start in video seconds (may be negative). Returns times, camera per time, hive margins."""
-    cap = cv2.VideoCapture(video)
-    fps, n = cap.get(cv2.CAP_PROP_FPS) or 30, int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    want = {round((start + t) * fps): t for t in np.arange(0, end, STEP_S) if 0 <= round((start + t) * fps) < n}
-    frames, i, last = [], 0, max(want, default=-1)
-    while i <= last:
-        if not cap.grab():
-            break
-        if i in want:
-            ok, im = cap.retrieve()
-            if ok:
-                frames.append((want[i], cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 92])[1]))
-        i += 1
+    _, _, fps = detect.probe(video)
+    every = max(1, round(fps * STEP_S))
+    f0, fps, it = detect.frames(video, start, end, hw, every)
+    frames = [((f0 + i * every) / fps - start, cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 92])[1])
+              for i, im in enumerate(it)]
     get = lambda k: cv2.imdecode(frames[k][1], cv2.IMREAD_COLOR)
     if not frames:
         return {"ok": False, "why": "no frames"}

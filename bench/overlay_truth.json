@@ -1,0 +1,1908 @@
+{
+ "about": {
+  "times": "Seconds from match start on the overlay clock (0 = AUTO, 38 = TELEOP, 158 = end). Video time = start + t.",
+  "t": "When the count changed on the overlay (read 5 times a second, so 0 to 0.2 s late). The scorekeeper presses it: 1.6 s before to 7.5 s after the hive swings.",
+  "hive_t": "When the hive itself is halfway through its swing in the picture, about +/-0.5 s. Use this one to score vision.",
+  "final_tips": "Overlay count plus not_on_overlay. Auto = before 38 s.",
+  "leave, auto_park": "[upper team, lower team] as listed in teams. From FTCScout where the event is there, otherwise the overlay marks.",
+  "camera": "Hive pictures run 0.15 to 0.4 s behind the overlay clock in the 3 videos measured (l5GS25HqDsw, _QItZOVxcmI, Bz11dcEFGw8).",
+  "left_out": {
+   "teleop park": "not on the overlay",
+   "balls left in the cell, flower and garden points": "only in the final score",
+   "final_score null (k-mSVM3Foos, zTEYuu9a0y4)": "the video shows no results screen and the event is not on FTCScout",
+   "live score at the end": "not final and sometimes wrong for a moment: 495akYrSr2U blue read 103, the result was 53"
+  },
+  "duplicate": "OWhxMzci9P4 and ZF7t8ZZcsHQ are the same match. Count it once."
+ },
+ "videos": {
+  "2EDHhlj1vQk": {
+   "event": "Robot in 30 Hours",
+   "match": "Match 4",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": -24.1,
+   "start_spread": 0.0,
+   "overlay_shown": [24.1, 162.5],
+   "red": {
+    "teams": [9225, 14631],
+    "tips": [
+     {"t": 73.1, "hive_t": 71.5},
+     {"t": 124.9, "hive_t": 123.8}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, false],
+     "auto_park": [true, false]
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 2
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 2
+    },
+    "results_screen": {
+     "final_score": 55,
+     "hive_points": 44
+    },
+    "final_score": 55,
+    "leave": [true, false],
+    "auto_park": [true, false]
+   },
+   "blue": {
+    "teams": [7974, 8680],
+    "tips": [],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [false, true],
+     "auto_park": [false, false]
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 0
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 0
+    },
+    "results_screen": {
+     "final_score": 23,
+     "hive_points": 6
+    },
+    "final_score": 23,
+    "leave": [false, true],
+    "auto_park": [false, false]
+   }
+  },
+  "3w7IwduLGb8": {
+   "event": "Thailand Championship",
+   "match": "Playoff Match 3",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "playoff"
+   },
+   "start": 3.9,
+   "start_spread": 0.0,
+   "overlay_shown": [-3.9, 159.7],
+   "ftcscout": "THCMP/23001",
+   "red": {
+    "teams": [28191, 24070],
+    "tips": [
+     {"t": 8.7, "hive_t": 8.1},
+     {"t": 21.7, "hive_t": 21.0},
+     {"t": 47.3, "hive_t": 47.3},
+     {"t": 58.9, "hive_t": 58.2},
+     {"t": 65.1, "hive_t": 65.2},
+     {"t": 72.5, "hive_t": 72.4},
+     {"t": 82.3, "hive_t": 82.4},
+     {"t": 89.9, "hive_t": 89.6},
+     {"t": 100.7, "hive_t": 101.0},
+     {"t": 111.5, "hive_t": 110.9},
+     {"t": 121.1, "hive_t": 121.4},
+     {"t": 132.7, "hive_t": 132.3},
+     {"t": 155.3, "hive_t": 154.9}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, false]
+    },
+    "official": {
+     "auto_tips": 2,
+     "teleop_tips": 11,
+     "leave": [true, true],
+     "auto_park": [true, false],
+     "final_score": 289,
+     "final_score_no_fouls": 289
+    },
+    "overlay_count": {
+     "auto": 2,
+     "teleop": 11
+    },
+    "final_tips": {
+     "auto": 2,
+     "teleop": 11
+    },
+    "final_score": 289,
+    "leave": [true, true],
+    "auto_park": [true, false]
+   },
+   "blue": {
+    "teams": [24324, 32713],
+    "tips": [
+     {"t": 6.9, "hive_t": 5.4},
+     {"t": 54.9, "hive_t": 54.9},
+     {"t": 68.7, "hive_t": 67.6},
+     {"t": 87.5, "hive_t": 87.8},
+     {"t": 103.9, "hive_t": 102.9},
+     {"t": 120.1, "hive_t": 120.3},
+     {"t": 135.1, "hive_t": 134.3},
+     {"t": 145.9, "hive_t": 145.6}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [false, true]
+    },
+    "official": {
+     "auto_tips": 1,
+     "teleop_tips": 7,
+     "leave": [true, true],
+     "auto_park": [false, true],
+     "final_score": 209,
+     "final_score_no_fouls": 189
+    },
+    "overlay_count": {
+     "auto": 1,
+     "teleop": 7
+    },
+    "final_tips": {
+     "auto": 1,
+     "teleop": 7
+    },
+    "final_score": 209,
+    "leave": [true, true],
+    "auto_park": [false, true]
+   }
+  },
+  "495akYrSr2U": {
+   "event": "Kickathon",
+   "match": "Qualification 23",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 1.7,
+   "start_spread": 0.0,
+   "overlay_shown": [1.5, 164.3],
+   "red": {
+    "teams": [19049, 24909],
+    "tips": [
+     {"t": 47.1, "hive_t": 45.9},
+     {"t": 81.9, "hive_t": 81.9}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, true]
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 2
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 2
+    },
+    "results_screen": {
+     "final_score": 124,
+     "hive_points": 46
+    },
+    "final_score": 124,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   },
+   "blue": {
+    "teams": [25538, 24964],
+    "tips": [
+     {"t": 74.9, "hive_t": 73.1},
+     {"t": 133.1, "hive_t": 131.6}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, false],
+     "auto_park": [false, false]
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 2
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 2
+    },
+    "results_screen": {
+     "final_score": 53,
+     "hive_points": 44
+    },
+    "final_score": 53,
+    "leave": [true, false],
+    "auto_park": [false, false]
+   }
+  },
+  "AS1vn-KhBJs": {
+   "event": "Robot in 30 Hours",
+   "match": "Match 12",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 2.3,
+   "start_spread": 0.0,
+   "overlay_shown": [1.5, 164.3],
+   "red": {
+    "teams": [14631, 16460],
+    "tips": [],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [false, true],
+     "auto_park": [false, false]
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 0
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 0
+    },
+    "results_screen": {
+     "final_score": 25,
+     "hive_points": 10
+    },
+    "final_score": 25,
+    "leave": [false, true],
+    "auto_park": [false, false]
+   },
+   "blue": {
+    "teams": [20293, 21180],
+    "tips": [
+     {"t": 82.9, "hive_t": 80.5}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, true]
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "results_screen": {
+     "final_score": 52,
+     "hive_points": 22
+    },
+    "final_score": 52,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   }
+  },
+  "Bz11dcEFGw8": {
+   "event": "Flint Qualifier",
+   "match": "Playoff Match 9",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "playoff"
+   },
+   "start": 6.1,
+   "start_spread": 0.04,
+   "overlay_shown": [-3.1, 163.3],
+   "ftcscout": "USMIFLQ/29001",
+   "red": {
+    "teams": [23623, 15229],
+    "tips": [
+     {"t": 3.7, "hive_t": 3.9},
+     {"t": 21.1, "hive_t": 18.9},
+     {"t": 61.7, "hive_t": 61.5},
+     {"t": 75.1, "hive_t": 75.0},
+     {"t": 92.3, "hive_t": 92.2},
+     {"t": 103.3, "hive_t": 102.2},
+     {"t": 120.1, "hive_t": 120.8},
+     {"t": 134.7, "hive_t": 132.8},
+     {"t": 141.1, "hive_t": 140.9},
+     {"t": 158.3, "hive_t": 157.6}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [false, true]
+    },
+    "official": {
+     "auto_tips": 2,
+     "teleop_tips": 8,
+     "leave": [true, true],
+     "auto_park": [false, true],
+     "final_score": 221,
+     "final_score_no_fouls": 221
+    },
+    "overlay_count": {
+     "auto": 2,
+     "teleop": 8
+    },
+    "final_tips": {
+     "auto": 2,
+     "teleop": 8
+    },
+    "final_score": 221,
+    "leave": [true, true],
+    "auto_park": [false, true]
+   },
+   "blue": {
+    "teams": [10180, 14739],
+    "tips": [
+     {"t": 6.9, "hive_t": 5.8},
+     {"t": 54.1, "hive_t": 54.3},
+     {"t": 80.7, "hive_t": 80.2},
+     {"t": 114.1, "hive_t": 113.0},
+     {"t": 135.9, "hive_t": 135.5},
+     {"t": 150.7, "hive_t": 149.6}
+    ],
+    "not_on_overlay": [
+     {
+      "hive_t": 97.2,
+      "why": "operator missed it; the official result misses it too. Balls dump at 97.0-97.5 s, seen by eye"
+     }
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, false]
+    },
+    "official": {
+     "auto_tips": 1,
+     "teleop_tips": 5,
+     "leave": [true, true],
+     "auto_park": [true, false],
+     "final_score": 149,
+     "final_score_no_fouls": 149
+    },
+    "overlay_count": {
+     "auto": 1,
+     "teleop": 5
+    },
+    "final_tips": {
+     "auto": 1,
+     "teleop": 6
+    },
+    "final_score": 149,
+    "leave": [true, true],
+    "auto_park": [true, false]
+   }
+  },
+  "DnMONDSvPd8": {
+   "event": "Meet TehnoZxARRA (Romania)",
+   "match": "Qualification 4",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 9.1,
+   "start_spread": 0.0,
+   "overlay_shown": [-4.7, 172.1],
+   "ftcscout": "ROB1M2/4",
+   "red": {
+    "teams": [19049, 25538],
+    "tips": [
+     {"t": 6.9, "hive_t": 7.7},
+     {"t": 46.7, "hive_t": 47.4},
+     {"t": 61.3, "hive_t": 62.2},
+     {"t": 72.5, "hive_t": 72.7},
+     {"t": 81.7, "hive_t": 82.8},
+     {"t": 94.7, "hive_t": 94.7},
+     {"t": 105.5, "hive_t": 106.9},
+     {"t": 121.9, "hive_t": 121.4},
+     {"t": 134.5, "hive_t": 135.1},
+     {"t": 146.9, "hive_t": 146.5}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, false]
+    },
+    "official": {
+     "auto_tips": 1,
+     "teleop_tips": 9,
+     "leave": [true, true],
+     "auto_park": [true, false],
+     "final_score": 226,
+     "final_score_no_fouls": 226
+    },
+    "overlay_count": {
+     "auto": 1,
+     "teleop": 9
+    },
+    "final_tips": {
+     "auto": 1,
+     "teleop": 9
+    },
+    "final_score": 226,
+    "leave": [true, true],
+    "auto_park": [true, false]
+   },
+   "blue": {
+    "teams": [21169, 38510],
+    "tips": [
+     {"t": 115.5, "hive_t": 113.4, "hive_t_by_eye": true}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 0,
+     "teleop_tips": 1,
+     "leave": [true, true],
+     "auto_park": [true, true],
+     "final_score": 53,
+     "final_score_no_fouls": 53
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_score": 53,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   }
+  },
+  "EFLYcMxrTOM": {
+   "event": "Salk League Meet 1",
+   "match": "Qualification 3",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 0.3,
+   "start_spread": 0.0,
+   "overlay_shown": [-0.3, 159.5],
+   "ftcscout": "USWASAM1/3",
+   "red": {
+    "teams": [21229, 27393],
+    "tips": [
+     {"t": 7.7, "hive_t": 5.0},
+     {"t": 17.3, "hive_t": 15.8},
+     {"t": 66.7, "hive_t": 65.0},
+     {"t": 87.5, "hive_t": 86.7},
+     {"t": 103.5, "hive_t": 101.3},
+     {"t": 120.3, "hive_t": 119.4},
+     {"t": 144.1, "hive_t": 142.3}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 2,
+     "teleop_tips": 5,
+     "leave": [true, true],
+     "auto_park": [true, true],
+     "final_score": 180,
+     "final_score_no_fouls": 180
+    },
+    "overlay_count": {
+     "auto": 2,
+     "teleop": 5
+    },
+    "final_tips": {
+     "auto": 2,
+     "teleop": 5
+    },
+    "final_score": 180,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   },
+   "blue": {
+    "teams": [16655, 35817],
+    "tips": [
+     {"t": 53.9, "hive_t": 50.1},
+     {"t": 69.1, "hive_t": 65.4},
+     {"t": 115.7, "hive_t": 114.3},
+     {"t": 156.3, "hive_t": 154.4}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [false, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 0,
+     "teleop_tips": 4,
+     "leave": [false, true],
+     "auto_park": [true, true],
+     "final_score": 103,
+     "final_score_no_fouls": 103
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 4
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 4
+    },
+    "final_score": 103,
+    "leave": [false, true],
+    "auto_park": [true, true]
+   }
+  },
+  "EUdBXBLy7No": {
+   "event": "Robot in 30 Hours",
+   "match": "Match 9",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 2.5,
+   "start_spread": 0.0,
+   "overlay_shown": [1.5, 161.5],
+   "red": {
+    "teams": [4115, 7974],
+    "tips": [],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, false],
+     "auto_park": [false, false]
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 0
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 0
+    },
+    "results_screen": {
+     "final_score": 19,
+     "hive_points": 8
+    },
+    "final_score": 19,
+    "leave": [true, false],
+    "auto_park": [false, false]
+   },
+   "blue": {
+    "teams": [16460, 20293],
+    "tips": [
+     {"t": 61.5, "hive_t": 63.1}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [false, false],
+     "auto_park": [false, false]
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "results_screen": {
+     "final_score": 35,
+     "hive_points": 24
+    },
+    "final_score": 35,
+    "leave": [false, false],
+    "auto_park": [false, false]
+   }
+  },
+  "K5YZrcz5puc": {
+   "event": "Robot in 30 Hours",
+   "match": "Match 1",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 1.7,
+   "start_spread": 0.0,
+   "overlay_shown": [-1.7, 166.1],
+   "red": {
+    "teams": [8680, 13201],
+    "tips": [],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [false, false],
+     "auto_park": [false, false]
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 0
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 0
+    },
+    "results_screen": {
+     "final_score": 14,
+     "hive_points": 8
+    },
+    "final_score": 14,
+    "leave": [false, false],
+    "auto_park": [false, false]
+   },
+   "blue": {
+    "teams": [16460, 9225],
+    "tips": [
+     {"t": 93.7, "hive_t": 90.8}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [false, true],
+     "auto_park": [false, true]
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "results_screen": {
+     "final_score": 65,
+     "hive_points": 22
+    },
+    "final_score": 65,
+    "leave": [false, true],
+    "auto_park": [false, true]
+   }
+  },
+  "NnJI7Oynnr8": {
+   "event": "China Shanghai #1 Qualifier",
+   "match": "Playoff Match 10",
+   "layout": {
+    "place": "top",
+    "left": "red",
+    "kind": "playoff"
+   },
+   "start": 12.3,
+   "start_spread": 0.0,
+   "overlay_shown": [-12.3, 210.3],
+   "ftcscout": "CNSHQ1/30001",
+   "red": {
+    "teams": [19666, 22406],
+    "tips": [
+     {"t": 4.3, "hive_t": 4.7},
+     {"t": 15.5, "hive_t": 15.1},
+     {"t": 45.7, "hive_t": 46.4},
+     {"t": 62.5, "hive_t": 62.3},
+     {"t": 76.5, "hive_t": 77.1},
+     {"t": 87.9, "hive_t": 87.6},
+     {"t": 96.7, "hive_t": 96.9},
+     {"t": 114.1, "hive_t": 113.6},
+     {"t": 121.1, "hive_t": 121.1},
+     {"t": 132.5, "hive_t": 132.5},
+     {"t": 146.7, "hive_t": 147.3}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 2,
+     "teleop_tips": 9,
+     "leave": [true, true],
+     "auto_park": [true, true],
+     "final_score": 256,
+     "final_score_no_fouls": 256
+    },
+    "overlay_count": {
+     "auto": 2,
+     "teleop": 9
+    },
+    "final_tips": {
+     "auto": 2,
+     "teleop": 9
+    },
+    "final_score": 256,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   },
+   "blue": {
+    "teams": [16095, 19859],
+    "tips": [
+     {"t": 23.1, "hive_t": 22.5},
+     {"t": 59.3, "hive_t": 58.4},
+     {"t": 92.3, "hive_t": 91.1},
+     {"t": 121.9, "hive_t": 122.2}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 1,
+     "teleop_tips": 3,
+     "leave": [true, true],
+     "auto_park": [true, true],
+     "final_score": 117,
+     "final_score_no_fouls": 117
+    },
+    "overlay_count": {
+     "auto": 1,
+     "teleop": 3
+    },
+    "final_tips": {
+     "auto": 1,
+     "teleop": 3
+    },
+    "final_score": 117,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   }
+  },
+  "ODtK3hITpC4": {
+   "event": "Robot in 30 Hours",
+   "match": "Match 8",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 2.7,
+   "start_spread": 0.0,
+   "overlay_shown": [1.5, 162.1],
+   "red": {
+    "teams": [8680, 4116],
+    "tips": [],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, false],
+     "auto_park": [false, false]
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 0
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 0
+    },
+    "results_screen": {
+     "final_score": 16,
+     "hive_points": 8
+    },
+    "final_score": 16,
+    "leave": [true, false],
+    "auto_park": [false, false]
+   },
+   "blue": {
+    "teams": [13201, 21180],
+    "tips": [],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [false, false],
+     "auto_park": [false, true]
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 0
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 0
+    },
+    "results_screen": {
+     "final_score": 21,
+     "hive_points": 6
+    },
+    "final_score": 21,
+    "leave": [false, false],
+    "auto_park": [false, true]
+   }
+  },
+  "OWhxMzci9P4": {
+   "event": "Silicon Forest League Meet 2",
+   "match": "Qualification 8",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 4.1,
+   "start_spread": 0.0,
+   "overlay_shown": [-4.1, 163.9],
+   "ftcscout": "USORSFM2/8",
+   "red": {
+    "teams": [25631, 36596],
+    "tips": [
+     {"t": 8.3, "hive_t": 5.2},
+     {"t": 17.9, "hive_t": 17.6},
+     {"t": 32.7, "hive_t": 32.2},
+     {"t": 53.5, "hive_t": 51.3},
+     {"t": 59.3, "hive_t": 59.7},
+     {"t": 67.3, "hive_t": 66.6},
+     {"t": 74.1, "hive_t": 74.7},
+     {"t": 82.3, "hive_t": 81.7},
+     {"t": 90.1, "hive_t": 91.1},
+     {"t": 96.7, "hive_t": 96.9},
+     {"t": 108.7, "hive_t": 109.5},
+     {"t": 116.5, "hive_t": 116.6},
+     {"t": 126.5, "hive_t": 127.1},
+     {"t": 133.1, "hive_t": 132.0},
+     {"t": 143.7, "hive_t": 143.9},
+     {"t": 150.7, "hive_t": 149.6}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 3,
+     "teleop_tips": 13,
+     "leave": [true, true],
+     "auto_park": [true, true],
+     "final_score": 354,
+     "final_score_no_fouls": 354
+    },
+    "overlay_count": {
+     "auto": 3,
+     "teleop": 13
+    },
+    "final_tips": {
+     "auto": 3,
+     "teleop": 13
+    },
+    "final_score": 354,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   },
+   "blue": {
+    "teams": [24261, 11556],
+    "tips": [
+     {"t": 61.3, "hive_t": 59.8}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, false],
+     "auto_park": [true, false]
+    },
+    "official": {
+     "auto_tips": 0,
+     "teleop_tips": 1,
+     "leave": [true, true],
+     "auto_park": [true, true],
+     "final_score": 41,
+     "final_score_no_fouls": 41
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_score": 41,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   }
+  },
+  "Y6uT5ziHRJY": {
+   "event": "Robot in 30 Hours",
+   "match": "Match 2",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 1.5,
+   "start_spread": 0.0,
+   "overlay_shown": [-1.5, 161.7],
+   "red": {
+    "teams": [4116, 26691],
+    "tips": [
+     {"t": 13.7, "hive_t": 12.4},
+     {"t": 121.3, "hive_t": 120.9}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [false, true],
+     "auto_park": [false, false]
+    },
+    "overlay_count": {
+     "auto": 1,
+     "teleop": 1
+    },
+    "final_tips": {
+     "auto": 1,
+     "teleop": 1
+    },
+    "results_screen": {
+     "final_score": 59,
+     "hive_points": 40
+    },
+    "final_score": 59,
+    "leave": [false, true],
+    "auto_park": [false, false]
+   },
+   "blue": {
+    "teams": [7974, 14631],
+    "tips": [
+     {"t": 125.1, "hive_t": 123.4}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [false, false],
+     "auto_park": [false, false]
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "results_screen": {
+     "final_score": 30,
+     "hive_points": 22
+    },
+    "final_score": 30,
+    "leave": [false, false],
+    "auto_park": [false, false]
+   }
+  },
+  "ZF7t8ZZcsHQ": {
+   "event": "Silicon Forest League Meet 2",
+   "match": "Qualification 8",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 2.9,
+   "start_spread": 0.2,
+   "overlay_shown": [-1.7, 167.3],
+   "ftcscout": "USORSFM2/8",
+   "red": {
+    "teams": [25631, 36596],
+    "tips": [
+     {"t": 8.3, "hive_t": 5.2},
+     {"t": 17.7, "hive_t": 17.5},
+     {"t": 32.5, "hive_t": 32.1},
+     {"t": 53.3, "hive_t": 51.1},
+     {"t": 59.1, "hive_t": 59.6},
+     {"t": 67.1, "hive_t": 66.5},
+     {"t": 73.9, "hive_t": 74.6},
+     {"t": 82.3, "hive_t": 81.6},
+     {"t": 90.1, "hive_t": 91.0},
+     {"t": 96.7, "hive_t": 96.8},
+     {"t": 108.7, "hive_t": 109.4},
+     {"t": 116.3, "hive_t": 116.5},
+     {"t": 126.5, "hive_t": 127.0},
+     {"t": 132.9, "hive_t": 131.8},
+     {"t": 143.7, "hive_t": 143.8},
+     {"t": 150.5, "hive_t": 149.5}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 3,
+     "teleop_tips": 13,
+     "leave": [true, true],
+     "auto_park": [true, true],
+     "final_score": 354,
+     "final_score_no_fouls": 354
+    },
+    "overlay_count": {
+     "auto": 3,
+     "teleop": 13
+    },
+    "final_tips": {
+     "auto": 3,
+     "teleop": 13
+    },
+    "final_score": 354,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   },
+   "blue": {
+    "teams": [24261, 11556],
+    "tips": [
+     {"t": 61.3, "hive_t": 59.7}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, false],
+     "auto_park": [true, false]
+    },
+    "official": {
+     "auto_tips": 0,
+     "teleop_tips": 1,
+     "leave": [true, true],
+     "auto_park": [true, true],
+     "final_score": 41,
+     "final_score_no_fouls": 41
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_score": 41,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   }
+  },
+  "_QItZOVxcmI": {
+   "event": "Salk League Meet 2",
+   "match": "Qualification 17",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 0.7,
+   "start_spread": 0.0,
+   "overlay_shown": [-0.7, 157.9],
+   "ftcscout": "USWASAM2/17",
+   "red": {
+    "teams": [3861, 4053],
+    "tips": [
+     {"t": 60.9, "hive_t": 59.8}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [false, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 0,
+     "teleop_tips": 1,
+     "leave": [false, true],
+     "auto_park": [true, true],
+     "final_score": 49,
+     "final_score_no_fouls": 49
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_score": 49,
+    "leave": [false, true],
+    "auto_park": [true, true]
+   },
+   "blue": {
+    "teams": [37372, 21229],
+    "tips": [
+     {"t": 5.7, "hive_t": 3.7},
+     {"t": 15.9, "hive_t": 15.1},
+     {"t": 55.9, "hive_t": 53.8},
+     {"t": 74.5, "hive_t": 73.6},
+     {"t": 94.3, "hive_t": 92.6},
+     {"t": 104.5, "hive_t": 103.6},
+     {"t": 129.1, "hive_t": 127.1},
+     {"t": 140.3, "hive_t": 139.7}
+    ],
+    "not_on_overlay": [
+     {
+      "hive_t": 158.0,
+      "why": "at the buzzer, after the overlay had gone; the official result has it"
+     }
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 2,
+     "teleop_tips": 7,
+     "leave": [true, true],
+     "auto_park": [true, true],
+     "final_score": 209,
+     "final_score_no_fouls": 209
+    },
+    "overlay_count": {
+     "auto": 2,
+     "teleop": 6
+    },
+    "final_tips": {
+     "auto": 2,
+     "teleop": 7
+    },
+    "final_score": 209,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   }
+  },
+  "cSFwRLj5Nj4": {
+   "event": "Salk League Meet 2",
+   "match": "Qualification 5",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 2.5,
+   "start_spread": 0.0,
+   "overlay_shown": [-2.5, 157.9],
+   "ftcscout": "USWASAM2/5",
+   "red": {
+    "teams": [23398, 6427],
+    "tips": [
+     {"t": 51.9, "hive_t": 49.8}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, false]
+    },
+    "official": {
+     "auto_tips": 0,
+     "teleop_tips": 1,
+     "leave": [true, true],
+     "auto_park": [true, false],
+     "final_score": 55,
+     "final_score_no_fouls": 55
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_score": 55,
+    "leave": [true, true],
+    "auto_park": [true, false]
+   },
+   "blue": {
+    "teams": [7732, 21229],
+    "tips": [
+     {"t": 5.1, "hive_t": 3.5},
+     {"t": 17.1, "hive_t": 17.3},
+     {"t": 54.3, "hive_t": 52.3},
+     {"t": 63.9, "hive_t": 63.1},
+     {"t": 77.3, "hive_t": 75.2},
+     {"t": 96.7, "hive_t": 94.6},
+     {"t": 115.7, "hive_t": 113.4},
+     {"t": 129.9, "hive_t": 129.1},
+     {"t": 147.5, "hive_t": 145.6}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [false, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 2,
+     "teleop_tips": 7,
+     "leave": [false, true],
+     "auto_park": [true, true],
+     "final_score": 241,
+     "final_score_no_fouls": 216
+    },
+    "overlay_count": {
+     "auto": 2,
+     "teleop": 7
+    },
+    "final_tips": {
+     "auto": 2,
+     "teleop": 7
+    },
+    "final_score": 241,
+    "leave": [false, true],
+    "auto_park": [true, true]
+   }
+  },
+  "efinGCPc3J0": {
+   "event": "Salk League Meet 1",
+   "match": "Qualification 22",
+   "layout": {
+    "place": "bottom",
+    "left": "blue",
+    "kind": "qualification"
+   },
+   "start": 0.5,
+   "start_spread": 0.0,
+   "overlay_shown": [-0.5, 168.1],
+   "ftcscout": "USWASAM1/22",
+   "red": {
+    "teams": [36412, 21229],
+    "tips": [
+     {"t": 6.7, "hive_t": 4.7},
+     {"t": 29.3, "hive_t": 28.1},
+     {"t": 63.3, "hive_t": 60.0},
+     {"t": 105.7, "hive_t": 104.5},
+     {"t": 116.9, "hive_t": 115.4},
+     {"t": 134.7, "hive_t": 133.5},
+     {"t": 157.9, "hive_t": 156.2}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 2,
+     "teleop_tips": 5,
+     "leave": [true, true],
+     "auto_park": [true, true],
+     "final_score": 168,
+     "final_score_no_fouls": 168
+    },
+    "overlay_count": {
+     "auto": 2,
+     "teleop": 5
+    },
+    "final_tips": {
+     "auto": 2,
+     "teleop": 5
+    },
+    "final_score": 168,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   },
+   "blue": {
+    "teams": [3861, 23398],
+    "tips": [
+     {"t": 93.7, "hive_t": 92.2}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 0,
+     "teleop_tips": 1,
+     "leave": [true, true],
+     "auto_park": [true, true],
+     "final_score": 47,
+     "final_score_no_fouls": 47
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_score": 47,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   }
+  },
+  "gudMYylSM-U": {
+   "event": "Roadrunner - Gilbert Qualifier (AZ)",
+   "match": "Playoff Match 10",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "playoff"
+   },
+   "start": 7.5,
+   "start_spread": 0.0,
+   "overlay_shown": [-6.1, 164.7],
+   "ftcscout": "USAZGIQ/30001",
+   "red": {
+    "teams": [18420, 25620],
+    "tips": [
+     {"t": 7.3, "hive_t": 8.7},
+     {"t": 53.9, "hive_t": 53.4},
+     {"t": 71.9, "hive_t": 72.5},
+     {"t": 89.9, "hive_t": 89.7},
+     {"t": 110.1, "hive_t": 110.4},
+     {"t": 128.7, "hive_t": 128.6},
+     {"t": 142.5, "hive_t": 143.7}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 1,
+     "teleop_tips": 6,
+     "leave": [true, true],
+     "auto_park": [true, true],
+     "final_score": 178,
+     "final_score_no_fouls": 178
+    },
+    "overlay_count": {
+     "auto": 1,
+     "teleop": 6
+    },
+    "final_tips": {
+     "auto": 1,
+     "teleop": 6
+    },
+    "final_score": 178,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   },
+   "blue": {
+    "teams": [26670, 18421],
+    "tips": [
+     {"t": 55.1, "hive_t": 55.1},
+     {"t": 92.9, "hive_t": 92.4},
+     {"t": 156.1, "hive_t": 155.4}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, false],
+     "auto_park": [true, false]
+    },
+    "official": {
+     "auto_tips": 0,
+     "teleop_tips": 3,
+     "leave": [true, false],
+     "auto_park": [true, false],
+     "final_score": 81,
+     "final_score_no_fouls": 81
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 3
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 3
+    },
+    "final_score": 81,
+    "leave": [true, false],
+    "auto_park": [true, false]
+   }
+  },
+  "k-mSVM3Foos": {
+   "event": "Robot in 30 Hours",
+   "match": "Match 5",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 5.1,
+   "start_spread": 0.0,
+   "overlay_shown": [1.5, 161.5],
+   "red": {
+    "teams": [21180, 16460],
+    "tips": [],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, false],
+     "auto_park": [false, false]
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 0
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 0
+    },
+    "final_score": null,
+    "leave": [true, false],
+    "auto_park": [false, false]
+   },
+   "blue": {
+    "teams": [26691, 9224],
+    "tips": [
+     {"t": 11.9, "hive_t": 10.0}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [false, false]
+    },
+    "overlay_count": {
+     "auto": 1,
+     "teleop": 0
+    },
+    "final_tips": {
+     "auto": 1,
+     "teleop": 0
+    },
+    "final_score": null,
+    "leave": [true, true],
+    "auto_park": [false, false]
+   }
+  },
+  "l5GS25HqDsw": {
+   "event": "Hawaii Championship",
+   "match": "Playoff Match 9",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "playoff"
+   },
+   "start": 2.3,
+   "start_spread": 0.0,
+   "overlay_shown": [-2.3, 174.1],
+   "ftcscout": "USHICMP/29001",
+   "red": {
+    "teams": [23562, 36076],
+    "tips": [
+     {"t": 22.7, "hive_t": 22.0},
+     {"t": 58.9, "hive_t": 57.2},
+     {"t": 88.5, "hive_t": 86.8},
+     {"t": 102.9, "hive_t": 101.7},
+     {"t": 144.1, "hive_t": 141.7}
+    ],
+    "not_on_overlay": [
+     {
+      "hive_t": 128.6,
+      "why": "operator missed it live; the official result has it"
+     }
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [false, true]
+    },
+    "official": {
+     "auto_tips": 1,
+     "teleop_tips": 5,
+     "leave": [true, true],
+     "auto_park": [false, true],
+     "final_score": 146,
+     "final_score_no_fouls": 146
+    },
+    "overlay_count": {
+     "auto": 1,
+     "teleop": 4
+    },
+    "final_tips": {
+     "auto": 1,
+     "teleop": 5
+    },
+    "final_score": 146,
+    "leave": [true, true],
+    "auto_park": [false, true]
+   },
+   "blue": {
+    "teams": [24056, 14825],
+    "tips": [
+     {"t": 16.5, "hive_t": 15.1},
+     {"t": 66.3, "hive_t": 65.6},
+     {"t": 89.7, "hive_t": 88.4},
+     {"t": 122.7, "hive_t": 121.9},
+     {"t": 149.1, "hive_t": 147.7}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [false, true]
+    },
+    "official": {
+     "auto_tips": 1,
+     "teleop_tips": 4,
+     "leave": [true, true],
+     "auto_park": [false, true],
+     "final_score": 121,
+     "final_score_no_fouls": 121
+    },
+    "overlay_count": {
+     "auto": 1,
+     "teleop": 4
+    },
+    "final_tips": {
+     "auto": 1,
+     "teleop": 4
+    },
+    "final_score": 121,
+    "leave": [true, true],
+    "auto_park": [false, true]
+   }
+  },
+  "mQX9TWRxoYw": {
+   "event": "Saline Preview Event",
+   "match": "Qualification 9",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 50.5,
+   "start_spread": 0.0,
+   "overlay_shown": [-1.9, 174.7],
+   "ftcscout": "USMISAS/9",
+   "red": {
+    "teams": [10644, 13684],
+    "tips": [
+     {"t": 50.9, "hive_t": 49.9},
+     {"t": 76.9, "hive_t": 74.5},
+     {"t": 108.1, "hive_t": 107.3},
+     {"t": 132.9, "hive_t": 129.3},
+     {"t": 151.3, "hive_t": 150.4}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 0,
+     "teleop_tips": 5,
+     "leave": [true, true],
+     "auto_park": [true, true],
+     "final_score": 126,
+     "final_score_no_fouls": 126
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 5
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 5
+    },
+    "final_score": 126,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   },
+   "blue": {
+    "teams": [19250, 7305],
+    "tips": [
+     {"t": 9.1, "hive_t": 6.8},
+     {"t": 91.1, "hive_t": 91.0}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [false, true],
+     "auto_park": [false, false]
+    },
+    "official": {
+     "auto_tips": 1,
+     "teleop_tips": 1,
+     "leave": [false, true],
+     "auto_park": [false, false],
+     "final_score": 65,
+     "final_score_no_fouls": 65
+    },
+    "overlay_count": {
+     "auto": 1,
+     "teleop": 1
+    },
+    "final_tips": {
+     "auto": 1,
+     "teleop": 1
+    },
+    "final_score": 65,
+    "leave": [false, true],
+    "auto_park": [false, false]
+   }
+  },
+  "o4KXMoj3d74": {
+   "event": "Salk League Meet 1",
+   "match": "Qualification 15",
+   "layout": {
+    "place": "bottom",
+    "left": "blue",
+    "kind": "qualification"
+   },
+   "start": 0.3,
+   "start_spread": 0.0,
+   "overlay_shown": [-0.3, 161.3],
+   "ftcscout": "USWASAM1/15",
+   "red": {
+    "teams": [17303, 21229],
+    "tips": [
+     {"t": 8.9, "hive_t": 4.4},
+     {"t": 47.9, "hive_t": 46.7},
+     {"t": 70.5, "hive_t": 68.8},
+     {"t": 84.7, "hive_t": 83.7},
+     {"t": 96.3, "hive_t": 94.5},
+     {"t": 112.7, "hive_t": 111.6},
+     {"t": 132.9, "hive_t": 131.3},
+     {"t": 158.1, "hive_t": 155.7}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 1,
+     "teleop_tips": 7,
+     "leave": [true, true],
+     "auto_park": [true, true],
+     "final_score": 190,
+     "final_score_no_fouls": 190
+    },
+    "overlay_count": {
+     "auto": 1,
+     "teleop": 7
+    },
+    "final_tips": {
+     "auto": 1,
+     "teleop": 7
+    },
+    "final_score": 190,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   },
+   "blue": {
+    "teams": [11109, 7732],
+    "tips": [],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, false],
+     "auto_park": [true, false]
+    },
+    "official": {
+     "auto_tips": 0,
+     "teleop_tips": 0,
+     "leave": [true, false],
+     "auto_park": [true, false],
+     "final_score": 20,
+     "final_score_no_fouls": 20
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 0
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 0
+    },
+    "final_score": 20,
+    "leave": [true, false],
+    "auto_park": [true, false]
+   }
+  },
+  "pmyeKqXwFvc": {
+   "event": "Saline Preview Event",
+   "match": "Qualification 30",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 59.9,
+   "start_spread": 0.0,
+   "overlay_shown": [-19.3, 181.5],
+   "ftcscout": "USMISAS/30",
+   "red": {
+    "teams": [10645, 13684],
+    "tips": [
+     {"t": 49.5, "hive_t": 49.5},
+     {"t": 74.3, "hive_t": 72.3},
+     {"t": 97.1, "hive_t": 96.0},
+     {"t": 145.9, "hive_t": 143.4}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 0,
+     "teleop_tips": 4,
+     "leave": [true, true],
+     "auto_park": [true, true],
+     "final_score": 112,
+     "final_score_no_fouls": 112
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 4
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 4
+    },
+    "final_score": 112,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   },
+   "blue": {
+    "teams": [26606, 8492],
+    "tips": [
+     {"t": 98.9, "hive_t": 96.4}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, false],
+     "auto_park": [true, false]
+    },
+    "official": {
+     "auto_tips": 0,
+     "teleop_tips": 1,
+     "leave": [true, false],
+     "auto_park": [true, false],
+     "final_score": 49,
+     "final_score_no_fouls": 49
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_score": 49,
+    "leave": [true, false],
+    "auto_park": [true, false]
+   }
+  },
+  "vryZ9y60uTA": {
+   "event": "Salk League Meet 2",
+   "match": "Qualification 19",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 2.5,
+   "start_spread": 0.0,
+   "overlay_shown": [-2.5, 159.3],
+   "ftcscout": "USWASAM2/19",
+   "red": {
+    "teams": [21229, 16655],
+    "tips": [
+     {"t": 5.7, "hive_t": 5.7},
+     {"t": 14.9, "hive_t": 13.0},
+     {"t": 65.9, "hive_t": 58.4},
+     {"t": 75.1, "hive_t": 72.8},
+     {"t": 87.3, "hive_t": 86.7},
+     {"t": 111.3, "hive_t": 110.5},
+     {"t": 127.3, "hive_t": 127.0},
+     {"t": 152.5, "hive_t": 151.7}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, true]
+    },
+    "official": {
+     "auto_tips": 2,
+     "teleop_tips": 6,
+     "leave": [true, true],
+     "auto_park": [true, true],
+     "final_score": 194,
+     "final_score_no_fouls": 194
+    },
+    "overlay_count": {
+     "auto": 2,
+     "teleop": 6
+    },
+    "final_tips": {
+     "auto": 2,
+     "teleop": 6
+    },
+    "final_score": 194,
+    "leave": [true, true],
+    "auto_park": [true, true]
+   },
+   "blue": {
+    "teams": [6427, 4054],
+    "tips": [
+     {"t": 7.7, "hive_t": 5.8},
+     {"t": 50.5, "hive_t": 49.5}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, false]
+    },
+    "official": {
+     "auto_tips": 1,
+     "teleop_tips": 1,
+     "leave": [true, true],
+     "auto_park": [true, false],
+     "final_score": 73,
+     "final_score_no_fouls": 73
+    },
+    "overlay_count": {
+     "auto": 1,
+     "teleop": 1
+    },
+    "final_tips": {
+     "auto": 1,
+     "teleop": 1
+    },
+    "final_score": 73,
+    "leave": [true, true],
+    "auto_park": [true, false]
+   }
+  },
+  "zTEYuu9a0y4": {
+   "event": "Robot in 30 Hours",
+   "match": "Match 7",
+   "layout": {
+    "place": "bottom",
+    "left": "red",
+    "kind": "qualification"
+   },
+   "start": 1.7,
+   "start_spread": 0.0,
+   "overlay_shown": [1.7, 162.9],
+   "red": {
+    "teams": [9225, 9224],
+    "tips": [
+     {"t": 76.3, "hive_t": 75.3}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, true],
+     "auto_park": [true, false]
+    },
+    "overlay_count": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_tips": {
+     "auto": 0,
+     "teleop": 1
+    },
+    "final_score": null,
+    "leave": [true, true],
+    "auto_park": [true, false]
+   },
+   "blue": {
+    "teams": [26691, 14631],
+    "tips": [
+     {"t": 17.1, "hive_t": 14.3},
+     {"t": 134.9, "hive_t": 134.7}
+    ],
+    "corrections": [],
+    "overlay_marks": {
+     "leave": [true, false],
+     "auto_park": [false, false]
+    },
+    "overlay_count": {
+     "auto": 1,
+     "teleop": 1
+    },
+    "final_tips": {
+     "auto": 1,
+     "teleop": 1
+    },
+    "final_score": null,
+    "leave": [true, false],
+    "auto_park": [false, false]
+   }
+  }
+ }
+}

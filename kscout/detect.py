@@ -23,12 +23,12 @@ def probe(video):
     return s["width"], s["height"], a / b
 
 
-def frames(video, start, seconds, hw):
-    """(first frame number, iterator of BGR frames). ffmpeg decodes on the GPU when it can."""
+def frames(video, start, seconds, hw=None, every=1):
+    """(first frame number, fps, iterator over every nth BGR frame). ffmpeg decodes on the GPU when it can."""
     w, h, fps = probe(video)
     f0 = max(0, round((start - PRE_S) * fps))
     cmd = ["ffmpeg", "-v", "error", *(["-hwaccel", hw] if hw else []), "-ss", f"{f0 / fps:.4f}", "-t", f"{seconds + PRE_S:.3f}",
-           "-i", video, "-an", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
+           "-i", video, "-an", "-vf", f"select=not(mod(n\\,{every}))", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
     size = w * h * 3
 
     def it():

@@ -16,6 +16,7 @@ V_MAX = 120.0        # in/s
 OVERLAP_S = 0.3      # two boxes on one robot may overlap this long while a track hands over
 W_LOOK, W_TINT, W_DRIVE = 1.0, 0.3, 0.3
 MAX_COST = 0.6
+START_S = 1.0        # robots seen by now are where they started
 
 
 def iou(a, b):
@@ -104,12 +105,13 @@ def group(short: list[dict], n: int = 4) -> list[list[dict]]:
     if not short:
         return []
     length = lambda x: x["t"][-1] - x["t"][0]
-    best = []
+    # Everyone is parked against a wall when the match starts, so that is the best time to tell robots apart.
+    now = lambda t: sorted((y for y in short if y["t"][0] <= t <= y["t"][-1]), key=length, reverse=True)[:n]
+    best = now(START_S)
     for x in short:
-        t = x["t"][0] + 0.1
-        now = sorted((y for y in short if y["t"][0] <= t <= y["t"][-1]), key=length, reverse=True)[:n]
-        if (len(now), sum(map(length, now))) > (len(best), sum(map(length, best))):
-            best = now
+        c = now(x["t"][0] + 0.1)
+        if len(c) > len(best):
+            best = c
     robots = [[x] for x in best]
     rest = [x for x in short if not any(x is b for b in best)]
     while rest:
@@ -126,11 +128,14 @@ def group(short: list[dict], n: int = 4) -> list[list[dict]]:
 
 
 def name(robots) -> dict:
-    """{'red1': tracks, ...}: the two bluest are blue; within an alliance, left to right at the start."""
-    side = [_side(np.average([x["tint"] for x in g], 0, [x["n"] for x in g])) for g in robots]
-    order = np.argsort(side)
+    """{'red1': tracks, ...}. Rule G304: a robot starts on its own alliance's half, red on the left from the
+    audience. One that was not seen at the start goes by the color on it. Then left to right within an alliance."""
+    def blue(g):
+        if g[0]["t"][0] <= START_S:
+            return g[0]["xy"][0][0] > 72
+        return _side(np.average([x["tint"] for x in g], 0, [x["n"] for x in g])) > 0
     out = {}
-    for color, ids in (("red", order[:len(order) // 2]), ("blue", order[len(order) // 2:])):
-        for k, i in enumerate(sorted(ids, key=lambda i: robots[i][0]["xy"][0][0])):
-            out[f"{color}{k + 1}"] = robots[i]
+    for color, own in (("red", [g for g in robots if not blue(g)]), ("blue", [g for g in robots if blue(g)])):
+        for k, g in enumerate(sorted(own, key=lambda g: g[0]["xy"][0][0])):
+            out[f"{color}{k + 1}"] = g
     return out

@@ -88,7 +88,8 @@ class Fit:
         margins = [[C.state_margin(H @ P, dist, s) for s in ("red", "blue")] for H, dist in views]
         if np.median(np.abs(margins), axis=0).min() < SURE:
             return 0.0, 0.0  # a hive that looks the same either way up is no hive, but say a scoreboard
-        hives, flowers = np.mean([C.agreements(H @ P, *C.hives_up(H @ P, dist), dist) for H, dist in views], axis=0)
+        hives, flowers = np.mean([C.agreements(H @ P, *("aud" if m > 0 else "far" for m in up), dist)
+                                  for (H, dist), up in zip(views, margins)], axis=0)
         return float(hives), float(hives + TIE * flowers)
 
     def best(self, cameras: list, views: list):
@@ -96,9 +97,10 @@ class Fit:
         if not views:
             return 0.0, None, 0.0
         h, w = views[0][1]["red"].shape
-        rough = sorted(cameras, key=lambda P: -self(P, views)[1])[:SNAP]
-        every = rough + [Q for P in rough if (Q := C.refine_over(P, views, (w, h))) is not None]
-        return max(((score, P, hives) for P in every for hives, score in [self(P, views)]), key=lambda x: x[0])
+        scored = lambda some: [(score, P, hives) for P in some for hives, score in [self(P, views)]]
+        rough = sorted(scored(cameras), key=lambda x: -x[0])[:SNAP]
+        snapped = scored(Q for _, P, _ in rough if (Q := C.refine_over(P, views, (w, h))) is not None)
+        return max(rough + snapped, key=lambda x: x[0])
 
 
 def find_anchor(get, n: int, fit: Fit, ref_img=None, ref_P=None, early=()):

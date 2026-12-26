@@ -23,9 +23,9 @@ HOME = Path.home() / ".kalipscout-work" / "kaggle" / "batches"
 HERE = Path(__file__).resolve().parent
 MOST = 12            # matches in one batch: far inside Kaggle's 12 hours, and one lost batch is not a lost day
 TRIES = 2            # batches that may lose a match before Colab gets it
-HOURS = 0.3          # GPU hours to have left per match before sending
+HOURS = 0.1          # GPU hours to have left per match before sending; six took 0.3 together
 STAGE_S = 2400       # one stage of one match may take this long
-WAIT_S = 30.0        # between looks at a batch
+WAIT_S = 120.0       # between looks at a batch
 QUEUE_S = 2 * 3600   # a batch that has not started by then is taken back
 AWAY_S = 6 * 3600    # with the hours used up, everything goes to Colab for this long
 FILES = ("boxes", "field", "numbers")
@@ -117,6 +117,8 @@ def step() -> str:
     """Sends what waits, or looks after the batch that is there. Returns how it stands, for people; "" = nothing there."""
     s = _load()
     try:
+        if s["batch"] and not s["batch"]["pushed"]:
+            return _push(s)
         if s["batch"]:
             at, n, age = _status(s["batch"]), len(s["batch"]["jobs"]), time.time() - s["batch"]["at"]
             if at == "gone" and age < 600:  # just sent: Kaggle may not list it yet
@@ -157,6 +159,8 @@ def _send(s, todo) -> str:
         _save(s)
         print("Kaggle’s free GPU hours for this week are used up. The matches go to Colab.", flush=True)
         return ""
+    if s.get("loose"):  # we were stopped in the middle of an upload
+        _clean(None, s.pop("loose"))
     name, user = f"kscout-{int(time.time())}", _user()
     ref, data, up = f"{user}/{name}-run", f"{user}/{name}", HOME / name  # one name for both is refused (409)
     shutil.rmtree(up, ignore_errors=True)
@@ -180,6 +184,8 @@ def _send(s, todo) -> str:
     (up / "code" / "kernel-metadata.json").write_text(json.dumps({
         "id": ref, "title": f"{name}-run", "code_file": "work.py", "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": True,
         "enable_internet": True, "dataset_sources": [data], "competition_sources": [], "kernel_sources": []}))
+    s["loose"] = data
+    _save(s)
     try:
         size = sum(Path(f).stat().st_size for f in there)
         _kaggle("datasets", "create", "-p", up / "data", "-q", "-t", wait=600 + size // 200_000)  # private unless told otherwise
@@ -188,27 +194,47 @@ def _send(s, todo) -> str:
             if time.monotonic() - t0 > 1200:
                 raise cloud.Lost("the videos never became ready there")
             time.sleep(5)
-        # On disk before the push: whatever stops us now, the next start looks for this batch first.
+        # On disk before the push: whatever stops us now, the next start goes on from here.
         for k in todo:
             s["jobs"][k] |= {"sent": True, "tries": s["jobs"][k]["tries"] + 1}
-        s["batch"] = {"ref": ref, "data": data, "at": time.time(), "jobs": dict(zip(jobs, todo))}
+        s["batch"] = {"ref": ref, "data": data, "at": time.time(), "jobs": dict(zip(jobs, todo)), "pushed": False}
+        del s["loose"]
         _save(s)
-        text = _kaggle("kernels", "push", "-p", up / "code", "--accelerator", "NvidiaTeslaT4")
-        if "successfully pushed" not in text or "not valid dataset" in text:
-            raise cloud.Lost(text.strip()[-300:])
-    except cloud.Lost as e:
-        if s["batch"] and "409" not in str(e) and _exists(ref):  # it went through after all
-            return "Waiting for a free Kaggle computer"
-        for k in todo if s["batch"] else ():
-            s["jobs"][k]["sent"] = False
-        s["batch"] = None
-        _save(s)
+    except cloud.Lost:
         _clean(None, data)
-        raise
-    finally:
         shutil.rmtree(up, ignore_errors=True)
-    print(f"Kaggle: sent {len(todo)} matches as {ref}", flush=True)
-    return f"Waiting for a free Kaggle computer ({len(todo)} in this batch)"
+        raise
+    return _push(s)
+
+
+def _push(s) -> str:
+    """Starts the batch whose videos are there, once no other KalipScout run is on: Kaggle allows two GPU runs at a time, and
+    the second is for the account's other projects. With both taken, it is asked again later."""
+    b = s["batch"]
+    up = HOME / b["data"].split("/")[1]
+    if _status(b) == "gone":
+        if _busy():
+            return "Waiting for another KalipScout run on Kaggle to end"
+        try:
+            text = _kaggle("kernels", "push", "-p", up / "code", "--accelerator", "NvidiaTeslaT4")
+            if "successfully pushed" not in text or "not valid dataset" in text:
+                raise cloud.Lost(text.strip()[-300:])
+        except cloud.Lost as e:
+            if "session count" in str(e) and time.time() - b["at"] < QUEUE_S:
+                return "Waiting for another Kaggle run of this account to end"
+            print("Kaggle did not start the batch:", e, flush=True)
+            _collect(s, "gone")
+            return ""
+    b |= {"pushed": True, "at": time.time()}
+    _save(s)
+    shutil.rmtree(up, ignore_errors=True)
+    print(f"Kaggle: sent {len(b['jobs'])} matches as {b['ref']}", flush=True)
+    return f"Waiting for a free Kaggle computer ({len(b['jobs'])} in this batch)"
+
+
+def _busy() -> bool:
+    refs = re.findall(r"^\S+?/kscout-[^,\s]+", _kaggle("kernels", "list", "--mine", "--sort-by", "dateRun", "-v"), re.M)
+    return any(_status({"ref": ref}) in ("queued", "running") for ref in refs)
 
 
 def _dataset_state(ref) -> str:
@@ -216,13 +242,6 @@ def _dataset_state(ref) -> str:
         return _kaggle("datasets", "status", ref)
     except cloud.Lost:  # not listed yet
         return ""
-
-
-def _exists(ref) -> bool:
-    try:
-        return _status({"ref": ref}) != "gone"
-    except cloud.Lost:
-        return True  # can't tell: the next step looks again
 
 
 def _whole(path) -> bool:
@@ -264,7 +283,8 @@ def _collect(s, at):
     s["batch"] = None
     _save(s)
     shutil.rmtree(down, ignore_errors=True)
-    _clean(b["ref"] if at != "gone" or _exists(b["ref"]) else None, b["data"])
+    shutil.rmtree(HOME / b["data"].split("/")[1], ignore_errors=True)
+    _clean(b["ref"], b["data"])
 
 
 def _clean(ref, data):
@@ -273,7 +293,7 @@ def _clean(ref, data):
         try:
             if name:
                 _kaggle(what, "delete", name, "-y")
-        except cloud.Lost as e:
+        except cloud.Lost as e:  # a batch that never started has left nothing, or an empty kernel
             print(f"Kaggle: could not delete {what} {name}: {e}", flush=True)
 
 
@@ -304,6 +324,7 @@ def stage(n, what, gpu, *args):
     return not bad
 r = subprocess.run([sys.executable, "-m", "pip", "-q", "install", "ultralytics", "easyocr"], capture_output=True, text=True)
 print(r.stderr[-300:])
+# The 4 cores are the bottleneck, not the GPUs: about 620 s of processor time per match. One thread per process was no faster.
 # Once, before several processes want the same downloads.
 subprocess.run([sys.executable, "-c", "import torch, easyocr, ultralytics; torch.hub.load('facebookresearch/dinov2', 'dinov2_vits14', verbose=False); easyocr.Reader(['en'], verbose=False)"])
 gpus = int(subprocess.run("nvidia-smi -L | wc -l", shell=True, capture_output=True, text=True).stdout)

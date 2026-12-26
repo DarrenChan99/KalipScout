@@ -25,7 +25,10 @@ const TABS: { key: Key; label: string; href: string; on: (p: string) => boolean 
 // Phone order keeps the round Vision button in the middle. Practice has no slot of its own there: it lives under
 // Scout (the Scouting · Practice switch at the top of both screens), so Scout stays lit on /practice.
 const phoneOn = (k: Key, p: string) => TABS.find((x) => x.key === k)!.on(p) || (k === "scout" && p.startsWith("/practice") || k === "vision" && p.startsWith("/record"));
-const PHONE: Key[] = ["home", "events", "vision", "scout", "team"];
+// The Vision API and its worker only run on this computer (app/api/vision), so the online site keeps Record there and has no Vision tab.
+const LOCAL = process.env.NODE_ENV === "development";
+const MIDDLE: Key = LOCAL ? "vision" : "record";
+const PHONE: Key[] = ["home", "events", MIDDLE, "scout", "team"];
 
 export function Sidebar() {
   const p = usePathname();
@@ -37,7 +40,7 @@ export function Sidebar() {
     <aside className="hidden md:flex relative z-20 w-[220px] shrink-0 sticky top-0 h-screen flex-col gap-1 px-3.5 py-6 bg-sidebar/85 backdrop-blur-md border-r-2 border-raised">
       <Brand />
       <nav className="flex flex-col gap-1">
-        {TABS.filter((x) => !guest || x.key === "events" || x.key === "home").map((t) => {
+        {TABS.filter((x) => (LOCAL || x.key !== "vision") && (!guest || x.key === "events" || x.key === "home")).map((t) => {
           const on = t.on(p);
           return (
             <Link key={t.key} href={t.href} aria-current={on ? "page" : undefined}
@@ -97,10 +100,10 @@ export function TabBar() {
       <ul className="grid grid-cols-5 h-[60px]">
         {PHONE.map((k) => TABS.find((x) => x.key === k)!).map((t) => {
           const on = phoneOn(t.key, p);
-          if (t.key === "vision")
+          if (t.key === MIDDLE)
             return (
               <li key={t.key} className="grid place-items-center">
-                <Link href={t.href} aria-label="Vision" aria-current={on ? "page" : undefined}
+                <Link href={t.href} aria-label={t.label} aria-current={on ? "page" : undefined}
                   className="-mt-[22px] w-[58px] h-[58px] rounded-full bg-primary text-on-primary grid place-items-center shadow-[0_4px_0_var(--color-primary-lip),0_0_0_4px_var(--color-canvas)] transition-[transform,box-shadow] duration-100 active:translate-y-[3px] active:shadow-[0_0_0_4px_var(--color-canvas)]">
                   <Icon k="video" size={26} />
                 </Link>

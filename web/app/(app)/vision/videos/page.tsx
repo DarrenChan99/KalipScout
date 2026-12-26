@@ -20,6 +20,8 @@ async function request(url: string, init?: RequestInit) {
 
 export default function Vision() {
   const id = useSearchParams().get("video");
+  if (process.env.NODE_ENV !== "development")
+    return <p className="card p-6 max-w-[980px] mx-auto">Vision only runs on the scouting computer for now. Open KalipScout there at localhost:3100.</p>;
   return id ? <Match key={id} id={id} /> : <Videos />;
 }
 

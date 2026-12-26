@@ -21,7 +21,7 @@ from . import analyze, camera, cloud, detect, field_track, game, kaggle, stream
 from . import start as match_start
 from .video import SECTION_PAD
 
-MODEL = Path(__file__).resolve().parent.parent / "models" / "round3.pt"
+MODEL = Path(__file__).resolve().parent.parent / "models" / "round3.pt"  # with models/balls/streak1.pt for the balls: see PROGRESS.md
 SLOTS = ("R1", "R2", "B1", "B2")
 WAIT_S = 3.0
 BUSY_S = 300.0      # between tries for a free cloud GPU
@@ -137,7 +137,7 @@ def find_field(video, start, out, corners=None, hw=None):
 
 def match(video, out: Path, start=None, teams=None, corners=None, say=lambda stage, share: None, model=MODEL, on_cloud=None) -> dict:
     """The whole way from a video file to the match data. teams: {'R1': '6165', ...}. corners: (time, four points).
-    on_cloud: the module that has the heavy stages done elsewhere, cloud or kaggle."""
+    model: one weights file, or one for robots and one for balls. on_cloud: the module that has the heavy stages done elsewhere, cloud or kaggle."""
     video, out = str(video), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     hw = "videotoolbox" if sys.platform == "darwin" else None
@@ -159,7 +159,7 @@ def match(video, out: Path, start=None, teams=None, corners=None, say=lambda sta
         raise NeedsFix("field", "Couldn’t line up the field in this video.", 10.0, start)
     if not det.exists():
         part = out / "boxes.part.npz"
-        detect.run(video, part, start, str(model), progress=lambda s: say("Finding robots and balls", 0.25 + 0.55 * s))
+        detect.run(video, part, start, model, progress=lambda s: say("Finding robots and balls", 0.25 + 0.55 * s))
         part.replace(det)
     if not num.exists() and not on_cloud:
         say("Reading team numbers", 0.82)
@@ -264,7 +264,7 @@ def against_official(r, ask):
         return None
 
 
-def job(folder: Path, on_cloud=None):
+def job(folder: Path, on_cloud=None, model=MODEL):
     """One request from the Vision page. Writes status.json as it goes, then result.json."""
     try:
         ask = json.loads((folder / "request.json").read_text())
@@ -293,7 +293,7 @@ def job(folder: Path, on_cloud=None):
         if vid and not video.exists():
             write(folder / "status.json", {"status": "fetching", "stage": "Getting the video", "progress": 0.01})
             download(vid, video, section, ask.get("stream_s"))
-        r = match(video, folder / "work", known.get("start"), ask.get("teams"), corners=known.get("corners"), say=say, on_cloud=on_cloud)
+        r = match(video, folder / "work", known.get("start"), ask.get("teams"), corners=known.get("corners"), say=say, model=model, on_cloud=on_cloud)
         r |= ({"youtube_id": vid} if vid else {}) | here
         if ask.get("official") is not None:  # after the counting, so the official score can't influence it
             say("Comparing with the official result", 0.98)
@@ -352,7 +352,10 @@ if __name__ == "__main__":
     a.add_argument("--queue", type=Path), a.add_argument("--once", action="store_true", help="stop when the queue is empty")
     a.add_argument("--cloud", action="store_true", help="use a free Google Colab GPU instead of this computer")
     a.add_argument("--kaggle", action="store_true", help="with --queue: many matches at once on Kaggle's free GPUs, Colab if those are used up")
+    a.add_argument("--model", type=Path, nargs="+", default=[MODEL], help="after the other arguments: one weights file, or one for robots and one for balls")
     a = a.parse_args()
+    if len(a.model) > 2 or (gone := [str(m) for m in a.model if not m.exists()]):
+        sys.exit("--model takes one or two files" if len(a.model) > 2 else "no such file: " + ", ".join(gone))
     far = kaggle if a.kaggle else cloud if a.cloud else None
     if far and not far.available():
         sys.exit("--cloud needs the colab command, --kaggle the kaggle command: see kscout/cloud.py and kscout/kaggle.py")
@@ -373,7 +376,7 @@ if __name__ == "__main__":
                         if a.kaggle and kaggle.holds(folder):
                             continue
                         used = time.time()
-                        job(folder, far)
+                        job(folder, far, a.model)
                         used = time.time()
                     except kaggle.Sent:
                         continue
@@ -405,7 +408,7 @@ if __name__ == "__main__":
         t0 = time.time()
         try:
             r = match(src, out, a.start, dict(zip(SLOTS, a.teams.split(","))) if a.teams else None,
-                      on_cloud=far, say=lambda s, p: print(f"{time.time() - t0:5.0f} s  {s}", flush=True) if s != "Finding robots and balls" else None)
+                      model=a.model, on_cloud=far, say=lambda s, p: print(f"{time.time() - t0:5.0f} s  {s}", flush=True) if s != "Finding robots and balls" else None)
         finally:
             if far:
                 far.stop()

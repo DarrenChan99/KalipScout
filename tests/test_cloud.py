@@ -7,24 +7,50 @@ import pytest
 from kscout import cloud, run
 
 
-def test_a_linked_model_is_sent_as_a_file(tmp_path, monkeypatch):
-    (tmp_path / "real.pt").write_bytes(b"weights")
-    (tmp_path / "round3.pt").symlink_to(tmp_path / "real.pt")
-    sent, version = {}, []
+@pytest.fixture
+def ready(monkeypatch):
+    """ready(models) sets up a computer that stays on between calls. Returns the weights sent, or None if it was left as it is."""
+    at = {"on": False, "version": "", "sent": None}
 
     def send(path, there):
         with tarfile.open(path) as t:
-            sent["model"] = t.extractfile("model.pt").read()
+            at["sent"] = [t.extractfile(n).read() for n in sorted(t.getnames()) if n.endswith(".pt")]
 
     def python(code):  # says no version until the setup has run, then the one it was given
         if "pip -q install" in code:
-            version.append(code.split("echo ")[1].split(" |")[0])
-        return version[0] if version else ""
+            at["version"] = code.split("echo ")[1].split(" |")[0]
+        return at["version"]
+
+    def colab(*a, **k):
+        at["on"] |= a[0] == "new"
+        return "READY" if a[0] == "new" else f"[{cloud.NAME}]" if at["on"] else ""
+
+    def run(models):
+        at["sent"] = None
+        cloud._ready(models, "T4", lambda *a: None)
+        return at["sent"]
     monkeypatch.setattr(cloud, "_send", send)
     monkeypatch.setattr(cloud, "_python", python)
-    monkeypatch.setattr(cloud, "_colab", lambda *a, **k: "READY" if a[0] == "new" else "")
-    cloud._ready(tmp_path / "round3.pt", "T4", lambda *a: None)
-    assert sent["model"] == b"weights"
+    monkeypatch.setattr(cloud, "_colab", colab)
+    return run
+
+
+def test_a_linked_model_is_sent_as_a_file(tmp_path, ready):
+    (tmp_path / "real.pt").write_bytes(b"weights")
+    (tmp_path / "round3.pt").symlink_to(tmp_path / "real.pt")
+    assert ready(tmp_path / "round3.pt") == [b"weights"]
+
+
+def test_both_models_are_sent_and_a_change_in_either_is_noticed(tmp_path, ready):
+    robots, balls = tmp_path / "z.pt", tmp_path / "a.pt"
+    robots.write_bytes(b"robots"), balls.write_bytes(b"balls")
+    assert ready([robots, balls]) == [b"robots", b"balls"]
+    assert ready([robots, balls]) is None  # still there
+    assert ready([balls, robots]) == [b"balls", b"robots"]  # who does what counts too
+    assert ready([robots]) == [b"robots"]
+    ready([robots, balls])
+    balls.write_bytes(b"better")
+    assert ready([robots, balls]) == [b"robots", b"better"]
 
 
 def fake(monkeypatch, answers, python=lambda code: 0):

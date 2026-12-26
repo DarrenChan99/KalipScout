@@ -1,4 +1,5 @@
 """A batch on Kaggle: what was sent is found again, and one bad match costs only itself."""
+import ast
 import json
 
 import numpy as np
@@ -46,9 +47,9 @@ def there(tmp_path, monkeypatch):
     return t
 
 
-def ask(tmp_path, name):
+def ask(tmp_path, name, *models):
     (tmp_path / f"{name}.mp4").write_bytes(b"video")
-    kaggle.run(tmp_path / f"{name}.mp4", 1.0, tmp_path / name / "boxes.npz", tmp_path / name / "numbers.npz", tmp_path / "m.pt", fld=tmp_path / name / "field.npz")
+    kaggle.run(tmp_path / f"{name}.mp4", 1.0, tmp_path / name / "boxes.npz", tmp_path / name / "numbers.npz", [tmp_path / "m.pt", *models], fld=tmp_path / name / "field.npz")
 
 
 def npz(tmp_path):
@@ -102,3 +103,22 @@ def test_without_hours_colab_does_it(tmp_path, there, monkeypatch):
     kaggle.step()
     ask(tmp_path, "a")
     assert len(asked) == 1 and "datasets create" not in there["calls"]
+
+
+def test_two_models_go_up_and_are_named_in_order(tmp_path, there, monkeypatch):
+    (tmp_path / "balls.pt").write_bytes(b"other weights")
+    up, real = {}, kaggle._kaggle
+
+    def look(*args, wait=0):
+        if args[:2] == ("datasets", "create"):
+            up.update({f.name: f.read_bytes() for f in args[3].iterdir()}, code=(args[3].parent / "code/work.py").read_text())
+        return real(*args, wait=wait)
+    monkeypatch.setattr(kaggle, "_kaggle", look)
+    for n in "ab":
+        with pytest.raises(kaggle.Sent):
+            ask(tmp_path, n, tmp_path / "balls.pt")
+    kaggle.step()
+    line = next(x for x in up["code"].splitlines() if x.startswith("JOBS, OUT, APP"))
+    jobs = json.loads(ast.literal_eval(line.split("json.loads(")[1].split("), \"/kaggle")[0]))
+    assert [[up[m] for m in j["models"]] for j in jobs.values()] == [[b"weights", b"other weights"]] * 2
+    assert sum(f.endswith(".pt") for f in up) == 2  # each file once, however many matches

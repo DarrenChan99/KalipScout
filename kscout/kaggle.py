@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from . import cloud
+from .detect import weights
 
 HOME = Path.home() / ".kalipscout-work" / "kaggle" / "batches"
 HERE = Path(__file__).resolve().parent
@@ -96,7 +97,7 @@ def run(video, start, det, num, model, say=lambda stage, share: None, fld=None, 
         s["jobs"].pop(str(det), None)
         return _save(s)
     if not old.get("sent"):
-        s["jobs"][str(det)] = {"video": str(video), "start": float(start), "model": str(model), "corners": corners, "tries": old.get("tries", 0),
+        s["jobs"][str(det)] = {"video": str(video), "start": float(start), "model": weights(model), "corners": corners, "tries": old.get("tries", 0),
                                "boxes": str(det), "numbers": str(num), "field": fld and str(fld), "sent": False}
         _save(s)
     raise Sent("Waiting for Kaggle")
@@ -168,11 +169,11 @@ def _send(s, todo) -> str:
     there, jobs = {}, {}
     for i, k in enumerate(todo):
         j = s["jobs"][k]
-        for f in (j["video"], j["model"]):  # links, not copies; the same file goes up once
+        for f in (j["video"], *weights(j["model"])):  # links, not copies; the same file goes up once
             if f not in there:
                 there[f] = f"{'v' if f == j['video'] else 'm'}{len(there)}{Path(f).suffix or '.mp4'}"
                 (up / "data" / there[f]).symlink_to(Path(f).resolve())
-        jobs[f"j{i}"] = {"video": there[j["video"]], "model": there[j["model"]], "start": j["start"], "corners": j["corners"],
+        jobs[f"j{i}"] = {"video": there[j["video"]], "models": [there[f] for f in weights(j["model"])], "start": j["start"], "corners": j["corners"],
                          "field": bool(j["field"]) and not Path(j["field"]).exists(), "boxes": not Path(k).exists()}
     (up / "data" / "dataset-metadata.json").write_text(json.dumps({"title": name, "id": data, "licenses": [{"name": "other"}], "isPrivate": True}))
     code = io.BytesIO()
@@ -341,7 +342,7 @@ def work(q, gpu, do):
         try: do(n, j, gpu, f"{IN}/{j['video']}")
         except Exception as e: note(n, error=repr(e))
 def see(n, j, gpu, video):
-    if stage(n, "boxes", gpu, "kscout.detect", video, "OUT", "--start", j["start"], "--model", f"{IN}/{j['model']}"):
+    if stage(n, "boxes", gpu, "kscout.detect", video, "OUT", "--start", j["start"], "--model", *[f"{IN}/{m}" for m in j["models"]]):
         stage(n, "numbers", gpu, "kscout.plates", video, f"{OUT}/{n}.boxes.npz", "OUT")
 def field(n, j, gpu, video):
     stage(n, "field", gpu, "kscout.cloud", video, j["start"], "OUT", json.dumps(j["corners"]))

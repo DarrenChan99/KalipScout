@@ -17,6 +17,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .detect import MATCH_S, weights
+
 NAME = "kscout"
 HERE = Path(__file__).resolve().parent
 PIECE = 50_000_000   # bytes per upload
@@ -95,10 +97,15 @@ def _fetch(there, path):
     part.replace(path)
 
 
+def _there(model) -> dict:
+    """What each weights file is called there: {name: file}."""
+    return {f"model{i}.pt": Path(f) for i, f in enumerate(weights(model))}
+
+
 def _ready(model, gpu, say):
-    """A computer with this version of the code and the model on it."""
-    files = sorted([*HERE.glob("*.py"), *HERE.glob("*.npz"), Path(model)])
-    version = hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:16]
+    """A computer with this version of the code and the models on it."""
+    files = {f"kscout/{f.name}": f for f in sorted([*HERE.glob("*.py"), *HERE.glob("*.npz")])} | _there(model)
+    version = hashlib.sha256(b"".join(name.encode() + f.read_bytes() for name, f in files.items())).hexdigest()[:16]
     look = "import os, json; print('KSCOUT', json.dumps(open('/content/version').read() if os.path.exists('/content/version') else ''))"
     if f"[{NAME}]" in _colab("sessions"):
         try:
@@ -114,8 +121,8 @@ def _ready(model, gpu, say):
     say("Setting up the cloud computer", 0.22)
     with tempfile.TemporaryDirectory() as tmp:
         with tarfile.open(Path(tmp) / "code.tar", "w", dereference=True) as t:  # the model may be a link
-            for f in files:
-                t.add(f, "model.pt" if f == Path(model) else f"kscout/{f.name}")
+            for name, f in files.items():
+                t.add(f, name)
         _send(Path(tmp) / "code.tar", "/content/code.tar")
     _python(f"""
 import subprocess, json
@@ -150,7 +157,7 @@ try:
     if BOXES:
         if not os.path.exists('/content/boxes.npz'):
             from kscout import detect
-            detect.run('/content/video.mp4', '/content/boxes.part.npz', START, '/content/app/model.pt', SECONDS, progress=lambda s: say(share=s))
+            detect.run('/content/video.mp4', '/content/boxes.part.npz', START, MODELS, SECONDS, progress=lambda s: say(share=s))
             os.replace('/content/boxes.part.npz', '/content/boxes.npz')
         say(share=1.0, boxes=True)
         say(numbers=wait(start('-m', 'kscout.plates', '/content/video.mp4', '/content/boxes.npz', '/content/numbers.npz')), read=True)
@@ -175,6 +182,7 @@ def _once(video, start, det, num, fld, corners, model, say, gpu, seconds):
         _send(kept, "/content/boxes.npz")
     work = WORK
     for word, value in {"START": float(start), "SECONDS": float(seconds), "FIELD": need_field, "BOXES": need_boxes, "LIMIT": STAGE_S,
+                        "MODELS": repr([f"/content/app/{name}" for name in _there(model)]),
                         "CORNERS": json.dumps(corners)}.items():
         work = work.replace(word, value if isinstance(value, str) else repr(value))
     _python(f"""
@@ -222,7 +230,6 @@ print('KSCOUT 0')""")
 def run(video, start, det, num, model, say=lambda stage, share: None, gpu="T4", seconds=None, fld=None, corners=None):
     """Fills det (robots and balls), num (team numbers) and, if given, fld (field_track.track's answer, also when it found
     none). Files that are already here are not made again. corners: (time, four points) from a person."""
-    from .detect import MATCH_S
     with open(Path(tempfile.gettempdir()) / f"{NAME}-cloud.lock", "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

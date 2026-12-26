@@ -81,5 +81,5 @@ def test_on_the_cloud_nothing_heavy_runs_here(tmp_path, monkeypatch):
     monkeypatch.setattr(run.detect, "run", here)
     monkeypatch.setattr(cloud, "run", there)
     with pytest.raises(run.NeedsFix):
-        run.match("v", tmp_path, 1.0, on_cloud=True)
+        run.match("v", tmp_path, 1.0, on_cloud=cloud)
     assert (tmp_path / "boxes.npz").exists() and not (tmp_path / "field.npz").exists()  # a tapped answer tracks it again

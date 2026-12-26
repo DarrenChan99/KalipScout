@@ -1,6 +1,6 @@
 """A match video in, scouting data out.
     python -m kscout.run VIDEO_OR_YOUTUBE_LINK OUT_DIR [--start 5.0] [--teams 6165,23279,28118,32130]
-    python -m kscout.run --queue web/.vision --cloud      # works off what the Vision page asks for
+    python -m kscout.run --queue web/.vision --kaggle     # works off what the Vision page asks for, on free GPUs
 
 Every stage saves its own file, so a rerun continues where the last one stopped."""
 import argparse
@@ -17,7 +17,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import analyze, camera, cloud, detect, field_track, game, stream
+from . import analyze, camera, cloud, detect, field_track, game, kaggle, stream
 from . import start as match_start
 from .video import SECTION_PAD
 
@@ -135,8 +135,9 @@ def find_field(video, start, out, corners=None, hw=None):
     part.replace(out)
 
 
-def match(video, out: Path, start=None, teams=None, corners=None, say=lambda stage, share: None, model=MODEL, on_cloud=False) -> dict:
-    """The whole way from a video file to the match data. teams: {'R1': '6165', ...}. corners: (time, four points)."""
+def match(video, out: Path, start=None, teams=None, corners=None, say=lambda stage, share: None, model=MODEL, on_cloud=None) -> dict:
+    """The whole way from a video file to the match data. teams: {'R1': '6165', ...}. corners: (time, four points).
+    on_cloud: the module that has the heavy stages done elsewhere, cloud or kaggle."""
     video, out = str(video), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     hw = "videotoolbox" if sys.platform == "darwin" else None
@@ -149,7 +150,7 @@ def match(video, out: Path, start=None, teams=None, corners=None, say=lambda sta
         start, how = got
     det, fld, num = out / "boxes.npz", out / "field.npz", out / "numbers.npz"
     if on_cloud and not (fld.exists() and det.exists()):
-        cloud.run(video, start, det, num, model, say, fld=fld, corners=corners)
+        on_cloud.run(video, start, det, num, model, say, fld=fld, corners=corners)
     if not fld.exists():
         say("Finding the field", 0.05)
         find_field(video, start, fld, corners, hw)
@@ -263,7 +264,7 @@ def against_official(r, ask):
         return None
 
 
-def job(folder: Path, on_cloud=False):
+def job(folder: Path, on_cloud=None):
     """One request from the Vision page. Writes status.json as it goes, then result.json."""
     try:
         ask = json.loads((folder / "request.json").read_text())
@@ -349,9 +350,13 @@ if __name__ == "__main__":
     a.add_argument("--start", type=float), a.add_argument("--teams", help="red 1, red 2, blue 1, blue 2")
     a.add_argument("--queue", type=Path), a.add_argument("--once", action="store_true", help="stop when the queue is empty")
     a.add_argument("--cloud", action="store_true", help="use a free Google Colab GPU instead of this computer")
+    a.add_argument("--kaggle", action="store_true", help="with --queue: many matches at once on Kaggle's free GPUs, Colab if those are used up")
     a = a.parse_args()
-    if a.cloud and not cloud.available():
-        sys.exit("--cloud needs the colab command: see kscout/cloud.py")
+    far = kaggle if a.kaggle else cloud if a.cloud else None
+    if far and not far.available():
+        sys.exit("--cloud needs the colab command, --kaggle the kaggle command: see kscout/cloud.py and kscout/kaggle.py")
+    if a.kaggle and not a.queue:
+        sys.exit("--kaggle needs --queue")
     if a.queue:
         lock = open(a.queue / ".worker.lock", "w")  # held until this process ends, however it ends
         try:
@@ -364,22 +369,31 @@ if __name__ == "__main__":
                 todo, wait = waiting(a.queue), WAIT_S
                 for folder in todo:
                     try:
+                        if a.kaggle and kaggle.holds(folder):
+                            continue
                         used = time.time()
-                        job(folder, a.cloud)
+                        job(folder, far)
                         used = time.time()
+                    except kaggle.Sent:
+                        continue
                     except cloud.Busy as e:
                         print(e, flush=True)
                         wait = BUSY_S
-                        break
-                if a.cloud and used and not todo and (a.once or time.time() - used > IDLE_S):
-                    cloud.stop()
+                        if not a.kaggle:  # there, others may still go on
+                            break
+                if a.kaggle and todo and (stand := kaggle.step()):
+                    wait = max(wait, kaggle.WAIT_S)
+                    for folder in filter(kaggle.holds, todo):
+                        write(folder / "status.json", {"status": "queued", "stage": stand})
+                if far and used and not todo and (a.once or time.time() - used > IDLE_S):
+                    far.stop()
                     used = None
                 if a.once and not todo:
                     break
                 time.sleep(wait)
         finally:
-            if a.cloud and used:
-                cloud.stop()
+            if far and used:
+                far.stop()
     elif a.video and a.out:
         out, src = Path(a.out), Path(a.video)
         if vid := youtube_id(a.video):
@@ -390,10 +404,10 @@ if __name__ == "__main__":
         t0 = time.time()
         try:
             r = match(src, out, a.start, dict(zip(SLOTS, a.teams.split(","))) if a.teams else None,
-                      on_cloud=a.cloud, say=lambda s, p: print(f"{time.time() - t0:5.0f} s  {s}", flush=True) if s != "Finding robots and balls" else None)
+                      on_cloud=far, say=lambda s, p: print(f"{time.time() - t0:5.0f} s  {s}", flush=True) if s != "Finding robots and balls" else None)
         finally:
-            if a.cloud:
-                cloud.stop()
+            if far:
+                far.stop()
         write(out / "result.json", r | ({"youtube_id": vid} if vid else {}))
         print(f"{time.time() - t0:.0f} s. Tips red {len(r['tips']['red'])}, blue {len(r['tips']['blue'])}. "
               + ", ".join(f"{k} balls {sum(e['kind'] == 'score' and e['alliance'] == k for e in r['events'])}" for k in ("red", "blue")))

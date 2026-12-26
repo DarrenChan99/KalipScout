@@ -56,10 +56,13 @@ def solve(names_px: dict[str, tuple], size: tuple[int, int], lm: dict[str, np.nd
 
     def fit(f):
         K = np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1.0]])
-        ok, r, t = cv2.solvePnP(X, x, K, None, flags=cv2.SOLVEPNP_SQPNP)
-        if not ok:
+        try:
+            ok, r, t = cv2.solvePnP(X, x, K, None, flags=cv2.SOLVEPNP_SQPNP)
+            if not ok:
+                return None
+            r, t = cv2.solvePnPRefineLM(X, x, K, None, r, t)
+        except cv2.error:  # raised when the points all but fall together, from a camera far off
             return None
-        r, t = cv2.solvePnPRefineLM(X, x, K, None, r, t)
         R = cv2.Rodrigues(r)[0]
         q = cv2.projectPoints(X, r, t, K, None)[0].reshape(-1, 2)
         if (X @ R.T + t.T)[:, 2].min() <= 0 or (-R.T @ t)[2, 0] <= 0:  # behind the camera, or camera underground
@@ -161,7 +164,13 @@ def hive_span(P: np.ndarray) -> float:
 
 
 def agreement(P: np.ndarray, red_up: str, blue_up: str, dist: dict) -> float:
-    """0-1: do the hives in the picture and in the model cover each other? Model points must land on their color,
+    """0-1: hives and flowers together. Flowers that are hidden, or not green in this light, cost up to W_FLOWERS."""
+    hives, flowers = agreements(P, red_up, blue_up, dist)
+    return hives * (1 - W_FLOWERS) + flowers * W_FLOWERS
+
+
+def agreements(P: np.ndarray, red_up: str, blue_up: str, dist: dict) -> tuple[float, float]:
+    """(hives, flowers), each 0-1: do the picture and the model cover each other? Model points must land on their color,
     and the thin red and blue edges around the hives must be explained by the model. A shrunken model fails the second."""
     span = hive_span(P)
     tol = 0.03 * span
@@ -173,7 +182,7 @@ def agreement(P: np.ndarray, red_up: str, blue_up: str, dist: dict) -> float:
     x1, y1 = np.clip(((hive.max(0) + span / 2) / 4).astype(int), 0, (w // 4, h // 4))
     inside = lambda q: (q[:, 0] >= 0) & (q[:, 0] < w) & (q[:, 1] >= 0) & (q[:, 1] < h)
     if min(inside(q).mean() for _, q in model[:2]) < MIN_SEEN:
-        return 0.0
+        return 0.0, 0.0
     for k, q in model[:2]:
         on.append(_sample(dist[k], q[inside(q)], tol * 4) < tol)  # a hive cut off by the edge of the picture is no miss
         img = np.full((h // 4, w // 4), 255, np.uint8)
@@ -188,7 +197,22 @@ def agreement(P: np.ndarray, red_up: str, blue_up: str, dist: dict) -> float:
     q = model[2][1]
     q = q[inside(q)]
     flowers = (_sample(dist["green"], q, tol * 4) < tol).mean() if len(q) else 0.0
-    return float((2 * a * b / (a + b) if a + b else 0.0) * (1 - W_FLOWERS) + flowers * W_FLOWERS)
+    return float(2 * a * b / (a + b) if a + b else 0.0), float(flowers)
+
+
+def state_margin(P: np.ndarray, dist: dict, side: str) -> float:
+    """How much better 'audience cell up' fits than 'far cell up', in px at 1920 wide. Positive = audience up."""
+    w = dist[side].shape[1]
+    cap = SNAP_MAX * w / 1920
+    cost = {}
+    for up in ("aud", "far"):
+        X = np.concatenate([_outline(cell(side, e, up, f)) for e in ("aud", "far") for f in ("out", "in")])
+        cost[up] = np.minimum(_sample(dist[side], project(P, X), cap), cap / 2).mean()
+    return float(cost["far"] - cost["aud"]) * 1920 / w
+
+
+def hives_up(P: np.ndarray, dist: dict) -> tuple[str, str]:
+    return tuple("aud" if state_margin(P, dist, s) > 0 else "far" for s in ("red", "blue"))
 
 
 def refine(P: np.ndarray, img: np.ndarray, dist: dict | None = None, iters: int = 25, reach: float = 1.0, states=STATES):
@@ -196,8 +220,28 @@ def refine(P: np.ndarray, img: np.ndarray, dist: dict | None = None, iters: int 
     model points found), or None if the guess isn't a possible camera. Needs a guess that's roughly right.
     states: the (red, blue) hive states it may be in.
     reach: how many times farther than a hive edge a flower may be from where it should stand and still pull."""
-    dist = dist or color_dist(img)
     h, w = img.shape[:2]
+    return _snap(P, [(np.eye(3), dist or color_dist(img))], (w, h), [[s] for s in states], iters, reach)
+
+
+def refine_over(P: np.ndarray, views: list, size: tuple[int, int]):
+    """Snap one camera onto several pictures at once, or None. views: (homography from P's picture, color_dist there).
+    The hives stand differently in them, so the camera can't slide to where it explains one wrong state."""
+    up = None
+    for _ in range(3):  # the states follow from the camera and the camera from the states
+        was, up = up, [hives_up(H @ P, dist) for H, dist in views]
+        if up == was:
+            break
+        got = _snap(P, views, size, [up])
+        if got is None:
+            return None
+        P = got[0]
+    return P
+
+
+def _snap(P, views, size, readings, iters=25, reach=1.0):
+    """readings: for each answer to try, the (red, blue) state in every view."""
+    w, h = size
     # A guess carried over from another frame is a warped camera, not a physical one: solve for a real one first.
     lm = {k: v for k, v in landmarks().items() if "_in_" not in k}
     real = solve({k: tuple(project(P, v)[0]) for k, v in lm.items()}, (w, h), lm)
@@ -212,13 +256,13 @@ def refine(P: np.ndarray, img: np.ndarray, dist: dict | None = None, iters: int 
         return np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1]]) @ np.c_[cv2.Rodrigues(r)[0], t]
 
     best = None
-    for ru, bu in states:
-        model = _model(ru, bu)
+    for ups in readings:
+        models = [_model(*up) for up in ups]
 
         def res(p):
             M = build(p)
-            return np.concatenate([_sample(dist[k], project(M, X), cap * reach) / reach if k == "green" else _sample(dist[k], project(M, X), cap)
-                                   for k, X in model])
+            return np.concatenate([_sample(dist[k], project(H @ M, X), cap * reach) / reach if k == "green" else _sample(dist[k], project(H @ M, X), cap)
+                                   for (H, dist), model in zip(views, models) for k, X in model])
 
         p, lam = np.zeros(7), 1e-2
         e = res(p)
@@ -238,7 +282,7 @@ def refine(P: np.ndarray, img: np.ndarray, dist: dict | None = None, iters: int 
                 lam *= 5
                 if lam > 1e6:
                     break
-        got = (float(np.minimum(e, cap / 2).mean()), build(p), ru, bu, float((e < cap / 8).mean()))
+        got = (float(np.minimum(e, cap / 2).mean()), build(p), *ups[0], float((e < cap / 8).mean()))
         if best is None or got[0] < best[0]:
             best = got
     c, M, ru, bu, share = best
@@ -266,8 +310,9 @@ VIEWS += [(az, el, 260) for az in (0, 90, 180, 270) for el in (40, 62, 88)]  # c
 SIZES = (0.09, 0.12, 0.16, 0.21, 0.28)  # width of the two hives together, as a share of the picture
 
 
-def locate(img: np.ndarray, keep: int = 10, states=STATES):
-    """Find the field with no starting guess: (P, red_up, blue_up, cost px, agreement 0-1), or None."""
+def locate(img: np.ndarray, keep: int = 10, states=STATES) -> list:
+    """Cameras that may explain this picture, with no starting guess: [(P, red_up, blue_up, cost px, agreement 0-1)],
+    best first. One picture can't always tell: a wrong one has scored 0.63 with the right one at 0.56."""
     h, w = img.shape[:2]
     dist = color_dist(img)
     s = SEARCH_W / w
@@ -296,7 +341,7 @@ def locate(img: np.ndarray, keep: int = 10, states=STATES):
                 y, x = np.unravel_index(total.argmin(), total.shape)
                 found.append((float(total[y, x]), az, el, d, f / s, (x - pad + .5) / s, (y - pad + .5) / s))
     found.sort()
-    best, used = None, []
+    got, used = [], []
     for c, az, el, d, f, x, y in found:
         if any(a == az and abs(x - u) + abs(y - v) < 0.03 * w and abs(np.log(f / g * e / d)) < 0.15 for a, u, v, g, e in used):
             continue
@@ -304,15 +349,15 @@ def locate(img: np.ndarray, keep: int = 10, states=STATES):
         P = np.array([[1, 0, x], [0, 1, y], [0, 0, 1]]) @ look(az, el, d, f, (0, 0))
         r = refine(P, img, dist, states=states)
         if r:
-            a = agreement(*r[:3], dist)
-            if best is None or a > best[0]:
-                best = (a, r)
+            got.append((*r[:4], agreement(*r[:3], dist)))
         if len(used) >= keep:
             break
+    best = max(got, key=lambda g: g[4], default=None)
     # The hives alone leave the floor loose. Now that they are in place, let the flowers pull from farther away.
     for reach in (8.0, 4.0) if best else ():
-        r = refine(best[1][0], img, dist, reach=reach, states=states)
+        r = refine(best[0], img, dist, reach=reach, states=states)
         r = r and refine(r[0], img, dist, states=states)
-        if r and (a := agreement(*r[:3], dist)) > best[0]:
-            best = (a, r)
-    return None if best is None else (*best[1][:4], best[0])
+        if r and (a := agreement(*r[:3], dist)) > best[4]:
+            best = (*r[:4], a)
+            got.append(best)
+    return sorted(got, key=lambda g: -g[4])

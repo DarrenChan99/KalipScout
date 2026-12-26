@@ -28,11 +28,13 @@ def probe(video):
 
 
 def frames(video, start, seconds, hw=None, every=1):
-    """(first frame number, fps, iterator over every nth BGR frame). ffmpeg decodes on the GPU when it can."""
+    """(first frame number, fps, iterator over every nth BGR frame). ffmpeg decodes on the GPU when it can.
+    accurate_rnd+bitexact: without them each processor, and the GPU path, turns the same video into other colors."""
     w, h, fps = probe(video)
     f0 = max(0, round((start - PRE_S) * fps))
     cmd = lambda hw: ["ffmpeg", "-v", "error", *(["-hwaccel", hw] if hw else []), "-ss", f"{f0 / fps:.4f}", "-t", f"{seconds + PRE_S:.3f}",
-           "-i", video, "-an", "-vf", f"select=not(mod(n\\,{every}))", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
+           "-i", video, "-an", "-vf", f"select=not(mod(n\\,{every}))", "-fps_mode", "passthrough",
+           "-sws_flags", "accurate_rnd+bitexact", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
     size = w * h * 3
 
     def it():

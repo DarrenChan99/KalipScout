@@ -11,7 +11,9 @@ from . import detect
 
 WORK_W = 960          # px: feature matching runs at this width
 MIN_INLIERS = 25
-GOOD_FIT, MIN_FIT = 0.65, 0.55  # agreement(): stop searching / ask a person. Right answers scored 0.60+, a wrong one 0.51
+MIN_FIT = 0.55        # Fit: below this, ask a person to tap the corners
+LOOKS, TIE = 13, 0.1  # pictures along the match to judge a camera by, and how much the flowers count
+SNAP = 3              # cameras per picture worth snapping onto all of those
 STEP_S = 0.5
 KEYS, KEY_SLACK = 5, 0.1  # frames along the match to go by, and how much worse the field may fit there
 MOVED = 2.0               # a key frame must share this many times more than the first one: the camera has moved
@@ -32,7 +34,7 @@ class Matcher:
         k, d = self.sift.detectAndCompute(g, None)
         return np.float32([p.pt for p in k]).reshape(-1, 2) / s, d, s
 
-    def to(self, img: np.ndarray, feats=None):
+    def to(self, img: np.ndarray | None, feats=None):
         """Homography from this image to `img`, and how many background points agree."""
         k, d, s = feats or self.feats(img)
         if d is None or len(k) < 8:
@@ -43,16 +45,6 @@ class Matcher:
             return None, 0
         H, ok = cv2.findHomography(self.k[[a.queryIdx for a in m]], k[[a.trainIdx for a in m]], cv2.RANSAC, 3 / s)
         return H, int(ok.sum()) if H is not None else 0
-
-
-def state_margin(P: np.ndarray, dist: dict, side: str, w: int) -> float:
-    """How much better 'audience cell up' fits than 'far cell up', in px at 1920 wide. Positive = audience up."""
-    cap = C.SNAP_MAX * w / 1920
-    cost = {}
-    for up in ("aud", "far"):
-        X = np.concatenate([C._outline(C.cell(side, e, up, f)) for e in ("aud", "far") for f in ("out", "in")])
-        cost[up] = np.minimum(C._sample(dist[side], C.project(P, X), cap), cap / 2).mean()
-    return float(cost["far"] - cost["aud"]) * 1920 / w
 
 
 def tips(t, margin, start_up: str) -> list[float]:
@@ -72,34 +64,72 @@ def tips(t, margin, start_up: str) -> list[float]:
     return out
 
 
-def find_anchor(get, n: int, ref_img=None, ref_P=None, early=()):
-    """(frame index, P, agreement) of the frame where the field fits best. A solved frame from the same venue is
-    tried first because it's quick and precise; otherwise the field is searched for from nothing.
-    early: frames from before any hive can have tipped. Their state is known, so they can't settle on a camera that
-    explains the wrong state, which has happened with a better score (0.76) than the right one (0.60)."""
-    if ref_img is None:
-        found = [(k, r[0], r[4]) for k in early if (r := C.locate(get(k), states=C.AT_START))]
-        if found and (top := max(found, key=lambda f: f[2]))[2] >= MIN_FIT:
-            return top
-    best = None
-    ref = Matcher(ref_img) if ref_img is not None else None
-    for from_ref, tries in ((True, 14), (False, 8)):
-        if from_ref and ref is None:
-            continue
-        for k in np.linspace(0, n - 1, tries).astype(int):
+class Fit:
+    """Judges a camera by how well its hives fit all along the match, not in the one picture it came from. A wrong camera
+    can explain the hives in the state they are in, but not after they tip."""
+
+    def __init__(self, get, n: int):
+        self.pics = []
+        for k in np.linspace(0, n - 1, LOOKS + 1)[:-1].astype(int):  # the last one is after the buzzer
             im = get(k)
-            if from_ref:
-                H, inl = ref.to(im)
-                r = C.refine(H @ ref_P, im) if inl >= MIN_INLIERS else None
-            else:
-                r = C.locate(im)
-            if r:
-                a = C.agreement(*r[:3], C.color_dist(im))
-                if best is None or a > best[2]:
-                    best = (k, r[0], a)
-        if best and best[2] >= GOOD_FIT:
-            break
-    return best if best and best[2] >= MIN_FIT else None
+            m = Matcher(im)
+            self.pics.append(((m.k, m.d, m.s), C.color_dist(im)))
+
+    def views(self, m: Matcher) -> list:
+        """The pictures that share enough background with this one: (homography there, color distances)."""
+        got = [(m.to(None, f), dist) for f, dist in self.pics]
+        return [(H, dist) for (H, c), dist in got if c >= MIN_INLIERS]
+
+    def __call__(self, P: np.ndarray, views: list) -> tuple[float, float]:
+        """(hives 0-1, the same with the flowers as a tie-break: they alone show how the floor lies). Flowers count for
+        little because a wide lens bends them away and dark pictures lose their green."""
+        if not views:
+            return 0.0, 0.0
+        margins = [[C.state_margin(H @ P, dist, s) for s in ("red", "blue")] for H, dist in views]
+        if np.median(np.abs(margins), axis=0).min() < SURE:
+            return 0.0, 0.0  # a hive that looks the same either way up is no hive, but say a scoreboard
+        hives, flowers = np.mean([C.agreements(H @ P, *C.hives_up(H @ P, dist), dist) for H, dist in views], axis=0)
+        return float(hives), float(hives + TIE * flowers)
+
+    def best(self, cameras: list, views: list):
+        """(score, P, hives) of the best of these cameras, each also tried after snapping it onto all views at once."""
+        if not views:
+            return 0.0, None, 0.0
+        h, w = views[0][1]["red"].shape
+        rough = sorted(cameras, key=lambda P: -self(P, views)[1])[:SNAP]
+        every = rough + [Q for P in rough if (Q := C.refine_over(P, views, (w, h))) is not None]
+        return max(((score, P, hives) for P in every for hives, score in [self(P, views)]), key=lambda x: x[0])
+
+
+def find_anchor(get, n: int, fit: Fit, ref_img=None, ref_P=None, early=()):
+    """(frame index, its Matcher, P, fit) of the camera that fits best along the match. A solved frame from the same
+    venue is tried first because it's quick and precise; otherwise the field is searched for from nothing.
+    early: frames from before any hive can have tipped. Their state is known, which leaves fewer wrong answers."""
+    ref = Matcher(ref_img) if ref_img is not None else None
+
+    def from_ref(im):
+        H, inl = ref.to(im)
+        r = C.refine(H @ ref_P, im) if inl >= MIN_INLIERS else None
+        return [r] if r else []
+
+    spread = lambda tries: np.linspace(0, n - 1, tries).astype(int)
+    best = given = None
+    for frames, search in ((spread(14), from_ref) if ref else ((), None), (early, lambda im: C.locate(im, states=C.AT_START)), (spread(8), C.locate)):
+        for k in frames:
+            im = get(k)
+            found = search(im)
+            if not found:
+                continue
+            m = Matcher(im)
+            views = fit.views(m)
+            score, P, hives = fit.best([r[0] for r in found], views)
+            if hives >= MIN_FIT and (best is None or score > best[0]):
+                best = score, (k, m, P, hives)
+            elif search is from_ref and score > (given[0] if given else 0):
+                given = score, (k, m, P, hives)
+        if best:
+            return best[1]
+    return given and given[1]  # below the limit, but a person showed where the field is
 
 
 def track(video: str, start: float, ref_img=None, ref_P=None, end: float = END_S, hw=None) -> dict:
@@ -113,20 +143,24 @@ def track(video: str, start: float, ref_img=None, ref_P=None, end: float = END_S
     if not frames:
         return {"ok": False, "why": "no frames"}
 
-    best = find_anchor(get, len(frames), ref_img, ref_P, [k for k, (tk, _) in enumerate(frames) if tk < FIRST_S])
+    judge = Fit(get, len(frames))
+    best = find_anchor(get, len(frames), judge, ref_img, ref_P, [k for k, (tk, _) in enumerate(frames) if tk < FIRST_S])
     if best is None:
         return {"ok": False, "why": "field not found"}
-    k0, P0, fit = best
-    keys = [(Matcher(get(k0)), P0)]
+    k0, first, P0, fit = best
+    keys = [(first, P0)]
     # A handheld camera drifts until little of the first picture is left. Carry the field to a few frames along the
-    # match, snap it on there, and let a frame go by one of those
-    # when it has far more in common with it. A camera that never moved keeps the first, which knew the hives' state.
+    # match, and let a frame go by one of those when it has far more in common with it. It is snapped on again there,
+    # to mend what the way lost, but onto all the match: onto one picture it once slid to where blue read upside down.
     for k in np.linspace(0, len(frames) - 1, KEYS + 2)[1:-1].astype(int):
         im = get(k)
-        H, c = keys[0][0].to(im)
-        got = C.refine(H @ P0, im) if c >= MIN_INLIERS else None
-        if got and C.agreement(*got[:3], C.color_dist(im)) >= max(MIN_FIT, fit - KEY_SLACK):
-            keys.append((Matcher(im), got[0]))
+        H, c = first.to(im)
+        if c < MIN_INLIERS:
+            continue
+        m = Matcher(im)
+        _, Pk, hives = judge.best([H @ P0], judge.views(m))
+        if hives >= max(min(MIN_FIT, fit), fit - KEY_SLACK):
+            keys.append((m, Pk))
     t, P, inl, red, blue = [], [], [], [], []
     for k, (tk, _) in enumerate(frames):
         im = get(k)
@@ -141,7 +175,7 @@ def track(video: str, start: float, ref_img=None, ref_P=None, end: float = END_S
         M = H @ Pk if good else np.full((3, 4), np.nan)
         P.append(M)
         d = C.color_dist(im) if good else None
-        red.append(state_margin(M, d, "red", w) if good else np.nan)
-        blue.append(state_margin(M, d, "blue", w) if good else np.nan)
+        red.append(C.state_margin(M, d, "red") if good else np.nan)
+        blue.append(C.state_margin(M, d, "blue") if good else np.nan)
     return {"ok": True, "t": t, "P": np.array(P), "inliers": inl, "red": red, "blue": blue, "fit": fit,
             "anchor_t": frames[k0][0], "size": (w, h)}

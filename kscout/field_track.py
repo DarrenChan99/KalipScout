@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 
 from . import camera as C
-from . import detect
+from . import cuts, detect
 
 WORK_W = 960          # px: feature matching runs at this width
 MIN_INLIERS = 25
@@ -139,10 +139,14 @@ def track(video: str, start: float, ref_img=None, ref_P=None, end: float = END_S
     f0, fps, it = detect.frames(video, start, end, hw, every)
     frames = [((f0 + i * every) / fps - start, cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 92])[1])
               for i, im in enumerate(it)]
-    get = lambda k: cv2.imdecode(frames[k][1], cv2.IMREAD_COLOR)
     if not frames:
         return {"ok": False, "why": "no frames"}
+    return cuts.follow(frames, (w, h), lambda some: follow(some, (w, h), ref_img, ref_P))
 
+
+def follow(frames: list, size: tuple[int, int], ref_img=None, ref_P=None) -> dict:
+    """The track of the field through these (match time, jpeg) pictures, all from one camera."""
+    get = lambda k: cv2.imdecode(frames[k][1], cv2.IMREAD_COLOR)
     judge = Fit(get, len(frames))
     best = find_anchor(get, len(frames), judge, ref_img, ref_P, [k for k, (tk, _) in enumerate(frames) if tk < FIRST_S])
     if best is None:
@@ -178,4 +182,4 @@ def track(video: str, start: float, ref_img=None, ref_P=None, end: float = END_S
         red.append(C.state_margin(M, d, "red") if good else np.nan)
         blue.append(C.state_margin(M, d, "blue") if good else np.nan)
     return {"ok": True, "t": t, "P": np.array(P), "inliers": inl, "red": red, "blue": blue, "fit": fit,
-            "anchor_t": frames[k0][0], "size": (w, h)}
+            "anchor_t": frames[k0][0], "size": size}

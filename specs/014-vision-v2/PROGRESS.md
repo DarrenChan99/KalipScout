@@ -33,8 +33,9 @@ Run one match: `python -m kscout.run LINK OUT`. Work off the Vision page: `pytho
 
 | What | Result | Target |
 |---|---|---|
-| Tips, 25 internet matches with a scoreboard (24 different) | 200 of 201 found, 4 extra (2 of them real swings seen in the video), 47 of 50 hives exact | 90% |
-| Tips, 17 Berkeley matches, official | 31 of 34 hives exact; Q03 (2 hives) then fixed; Q07 blue has an auto tip on video that the officials did not record | 90% |
+| Tips, 25 internet matches with a scoreboard (24 different) | 201 of 201 found, 3 extra (judged real by eye), 47 of 50 hives exact | 90% |
+| Tips, 17 Berkeley matches, official | 33 of 34 hives exact; Q07 blue has an auto tip on video that the officials did not record | 90% |
+| Tips, 5 livestream matches never used for tuning, official | **7 of 10 hives exact.** Both CAONTOQ1 matches (Q12, Q20) got a wrong camera without a warning | 90% (missed) |
 | Balls against eye counts, 5 clips | 67 against 73 (-8%), about 80% matched one for one | within 15% |
 | Shooter, 74 balls judged by eye (P4, Q10) | 82%; right 91% of the time when it names one. Tuned on these two matches | 80% |
 | Leave / auto park / end park, 4 matches | 12 / 12 / 13 of 16; most misses are robots not seen in Q18 | 90% (missed) |
@@ -42,7 +43,11 @@ Run one match: `python -m kscout.run LINK OUT`. Work off the Vision page: `pytho
 | Scoreboard team numbers | 20 of 25 videos, none wrong | |
 | Time, one match on a Colab T4 | 5 min 51 s | 10 min |
 
-- **Not rechecked everywhere:** key frames for drifting cameras came last and were tested on 6 matches only (Q03 and OWhx fixed, the others unchanged). The full rerun was lost in the restart. Rerun all matches first.
+- **Finding the field (all 42 matches rerun on Colab with 21b7941, frames decoded once and kept as JPEG):** no hive that was right became wrong. An earlier note here said key frames had fixed OWhx; that could not be reproduced. The search kept the camera that fitted one picture best (wrong 0.63, right 0.56). Now every candidate is judged and snapped on over 13 pictures along the match (`field_track.Fit`).
+- **Colors:** ffmpeg turned the same video into other pixels on each processor. `accurate_rnd+bitexact` in `detect.frames` makes them equal (checked on made-up pictures, Mac arm64 and Colab x86). With colors changed on purpose, 38 searches gave 35 right cameras, 3 times "ask a person" (pmye warm, OWhx and ZF7t cold) and no wrong one. Only the search was run that way, not the whole tracking.
+- **Still wrong: hives cut off at the top of the picture.** Model parts outside the picture count for nothing, so the model can slide out of it and still score 0.64 (CAONTOQ1). The limit does not catch this; the tip count next to the scoreboard's does. A fix changes the score and needs all 42 again.
+- **Close to the limit (0.55):** 3w7IwduLGb8 and BRREQ Q17 at 0.56. Feature matching is random, so two runs differ slightly.
+- **Time for the field, one match, one Colab core:** about 490 s, of which 60 to 75 s are the judging over the match and about 100 s the look for camera changes. A stream with several cameras pays the judging once per camera.
 - **Balls in fast matches:** the seen share is about 84% at Berkeley but 13 to 32% in the fastest matches elsewhere. Causes: blurred balls (round3 finds 27 of 77) and hives cut off by the picture. The missing balls are counted from the tips and carry no shooter; the page splits them by each robot's share of the seen ones (16% misplaced on 8 matches, an even split 30%). Counting launches was tried and is no better than an even split.
 - **Livestreams:** paste a link on the Vision page, choose Livestream. Run through the real queue on the Mac: Utah 39 of 39, Romania ROB1M3 20 of 20 (3 stopped starts), Brazil BRREQ day 2 11 of 11, all named with no question asked. One 3.7 hour stream took 17 s, most of it waiting for downloads.
 - **Section downloads** go through `run.download`: up to 4 tries, length checked, exact cut on the Mac's video chip (0.25 of a core; the software encoder took 5 to 7 cores). `video.fetch_section` is still used by the old `worker.py` and has none of this.
@@ -50,4 +55,4 @@ Run one match: `python -m kscout.run LINK OUT`. Work off the Vision page: `pytho
 - YouTube refuses Colab, so videos are fetched on the Mac. It also refuses yt-dlp without its `[default]` extras.
 - Free Colab gives one GPU at a time and took one back after about two hours.
 - Wide lenses bend the floor: robot positions near the closest wall are rough there.
-- **Streams that switch cameras:** `kscout/cuts.py` finds the changes and tracks the field per camera; numbers in `bench/CUTS.md`. `field_track.track` must still be made to call `cuts.follow`; until then the tracking itself is unchanged.
+- **Streams that switch cameras:** `kscout/cuts.py` finds the changes and tracks the field per camera; numbers in `bench/CUTS.md`. `field_track.track` calls `cuts.follow`. Rerun with it: Q03 and the three videos that lose their signal (K5YZrcz5puc, Y6uT5ziHRJY, zTEYuu9a0y4), all 8 hives exact.

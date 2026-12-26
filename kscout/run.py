@@ -126,6 +126,15 @@ def from_corners(video, start, t, corners):
     return best and (im, best[1])
 
 
+def find_field(video, start, out, corners=None, hw=None):
+    """Tracks the field and saves the answer in one step, also when there is none: read its "ok"."""
+    ref = from_corners(video, start, *corners) if corners else None
+    ft = field_track.track(video, start, *(ref or ()), hw=hw)
+    part = out.with_suffix(".part.npz")
+    np.savez_compressed(part, **{k: np.array(v) for k, v in ft.items()}, start=start)
+    part.replace(out)
+
+
 def match(video, out: Path, start=None, teams=None, corners=None, say=lambda stage, share: None, model=MODEL, on_cloud=False) -> dict:
     """The whole way from a video file to the match data. teams: {'R1': '6165', ...}. corners: (time, four points)."""
     video, out = str(video), Path(out)
@@ -139,15 +148,14 @@ def match(video, out: Path, start=None, teams=None, corners=None, say=lambda sta
             raise NeedsFix("start", "Couldn’t hear or see when the match starts.")
         start, how = got
     det, fld, num = out / "boxes.npz", out / "field.npz", out / "numbers.npz"
+    if on_cloud and not (fld.exists() and det.exists()):
+        cloud.run(video, start, det, num, model, say, fld=fld, corners=corners)
     if not fld.exists():
         say("Finding the field", 0.05)
-        ref = from_corners(video, start, *corners) if corners else None
-        ft = field_track.track(video, start, *(ref or ()), hw=hw)
-        if not ft["ok"]:
-            raise NeedsFix("field", "Couldn’t line up the field in this video.", 10.0, start)
-        np.savez_compressed(fld, **{k: np.array(v) for k, v in ft.items()}, start=start)
-    if on_cloud and not det.exists():
-        cloud.run(video, start, det, num, model, say)
+        find_field(video, start, fld, corners, hw)
+    if not np.load(fld)["ok"]:
+        fld.unlink()  # so that the corners a person taps get their turn
+        raise NeedsFix("field", "Couldn’t line up the field in this video.", 10.0, start)
     if not det.exists():
         part = out / "boxes.part.npz"
         detect.run(video, part, start, str(model), progress=lambda s: say("Finding robots and balls", 0.25 + 0.55 * s))

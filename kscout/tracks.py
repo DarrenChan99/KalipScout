@@ -181,7 +181,8 @@ def _views(X):
     k = min(VIEWS, max(1, len(X) // 15))
     if k == 1:
         return X.mean(0, keepdims=True)
-    _, _, c = cv2.kmeans(X.astype(np.float32), k, None, (3, 30, 0.01), 3, cv2.KMEANS_PP_CENTERS)
+    cv2.setRNGSeed(0)  # the same video must give the same answer. With 3 tries instead of 30 it hung on the luck of the seed
+    _, _, c = cv2.kmeans(X.astype(np.float32), k, None, (3, 30, 0.01), 30, cv2.KMEANS_PP_CENTERS)
     return c
 
 

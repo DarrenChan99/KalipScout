@@ -171,6 +171,8 @@ def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", 
     more = {"views": views | {"robots": round(sum(r["tracked_pct"] for r in robots) / 4, 2)}} if views else {}
     if "board" in ft and (board := json.loads(str(ft["board"]))):
         more["scoreboard"] = cuts.missed(board, tips)
+        if msg := cuts.doubt(board, tips, views):
+            flags.append({"t": 0, "kind": "check_field", "msg": msg})
     return {"schema": 1, "event": event, "match": match, "camera": "auto", "video": video, "video_offset_s": start, "fps": fps,
             "width": w, "height": h, "processed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "model": "vision-v2",
             "teams": {s: teams.get(s, "") for s in SLOT.values()}, "tips": tips, "shots": shots, "robots": robots, "flags": flags,

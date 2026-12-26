@@ -113,7 +113,7 @@ function Matches({ data, job, first }: { data: StreamResult; job: VideoJob; firs
       className={"h-11 pl-1 sm:px-2 font-semibold hover:underline "+(j ? "text-review-text" : "text-link")}>{j ? "Try again" : "Analyze"}</button>;
     const link = "/vision/videos?video="+j.id;
     if (j.status === "done") return <Link href={link} aria-label={"Open the result of "+name} className="flex flex-col items-end justify-center h-11 text-xs text-text-secondary">
-      <span className="pill pill-done">Ready ›</span>{!!j.differ && <span className="mt-0.5">{j.differ} differ</span>}</Link>;
+      <span className={"pill "+(j.doubt ? "pill-review" : "pill-done")}>{j.doubt ? "Check field ›" : "Ready ›"}</span>{!!j.differ && <span className="mt-0.5">{j.differ} differ</span>}</Link>;
     if (j.status === "needs-input") return <Link href={link} className="pill pill-review">Needs one fix ›</Link>;
     return j.status === "queued" ? <span className="pill pill-queued">Waiting</span> :
       <span className="pill bg-processing-bg text-processing-text" title={j.stage}>Working {Math.round((j.progress ?? 0)*100)}%</span>;
@@ -146,7 +146,7 @@ function Matches({ data, job, first }: { data: StreamResult; job: VideoJob; firs
             const m = matches[n], name = matchName(m,n), teams = (a: number) => m.teams?.slice(a,a+2).map(t => t || "?") ?? [];
             const head = !i || group(n) !== group(shown[i-1]) ? group(n) : null;
             const stops = m.extra ? [] : matches.map((_,k) => k).filter(k => isRestart(matches[k]) && matches[k].id === m.id);
-            const views = latest.get(n)?.status === "done" && viewNote(latest.get(n)!);
+            const done = latest.get(n)?.status === "done" ? latest.get(n) : undefined, views = done && viewNote(done);
             return <div key={n}>
               {head && <h2 className="lbl px-4 pt-4 pb-2">{head}</h2>}
               <div className={"flex items-center pl-2 pr-3 border-t border-divider "+(n === row ? "bg-selected" : "hover:bg-row-hover")}>
@@ -164,6 +164,7 @@ function Matches({ data, job, first }: { data: StreamResult; job: VideoJob; firs
                 </button>
                 <div className="shrink-0 min-w-[52px] sm:min-w-[76px] flex justify-end">{status(n)}</div>
               </div>
+              {done?.doubt && <p className="pl-12 pr-3 pb-2 text-xs text-review-text">{done.doubt}</p>}
               {views && <p className="pl-12 pr-3 pb-2 text-xs text-text-secondary">{views}</p>}
               {stops.length > 0 && <p className="pl-12 pr-3 pb-1 text-xs text-text-secondary">Stopped and started again:{stops.map(k =>
                 <button key={k} className={"num h-8 px-2 hover:text-text "+(k === on ? "text-link font-semibold" : "")} aria-label={`Stopped start of ${name} at ${longClock(matches[k].start)}`}

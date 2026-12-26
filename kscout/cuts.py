@@ -264,3 +264,20 @@ def missed(board: dict, tips: dict) -> dict:
             if k is not None:
                 left.pop(k)
     return board
+
+
+def doubt(board: dict, tips: dict, views: dict | None) -> str | None:
+    """A line for people when our tips and the scoreboard's do not add up. A field placed wrongly can fit well enough to
+    pass, but then its hives do not tip when the real ones do. The scorekeeper misses a tip now and then too, so this only
+    asks to look. How far the hives lie outside the picture tells nothing: see bench/CUTS.md."""
+    read = [a for a in ("red", "blue") if board[a]["tips"] is not None]
+    hidden = views and any(b - a >= 1 for a, b in views["not_seen"])  # then a few tips of ours may well be missing
+
+    def off(a):
+        theirs, sure = len(board[a]["tips"]), board[a]["last_t"] - LATE_S  # a later tip may not have been on the board yet
+        return sum(x["t"] <= sure for x in tips[a]) > theirs or (len(tips[a]) < theirs and not hidden)
+    if not any(map(off, read)):
+        return None
+    say = lambda n: ", ".join(f"{len(n[a])} {a}" for a in read)
+    return (f"Check the field. Tips Vision counted: {say(tips)}. On the scoreboard in the video: {say({a: board[a]['tips'] for a in read})}. "
+            "Either can be wrong, so none of this match’s numbers are certain.")

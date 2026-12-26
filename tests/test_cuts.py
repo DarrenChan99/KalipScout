@@ -107,3 +107,22 @@ def test_a_camera_that_hardly_shows_robots_says_nothing_about_them():
     bad = cuts.poor(ft, [whole, a_only, a_only])
     assert bad == {1}
     assert cuts.saw(ft, 11, 14) and not cuts.saw(ft, 11, 14, bad) and cuts.saw(ft, 14, 16, bad)
+
+
+def _doubt(red, blue, on_board, last=165.0, not_seen=None):
+    tips = {"red": [{"t": t} for t in red], "blue": [{"t": t} for t in blue]}
+    board = {s: {"tips": n if n is None else [{"t": 0.0}] * n, "last_t": last} for s, n in zip(("red", "blue"), on_board)}
+    return cuts.doubt(board, tips, not_seen and {"not_seen": not_seen})
+
+
+def test_tips_that_do_not_fit_the_scoreboard_ask_to_check_the_field():
+    assert "0 red, 1 blue. On the scoreboard in the video: 2 red, 3 blue." in _doubt([], [2.0], (2, 3))
+    assert _doubt([10, 50, 90], [], (2, 0))  # one too many counts as well
+    assert _doubt([10, 50], [70], (2, 1)) is None
+
+
+def test_no_alarm_for_what_the_scoreboard_or_the_camera_could_not_show():
+    assert _doubt([10, 157], [], (1, 0), last=158.0) is None  # it tipped just before the scoreboard went away
+    assert _doubt([10], [], (3, 0), not_seen=[[40.0, 60.0]]) is None
+    assert _doubt([10, 50, 90], [], (2, 0), not_seen=[[40.0, 60.0]])  # time not seen explains no extra tips
+    assert "blue" not in _doubt([10], [20], (3, None))  # blue's count was never readable

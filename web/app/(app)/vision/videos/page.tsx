@@ -122,10 +122,10 @@ function Videos() {
             <div className="text-text-secondary text-[13px] mt-1 break-words">{j.sample ? "Sample data · Counts are unreliable" :
               failed ? j.error || "Processing stopped unexpectedly." : working ? (j.stage || "Loading video")+" · "+Math.round((j.progress ?? 0)*100)+"%" :
               ready && j.kind === "stream" ? [`${j.found} matches found`,own.some(k => k.status === "done") && own.filter(k => k.status === "done").length+" analyzed",left > 0 && left+" waiting"].filter(Boolean).join(" · ") :
-              ready ? viewNote(j) ?? "Open replay" : fix ? "Vision needs your help with one step" : "Waiting for the local analysis worker"}</div>
+              ready ? j.doubt ?? viewNote(j) ?? "Open replay" : fix ? "Vision needs your help with one step" : "Waiting for the local analysis worker"}</div>
             {working && <progress aria-label="Analysis" className="w-full h-1.5 accent-primary" value={j.progress ?? 0} max="1"/>}
           </div>
-          <span className={"pill "+(ready ? "pill-done" : fix || failed ? "pill-review" : working ? "bg-processing-bg text-processing-text" : "pill-queued")}>{labels[j.status]}</span>
+          <span className={"pill "+(j.doubt ? "pill-review" : ready ? "pill-done" : fix || failed ? "pill-review" : working ? "bg-processing-bg text-processing-text" : "pill-queued")}>{j.doubt ? "Check field" : labels[j.status]}</span>
           {(ready || fix) && <span className="text-link text-xl">›</span>}
         </>;
         const row = "flex gap-3 items-center p-4 md:p-5";

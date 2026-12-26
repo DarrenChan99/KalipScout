@@ -147,6 +147,7 @@ export type VideoJob = {
   stream?: string; n?: number; section?: number; teams?: Partial<Record<Slot,string>>; event?: string; official?: number;
   stream_s?: number; differ?: number; // length of the stream; differences to the official result
   cuts?: number; usable?: number; robots?: number; // see Views
+  doubt?: string; // see doubtNote
   lost?: number; gap?: number; // the recording skips `lost` seconds, `gap` seconds into the match: nothing after that is reliable
 };
 
@@ -166,6 +167,8 @@ const gapAt = (m: StreamMatch) => Math.max(0,Math.round(Math.min(...(m.skips ?? 
 export const gapNote = (lost: number, gap: number) => `The recording skips ${lost} s in this match. Nothing after about ${clock(gap)} can be trusted.`;
 export const viewNote = ({ cuts, usable, robots }: Partial<Views>) => cuts === undefined || usable === undefined || robots === undefined ? null :
   `Camera changes ${cuts === 1 ? "once" : cuts+" times"}. Hives were visible ${Math.round(usable*100)}% of the match, robots ${Math.round(robots*100)}%.`;
+/** Set when Vision's tips and the scoreboard's don't add up: the field may be placed wrongly, so no number is certain. */
+export const doubtNote = (data: Pick<VisionResult,"flags">) => data.flags.find(f => f.kind === "check_field")?.msg;
 /** The scoreboard in the picture, named as such: it is the scorekeeper's count, not the camera's. */
 export const boardNote = (b: VisionResult["scoreboard"]) => b?.red.tips && b.blue.tips ?
   `Scoreboard in the video: ${b.red.tips.length} red ${b.red.tips.length === 1 ? "tip" : "tips"}, ${b.blue.tips.length} blue. The scorekeeper’s count, not Vision’s.` : null;

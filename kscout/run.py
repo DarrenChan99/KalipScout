@@ -306,6 +306,7 @@ def job(folder: Path, on_cloud=None, model=MODEL):
             part.replace(folder / "replay.mp4")
         write(folder / "result.json", r)
         write(folder / "status.json", {"status": "done", "progress": 1} | ({"differ": len(r["check"]["differ"])} if r.get("check") else {})
+              | {"doubt": f["msg"] for f in r.get("flags", ()) if f["kind"] == "check_field"}
               | ({"cuts": r["views"]["cuts"], "usable": r["views"]["usable"], "robots": r["views"]["robots"]} if r.get("views") else {}))
     except NeedsFix as e:
         w, h, _ = detect.probe(str(video))

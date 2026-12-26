@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { applyCorrections, boardNote, clock, gapNote, likely, moments, needsCheck, robotName, running, sides, viewNote, youtubeId,
+import { applyCorrections, boardNote, clock, doubtNote, gapNote, likely, moments, needsCheck, robotName, running, sides, viewNote, youtubeId,
   type Correction, type Corrections, type Reviewed, type VideoJob, type VisionResult } from "@/lib/vision";
 import type { Alliance, Slot } from "@/lib/types";
 import { FieldMap } from "./FieldMap";
@@ -29,6 +29,7 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
   const reviewed = useMemo(() => applyCorrections(events,edits),[events,edits]);
   const paths = useMemo(() => reviewed.filter(e => e.pts && e.correction?.action !== "wrong"),[reviewed]);
   const robots = useMemo(() => data.robots.filter(r => r.team || r.boxes?.length || reviewed.some(e => e.slot === r.slot)),[data,reviewed]);
+  const doubt = doubtNote(data);
   const now = running(reviewed,time);
   const all = running(reviewed,Infinity);
   // Launches are optional. A result that only records misses still tells how many were launched.
@@ -83,7 +84,7 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
 
   function total(list: Reviewed[], label: string, big = false) {
     return <button className={"num hover:text-link disabled:text-text-secondary "+(big ? "text-[38px] font-semibold leading-tight px-2" : "min-h-9 min-w-9 text-right")}
-      disabled={!list.length} onClick={() => seek(list.at(-1)!)} aria-label={`${list.length} ${label}. Jump to the latest`} title="Jump to the latest">{list.length}</button>;
+      disabled={!list.length} onClick={() => seek(list.at(-1)!)} aria-label={`${doubt ? "About " : ""}${list.length} ${label}. Jump to the latest`} title="Jump to the latest">{doubt && <span className="text-text-secondary font-normal mr-0.5">≈</span>}{list.length}</button>;
   }
   function row(e: Reviewed, check = false, open = false) {
     const options = data.robots.filter(r => !e.alliance || r.alliance === e.alliance);
@@ -140,6 +141,7 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
       <h1 className="display font-bold text-2xl md:text-3xl break-all">{job.title}</h1>
       {job.sample && <span className="pill pill-review">Sample data · Unreliable counts</span>}
       {job.lost && <p className="w-full text-review-text">{gapNote(job.lost,job.gap ?? 0)}</p>}
+      {doubt && <p className="w-full text-review-text">{doubt}</p>}
       {data.views && <p className="w-full text-review-text">{viewNote(data.views)}</p>}
     </header>
     {message && <p role="alert" className="mb-4">{message}</p>}

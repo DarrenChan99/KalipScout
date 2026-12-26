@@ -29,6 +29,14 @@ def test_a_result_survives_when_the_original_cannot_be_removed(folder, monkeypat
     assert status(folder) == "done" and json.loads((folder / "result.json").read_text())["tips"] == "real"
 
 
+def test_the_match_list_hears_about_a_doubtful_field_and_the_numbers_are_kept(folder, monkeypatch):
+    r = {"tips": "real", "flags": [{"t": 0, "kind": "low_tracking", "msg": "R1"}, {"t": 0, "kind": "check_field", "msg": "Check the field."}]}
+    monkeypatch.setattr(run, "match", lambda *a, **k: dict(r))
+    run.job(folder)
+    told = json.loads((folder / "status.json").read_text())
+    assert (told["status"], told["doubt"]) == ("done", "Check the field.") and json.loads((folder / "result.json").read_text())["tips"] == "real"
+
+
 def test_a_failed_match_keeps_the_original(folder, monkeypatch):
     def broken(*a, **k):
         raise RuntimeError("the video could not be read")

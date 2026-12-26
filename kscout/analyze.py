@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from . import camera as C
-from . import events, game, patterns, scoring, tracks
+from . import cuts, events, game, patterns, scoring, tracks
 from .shots import box_dist
 
 SLOT = {"red1": "R1", "red2": "R2", "blue1": "B1", "blue2": "B2"}
@@ -83,8 +83,12 @@ def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", 
     names = json.loads(str(det["names"]))
     w, h = (int(x) for x in det["size"]) if "size" in det else (1920, 1080)
     field = scoring.Field(ft, (w, h))
+    views = cuts.views(ft)  # None: one camera all the way
+    if views:
+        det["det"] = cuts.hide(det["det"], det["det"][:, 0] / fps - start, ft)
     known = {k: teams[v] for k, v in SLOT.items() if v in teams}
     short = tracks.short_tracks(det, int(next(k for k, v in names.items() if v == "robot")), field, plates)
+    poor = cuts.poor(ft, short) if views else ()
     found = tracks.name(tracks.group(short, teams=known or None), known or None)
     if not known:
         teams = {SLOT[k]: v for k, v in tracks.teams_of(found).items()}
@@ -108,6 +112,10 @@ def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", 
                         "slot": slot, "conf": shots[-1]["conf"], "review": sure < SURE_CONF, "pts": shots[-1]["pts"]})
 
     tips = {s: [{"t": round(t, 2), "period": game.period(t), "conf": 0.95} for t in field.tips[s]] for s in ("red", "blue")}
+    for s, v in tips.items() if views else ():
+        for x, t in zip(v, field.tips[s]):
+            if (since := cuts.unsure_since(ft, s, t)) is not None:  # it tipped while nobody watched: no exact time
+                x |= {"after": round(max(since, 0.0), 2), "conf": 0.8}
     for s, v in tips.items():
         moments += [{"id": f"tip-{s}-{x['t']}", "t": x["t"], "kind": "tip", "alliance": s, "slot": None, "conf": x["conf"]} for x in v]
 
@@ -132,9 +140,11 @@ def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", 
                 boxes.append([round(t, 2), *(round(float(v)) for v in b)])
                 last = t
         # Parking takes a move: a robot that starts in its loading zone and never leaves the wall gets nothing.
-        left, in_zone = events.leave(samples), events.parked(samples, side, game.AUTO_END)
+        saw = lambda t: cuts.saw(ft, t, t + game.REST_S, poor)
+        left = events.leave(samples) if saw(game.AUTO_END) else None
+        in_zone = events.parked(samples, side, game.AUTO_END) if saw(game.AUTO_END) else None
         r = {"slot": slot, "team": teams.get(slot), "alliance": side, "leave": left,
-             "auto_park": in_zone and left is not False, "teleop_park": events.parked(samples, side, game.MATCH_END),
+             "auto_park": in_zone and left is not False, "teleop_park": events.parked(samples, side, game.MATCH_END) if saw(game.MATCH_END) else None,
              "tracked_pct": round(seen, 3), "launched": {"pollen": n("pollen"), "nectar": n("nectar")},
              "scored": {"pollen": n("pollen"), "nectar": n("nectar")}, "auto_launched": early, "auto_scored": early,
              "patterns": patterns.summary(samples, [s["t"] for s in mine], events.at), "samples": samples, "auto_path": events.auto_path(samples, side), "boxes": boxes}
@@ -151,14 +161,20 @@ def run(det: dict, ft: dict, video: str = "", event: str = "", match: str = "", 
 
     frames = []
     for t in np.arange(field.t[0], field.t[-1], 0.5):
+        if views and not cuts.saw(ft, t, t + 0.5):
+            frames.append({"t": round(float(t), 2)})  # nothing to draw on this camera's picture
+            continue
         P = field.pose(t)
         px = lambda X: [[round(float(u)), round(float(v))] for u, v in C.project(P, X)]
         frames.append({"t": round(float(t), 2), "field": px(np.array([[0, 0, 0], [144, 0, 0], [144, 144, 0], [0, 144, 0.]])),
                        "hives": {s: field.hull(s, t).reshape(-1, 2).round().astype(int).tolist() for s in ("red", "blue")}})
+    more = {"views": views | {"robots": round(sum(r["tracked_pct"] for r in robots) / 4, 2)}} if views else {}
+    if "board" in ft and (board := json.loads(str(ft["board"]))):
+        more["scoreboard"] = cuts.missed(board, tips)
     return {"schema": 1, "event": event, "match": match, "camera": "auto", "video": video, "video_offset_s": start, "fps": fps,
             "width": w, "height": h, "processed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "model": "vision-v2",
             "teams": {s: teams.get(s, "") for s in SLOT.values()}, "tips": tips, "shots": shots, "robots": robots, "flags": flags,
-            "events": sorted(moments, key=lambda m: m["t"]), "frames": frames}
+            "events": sorted(moments, key=lambda m: m["t"]), "frames": frames, **more}
 
 
 if __name__ == "__main__":

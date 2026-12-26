@@ -50,3 +50,4 @@ Run one match: `python -m kscout.run LINK OUT`. Work off the Vision page: `pytho
 - YouTube refuses Colab, so videos are fetched on the Mac. It also refuses yt-dlp without its `[default]` extras.
 - Free Colab gives one GPU at a time and took one back after about two hours.
 - Wide lenses bend the floor: robot positions near the closest wall are rough there.
+- **Streams that switch cameras:** `kscout/cuts.py` finds the changes and tracks the field per camera; numbers in `bench/CUTS.md`. `field_track.track` must still be made to call `cuts.follow`; until then the tracking itself is unchanged.

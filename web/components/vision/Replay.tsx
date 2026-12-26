@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { applyCorrections, clock, gapNote, likely, moments, needsCheck, robotName, running, sides, youtubeId,
+import { applyCorrections, boardNote, clock, gapNote, likely, moments, needsCheck, robotName, running, sides, viewNote, youtubeId,
   type Correction, type Corrections, type Reviewed, type VideoJob, type VisionResult } from "@/lib/vision";
 import type { Alliance, Slot } from "@/lib/types";
 import { FieldMap } from "./FieldMap";
@@ -140,6 +140,7 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
       <h1 className="display font-bold text-2xl md:text-3xl break-all">{job.title}</h1>
       {job.sample && <span className="pill pill-review">Sample data · Unreliable counts</span>}
       {job.lost && <p className="w-full text-review-text">{gapNote(job.lost,job.gap ?? 0)}</p>}
+      {data.views && <p className="w-full text-review-text">{viewNote(data.views)}</p>}
     </header>
     {message && <p role="alert" className="mb-4">{message}</p>}
     {data.error && !fix ? <p className="card p-5">{data.error}</p> :
@@ -193,6 +194,7 @@ export function Replay({ data, job, video }: { data: VisionResult; job: VideoJob
               </div>;
             })}
           </div>
+          {boardNote(data.scoreboard) && <p className="mt-3 text-[13px] text-text-secondary">{boardNote(data.scoreboard)}</p>}
           <table className="mt-4 w-full text-right text-[13px]">
             <thead className="text-text-secondary align-bottom"><tr>
               <th scope="col" className="text-left font-semibold pb-1">Robot</th>

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyCorrections, covers, likely, marks, matchJob, newest, running, needsCheck, subject, told, trail,
+import { applyCorrections, boardNote, covers, likely, marks, matchJob, newest, running, needsCheck, subject, told, trail, viewNote,
   type Moment, type Reviewed, type StreamMatch, type StreamResult, type VideoJob } from "../lib/vision.ts";
 import type { Slot } from "../lib/types.ts";
 
@@ -126,4 +126,11 @@ test("the heading names what the stream covers, not what the event had on other 
   assert.equal(covers(day2),"Q14 to M6, 2 matches · None missing");
   assert.equal(covers({ ...day2, official:3, missing:["M5"] }),"Q14 to M6, 2 matches · Played but not found: M5");
   assert.match(covers({ ...listed(found({ match:null, id:null })), event:null }),/^1 match\. No official schedule/);
+});
+
+test("camera changes and the scoreboard each get one line, and only when there is something to say", () => {
+  assert.equal(viewNote({ cuts: 9, usable: .61, robots: .25 }),"Camera changes 9 times. Hives were visible 61% of the match, robots 25%.");
+  assert.equal(viewNote({}),null);
+  assert.match(boardNote({ red: { tips: [{ t: 12 }] }, blue: { tips: [] } })!,/^Scoreboard in the video: 1 red tips?, 0 blue\./);
+  assert.equal(boardNote({ red: { tips: null }, blue: { tips: [] } }),null);
 });

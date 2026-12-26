@@ -305,7 +305,8 @@ def job(folder: Path, on_cloud=None):
                             "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", str(part)], check=True)
             part.replace(folder / "replay.mp4")
         write(folder / "result.json", r)
-        write(folder / "status.json", {"status": "done", "progress": 1} | ({"differ": len(r["check"]["differ"])} if r.get("check") else {}))
+        write(folder / "status.json", {"status": "done", "progress": 1} | ({"differ": len(r["check"]["differ"])} if r.get("check") else {})
+              | ({"cuts": r["views"]["cuts"], "usable": r["views"]["usable"], "robots": r["views"]["robots"]} if r.get("views") else {}))
     except NeedsFix as e:
         w, h, _ = detect.probe(str(video))
         if e.start is not None:

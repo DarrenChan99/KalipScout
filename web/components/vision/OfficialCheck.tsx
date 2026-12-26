@@ -27,7 +27,7 @@ export function OfficialCheck({ check, edited, gap }: { check: Check | null; edi
       </tr>)}</tbody>
     </table>}
     {differ.length > 0 && <p className="mt-2 text-xs text-text-secondary">{gap ? "Part of this match is missing from the recording, so differences are expected." : "Officials and Vision both miss things. Watch the moment before you trust either."}</p>}
-    {([["Agrees",agree.map(a => ({ what:a.what, value:told(a.value) }))],["Vision has no answer",unsure.map(u => ({ what:u.what, value:"Official: "+told(u.official) }))]] as const).map(([name,rows]) =>
+    {([["Agrees",agree.map(a => ({ what:a.what, value:told(a.value) }))],["Vision has no answer",unsure.map(u => ({ what:u.what, value:(u.at_least !== undefined ? `Vision: at least ${u.at_least} · ` : "")+"Official: "+told(u.official) }))]] as const).map(([name,rows]) =>
       rows.length > 0 && <details key={name} className="group mt-3 border-t border-divider pt-1 text-[13px]">
         <summary className="min-h-10 flex items-center justify-between cursor-pointer font-semibold">{name}<span className="num text-text-secondary">{rows.length}<span aria-hidden className="inline-block ml-3 text-link transition-transform group-open:rotate-90">›</span></span></summary>
         <ul>{rows.map(r => <li key={r.what} className="flex justify-between gap-3 py-1.5"><span><What what={r.what}/></span><span className="num text-text-secondary">{r.value}</span></li>)}</ul>

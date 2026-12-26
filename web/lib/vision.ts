@@ -27,12 +27,16 @@ export type VisionResult = Omit<MatchData, "robots"> & {
   fix?: { kind: "start" | "field" | "robot"; t: number; message: string; slot?: Slot };
   error?: string;
   video_from_s?: number; // a match from a livestream: playback starts here, not at the start of the stream
+  views?: Views & { seen: Point[]; not_seen: Point[] }; // only when the broadcast changed cameras
+  scoreboard?: Record<Alliance,{ tips: { t: number }[] | null }>; // what the scorekeeper pressed, kept apart from our count
   check?: Check | null; // next to the official result; null: it couldn't be fetched
 };
 type Told = boolean | number;
+/** How often a broadcast changed cameras in a match, the share of it (0 to 1) the hives were in view, and how much of it the robots could be followed. */
+export type Views = { cuts: number; usable: number; robots: number };
 export type Check = {
   agree: { what: string; value: Told }[]; differ: { what: string; ours: Told; official: Told; note?: string }[];
-  unsure: { what: string; official: Told }[]; cannot_tell: string[];
+  unsure: { what: string; official: Told; at_least?: number }[]; cannot_tell: string[];
 };
 
 export type Correction = { action: "accept" | "wrong" } | { action: "assign"; slot: Slot | null };
@@ -142,6 +146,7 @@ export type VideoJob = {
   // One match of a livestream: which stream, its place in the list, its start in the stream, teams and official id.
   stream?: string; n?: number; section?: number; teams?: Partial<Record<Slot,string>>; event?: string; official?: number;
   stream_s?: number; differ?: number; // length of the stream; differences to the official result
+  cuts?: number; usable?: number; robots?: number; // see Views
   lost?: number; gap?: number; // the recording skips `lost` seconds, `gap` seconds into the match: nothing after that is reliable
 };
 
@@ -159,6 +164,11 @@ export const lostSeconds = (m: StreamMatch) => Math.round((m.skips ?? []).reduce
 /** Seconds into the match up to which the recording is whole. The preview pictures that show a gap are 10 s apart. */
 const gapAt = (m: StreamMatch) => Math.max(0,Math.round(Math.min(...(m.skips ?? []).map(([t]) => t))-m.start-10));
 export const gapNote = (lost: number, gap: number) => `The recording skips ${lost} s in this match. Nothing after about ${clock(gap)} can be trusted.`;
+export const viewNote = ({ cuts, usable, robots }: Partial<Views>) => cuts === undefined || usable === undefined || robots === undefined ? null :
+  `Camera changes ${cuts === 1 ? "once" : cuts+" times"}. Hives were visible ${Math.round(usable*100)}% of the match, robots ${Math.round(robots*100)}%.`;
+/** The scoreboard in the picture, named as such: it is the scorekeeper's count, not the camera's. */
+export const boardNote = (b: VisionResult["scoreboard"]) => b?.red.tips && b.blue.tips ?
+  `Scoreboard in the video: ${b.red.tips.length} red ${b.red.tips.length === 1 ? "tip" : "tips"}, ${b.blue.tips.length} blue. The scorekeeper’s count, not Vision’s.` : null;
 /** A start that was stopped: the same match was started again. */
 export const isRestart = (m: StreamMatch) => m.extra === "started again";
 export const isPractice = (m: StreamMatch) => !!m.extra?.startsWith("before");

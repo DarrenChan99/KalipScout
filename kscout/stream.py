@@ -282,9 +282,12 @@ def check(ours: dict, theirs: dict) -> dict:
     out: dict = {"agree": [], "differ": [], "unsure": [],
                  "cannot_tell": ["balls per robot", "who tipped the hive", "when each tip happened", "missed shots"]}
 
+    views = ours.get("views")  # with camera changes, a tip nobody could see is no mistake but also no answer
     def put(what, a, b, note=""):
         if a is None:
             out["unsure"].append({"what": what, "official": b})
+        elif views and any(z - y >= 1 for y, z in views["not_seen"]) and type(a) is int and a < b:
+            out["unsure"].append({"what": what, "official": b, "at_least": a})
         elif a == b:
             out["agree"].append({"what": what, "value": a})
         else:
@@ -293,14 +296,15 @@ def check(ours: dict, theirs: dict) -> dict:
     seat = {(t["alliance"].lower(), {"One": 1, "Two": 2}[t["station"]]): t for t in theirs["teams"]}
     for side in ("red", "blue"):
         o, tips = theirs["scores"][side], ours["tips"][side]
+        torn = any(t.get("after", t["t"]) < game.TELEOP_START <= t["t"] for t in tips)  # tipped unseen: in either period
         early = sum(t["period"] == "auto" for t in tips)
         put(f"{side} tips", len(tips), o["autoHiveTips"] + o["dcHiveTips"])
         off = early - o["autoHiveTips"]
         edge = sum(abs(t["t"] - game.TELEOP_START) <= SPLIT_S and (t["period"] == "auto") == (off > 0) for t in tips)
         same = len(tips) == o["autoHiveTips"] + o["dcHiveTips"]
         note = "a tip fell right at the start of TELEOP: either period is possible" if same and abs(off) <= edge else ""
-        put(f"{side} tips in AUTO", early, o["autoHiveTips"], note)
-        put(f"{side} tips in TELEOP", len(tips) - early, o["dcHiveTips"], note)
+        put(f"{side} tips in AUTO", None if torn else early, o["autoHiveTips"], note)
+        put(f"{side} tips in TELEOP", None if torn else len(tips) - early, o["dcHiveTips"], note)
 
         robots = {str(r["team"]): r for r in ours["robots"] if r["alliance"] == side and r.get("team")}
         for n in (1, 2):

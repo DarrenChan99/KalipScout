@@ -2,7 +2,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { WAITING } from "@/lib/jobs";
-import { covers, isPractice, isRestart, longClock, marks, matchName, newest, type StreamMatch, type StreamResult, type VideoJob } from "@/lib/vision";
+import { covers, isPractice, isRestart, longClock, marks, matchName, newest, viewNote, type StreamMatch, type StreamResult, type VideoJob } from "@/lib/vision";
 import { YouTube, type PlayerRef } from "./Player";
 
 const LEAD = 3; // seconds shown before a match starts
@@ -146,6 +146,7 @@ function Matches({ data, job, first }: { data: StreamResult; job: VideoJob; firs
             const m = matches[n], name = matchName(m,n), teams = (a: number) => m.teams?.slice(a,a+2).map(t => t || "?") ?? [];
             const head = !i || group(n) !== group(shown[i-1]) ? group(n) : null;
             const stops = m.extra ? [] : matches.map((_,k) => k).filter(k => isRestart(matches[k]) && matches[k].id === m.id);
+            const views = latest.get(n)?.status === "done" && viewNote(latest.get(n)!);
             return <div key={n}>
               {head && <h2 className="lbl px-4 pt-4 pb-2">{head}</h2>}
               <div className={"flex items-center pl-2 pr-3 border-t border-divider "+(n === row ? "bg-selected" : "hover:bg-row-hover")}>
@@ -163,6 +164,7 @@ function Matches({ data, job, first }: { data: StreamResult; job: VideoJob; firs
                 </button>
                 <div className="shrink-0 min-w-[52px] sm:min-w-[76px] flex justify-end">{status(n)}</div>
               </div>
+              {views && <p className="pl-12 pr-3 pb-2 text-xs text-text-secondary">{views}</p>}
               {stops.length > 0 && <p className="pl-12 pr-3 pb-1 text-xs text-text-secondary">Stopped and started again:{stops.map(k =>
                 <button key={k} className={"num h-8 px-2 hover:text-text "+(k === on ? "text-link font-semibold" : "")} aria-label={`Stopped start of ${name} at ${longClock(matches[k].start)}`}
                   onClick={() => show(k)}>{longClock(matches[k].start)}</button>)}</p>}

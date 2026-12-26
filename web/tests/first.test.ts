@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { eventOpr, toEvent, utc, type FEvent, type FMatch } from "../lib/first.ts";
+import { eventOpr, missingKeys, toEvent, utc, type FEvent, type FMatch } from "../lib/first.ts";
 
 const ev: FEvent = {
   code: "USCANOX", name: "Test QT ", type: "2", typeName: "Qualifier", regionCode: "USCANO", venue: "Gym", city: "Atherton",
@@ -34,4 +34,9 @@ test("eventOpr recovers per-team contributions from alliance scores", () => {
   const pairs = [[1, 2, 3, 4], [1, 3, 2, 4], [1, 4, 2, 3], [2, 3, 1, 4], [2, 4, 1, 3], [3, 4, 1, 2]];
   const opr = new Map(eventOpr(pairs.map((t, i) => m("QUALIFICATION", 0, i + 1, t, c[t[0]] + c[t[1]], c[t[2]] + c[t[3]]))).map(([n, v]) => [n, v]));
   for (const n of [1, 2, 3, 4]) assert.ok(Math.abs(opr.get(n)! - c[n]) < 0.01, `${n}: ${opr.get(n)}`);
+});
+
+test("missing FIRST API settings are named, and only the missing ones", () => {
+  assert.match(missingKeys({ FTC_API_USER: "u", FTC_API_KEY: "" })!, /Missing settings: FTC_API_KEY\./);
+  assert.equal(missingKeys({ FTC_API_USER: "u", FTC_API_KEY: "k" }), null);
 });

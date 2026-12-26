@@ -38,7 +38,7 @@ export async function getSession(): Promise<Session | null> {
 
 type Member = Session & { teamId: string; role: Role };
 /**
- * For API routes. Auth off (no GOOGLE_CLIENT_ID): { open: true }, team null (the scouting laptop).
+ * For API routes. Auth off (no GOOGLE_CLIENT_ID): { open: true }, team null (the scouting laptop; proxy.ts keeps others out).
  * Otherwise a member of the session's team with at least `min`, or a Response to return (401/403).
  */
 export async function requireMember(min: Role = "member"): Promise<{ open: true } | { open: false; s: Member } | Response> {

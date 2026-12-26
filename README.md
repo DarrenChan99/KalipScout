@@ -1,109 +1,130 @@
-# Kalipso Scout — vision
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/banner-dark.png">
+    <img src="docs/img/banner-light.png" alt="KalipScout. Scout the event. Know who to pick. A little purple robot with a clipboard watches two robots beside a bar chart." width="100%">
+  </picture>
+</p>
 
-Video → per-robot stats for BIOBUZZ (leave, park, balls launched/scored, hive tips) → Postgres → web dashboard.
-All CLI commands run from the repo root as `uv run kscout <cmd>` (shown below as `kscout <cmd>`) (`--help` on any command).
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-4d5965" alt="AGPL 3.0 license"></a>
+  <img src="https://img.shields.io/badge/FTC-23346%20Kalipso-6b3fb5" alt="FTC team 23346 Kalipso">
+</p>
 
-## Setup (once)
+<p align="center">
+  <a href="#install"><b>Install</b></a> ·
+  <a href="#first-use">First use</a> ·
+  <a href="#what-it-cant-do">What it can't do</a> ·
+  <a href="docs/pipeline.md">Setup in detail</a>
+</p>
 
-```bash
-uv sync                          # Python deps (ultralytics, opencv, yt-dlp, psycopg)
-brew install ffmpeg deno         # deno: lets yt-dlp get >360p from YouTube
-cp .env.example .env             # set DATABASE_URL
-(cd web && npm ci && cp ../.env.example .env.local)   # set DATABASE_URL + KSCOUT_ROOT
-uv run kscout migrate  # create tables (idempotent)
-```
+KalipScout is *FIRST* Tech Challenge scouting in your browser: team ratings and match predictions, match and pit forms for your scouts, a picklist, practice timing, and an early tool that counts shots from match video.
 
-## 1. Train the ball/robot detector (before the event)
+<img src="docs/img/rankings.webp" alt="Rankings for a made-up event: the favorite team, prediction accuracy, the next match, and a table of teams by rating." width="100%">
 
-```bash
-kscout fetch <youtube-url>                                   # -> data/videos/
-kscout cut data/videos/<file> --start 00:12:34 --event demo --match Q1   # start = AUTO start
-kscout sample data/matches/*/*.mp4 --n 400                   # -> data/frames/
-kscout prelabel                                              # YOLO-World guesses -> data/prelabel.json
-```
+The real page with the built-in sample event. Its teams and scores are made up.
 
-Label Studio (`uv sync --group label`, run with
-`LABEL_STUDIO_LOCAL_FILES_SERVING_ENABLED=true LABEL_STUDIO_LOCAL_FILES_DOCUMENT_ROOT=$PWD/data uv run label-studio`):
-new project → rectangle labels `robot pollen red_nectar blue_nectar` → add local-files storage at `$PWD/data/frames` →
-import `data/prelabel.json` → fix boxes → export **YOLO**, unzip to `data/export1/`.
+> [!WARNING]
+> **It is built around our team.** "23346" and Northern California defaults are written into parts of the app. To run it for your team, expect to change code.
 
-```bash
-kscout dataset data/export1 --map robot=robot,pollen=pollen,red_nectar=red_nectar,blue_nectar=blue_nectar
-kscout train                                                 # -> models/kscout.pt (M1: ~1-2 h at 80 epochs)
-```
+## What you get
 
-Without `models/kscout.pt` the pipeline falls back to colour+motion ball detection.
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/img/scouting.webp" alt="The demo scouting form: match, robot position, and yes or no buttons with keyboard keys" width="100%"><h3>Scouting forms</h3><p>Match and pit forms, with keyboard shortcuts. Assign robots to scouts. Entries are kept on the device and sent when it is back online.</p></td>
+<td width="50%" valign="top"><img src="docs/img/match.webp" alt="One made-up match: each alliance's chance to win, predicted score and who brings the points" width="100%"><h3>Predictions</h3><p>Each team gets a rating from match results. Each match gets a predicted score and a chance to win.</p></td>
+</tr>
+</table>
 
-## 2. Event day (scouting laptop)
+There is also a picklist, a data check, team history, award chances, a practice-run timer, and video analysis.
 
-```bash
-kscout frame data/matches/<event>/Q1.mp4 --camera stands-left   # then calibrate it at /calibrate
-kscout process data/matches/<event>/Q12.mp4 --camera stands-left --teams 1234,5678,9012,3456
-#   first run opens a window: click each robot, press 1-4 (R1 R2 B1 B2), Enter
-kscout sync                                                   # out/**.json -> DB
-(cd web && npm run dev)                                       # http://localhost:3100, video plays here
-kscout score out/<event>/Q12.json gt/Q12.json                 # optional: accuracy vs hand count
-```
+## Install
 
-## 2b. Analyze from the web (Record page)
-
-Paste a YouTube link or choose a video on **Record**, mark each match's AUTO start, then the Mac does the rest:
+You need [Git](https://git-scm.com/), [Node](https://nodejs.org/) 22.18 or newer, [uv](https://docs.astral.sh/uv/), PostgreSQL, ffmpeg and deno. These commands are for a Mac.
 
 ```bash
-uv run kscout worker      # leave running on the Mac: downloads, cuts, processes, syncs, uploads a 480p video
+brew install ffmpeg deno postgresql@17
+brew services start postgresql@17
+createdb kscout
+
+git clone https://github.com/DarrenChan99/KalipScout
+cd KalipScout
+uv sync
+cp .env.example .env
 ```
 
-The job page asks for calibration (once per video) and a tap on each robot at match start, then shows the results.
-While it waits, the job page shows what the worker is doing (step + %), or that it's busy with another job, or not
-running (no poll for 45 s). The worker applies `db/schema.sql` on start.
+If `createdb` is not found, use `$(brew --prefix postgresql@17)/bin/createdb kscout`.
 
-**Worker on another computer** (Mac or Linux; Apple Silicon/CUDA makes analysis much faster):
+In `.env`, check that `DATABASE_URL` points at your database. To play match videos in the app, set `KSCOUT_ROOT` to the full path of this folder. Then:
 
 ```bash
-git clone https://github.com/DarrenChan99/KalipScout.git && cd KalipScout
-uv sync && brew install ffmpeg deno && (cd web && npm install)   # node + @vercel/blob for video uploads
-mkdir -p models && cp /path/from/old/mac/round3.pt models/        # weights are gitignored; newest *.pt wins
-printf 'DATABASE_URL=...\nBLOB_READ_WRITE_TOKEN=...\n' > .env    # same values as the Mac's .env
-uv run kscout worker                                              # run from the repo root
+uv run kscout migrate
+cp .env web/.env.local
+cd web
+npm ci
+npm run dev
 ```
 
-Two workers can run at once (jobs are claimed with `skip locked`), but the job page's "busy / on it" line tracks one.
+Open http://localhost:3100.
 
-One-time storage setup (Vercel Hobby Blob, free, capped at 1 GB, never billed):
-Vercel → Project → **Storage → Create → Blob** → connect to all environments, then
-`cd web && npx vercel env pull .env.local && grep BLOB_READ_WRITE_TOKEN .env.local >> ../.env`.
-Uploads are deleted from Blob as soon as the Mac has them; the worker keeps 480p copies of the newest 25 matches plus
-pinned ones (Pin in Match Review). Without the token, YouTube jobs still produce stats, just no web video.
+> [!CAUTION]
+> With no Google sign-in set up, only this computer can open the app. Phones and other laptops can't. To let your team in, [set up sign-in](docs/google-sign-in.md).
+>
+> `ALLOW_NETWORK_WITHOUT_SIGN_IN=1` in `web/.env.local` skips that. Then **anyone who can reach the server can read and change your team's data**, so never use it on shared Wi-Fi or online.
 
-## 2c. Practice runs (Team → Practice, `/practice`)
+To show real events you need free [FTC Events API](https://ftc-events.firstinspires.org/services/API) access. Put `FTC_API_USER` and `FTC_API_KEY` in `web/.env.local`. Never commit that file. Without them, Events and Record tell you which setting is missing.
 
-Time your own robot's practice: Full / Auto / Teleop runs play the match sounds (`web/public/sounds/match.mp3`) after
-a 3-2-1, Free runs are a stopwatch. Tap MADE or MISSED per ball (laptop: ↑/M, ↓/X, T tip, Z undo, Space pause); the
-hive tips itself at 8 made. Each run is saved on Stop as a `practice` scouting entry, synced to your team only and
-never mixed into event stats. The run page shows volleys, tip-to-tip cycles and spread against your previous runs.
-Logic and its tests: `web/scout/lib/practice.ts`, `web/tests/practice.test.ts`.
+## First use
 
-## 3. Web on Vercel + Neon (one-time, ~5 min, all in the browser)
+No keys needed for these two:
 
-1. vercel.com → **Add New → Project** → import `DarrenChan99/KalipScout`.
-   Set **Root Directory = `web`** (framework auto-detects Next.js). Don't deploy yet.
-2. Project → **Storage → Create Database → Neon** (free) → connect to all environments.
-   This injects `DATABASE_URL` (pooled) automatically.
-3. Project → **Settings → Environment Variables** → add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `TEAM_CREATORS`
-   (Google sign-in; step-by-step setup in [`docs/google-sign-in.md`](docs/google-sign-in.md)).
-   Do **not** set `KSCOUT_ROOT`: Vercel has no video files, so Match Review shows data without video.
-4. **Deploy.** The build runs `scripts/migrate.mjs`, which creates the tables (idempotent, every deploy).
-   Pushes to `main` redeploy production; other branches get preview URLs.
+1. Open http://localhost:3100/events/2026/SAMPLE to see a made-up qualifier.
+2. Open http://localhost:3100/scout/demo and try the scouting forms. Nothing you save there is sent to a team.
 
-Point the laptop CLI at the same DB so `kscout sync` / the Calibration frame upload land there:
+With API keys, open **Events**, pick yours, and use **Scout** and **Picklist**.
+
+## Video analysis
+
+You film a match from the stands, mark when auto starts, and tap each robot. The tool tracks robots and balls and guesses shots and hive tips. Steps are in [setup in detail](docs/pipeline.md).
+
+Treat it as experimental:
+
+- The trained detector is not in this repository. Without it the tool falls back to color and motion for balls.
+- How accurate the counts are is unknown. Check them against a hand count with `kscout score`.
+
+## What it can't do
+
+- Set itself up for your team. Some team and region values are in the code.
+- Show real events without API keys.
+- Open a page with no connection to your server.
+- Light mode. The app is dark only.
+
+## Tested on
+
+On 2026-12-25, from a fresh clone of `main` (3793391), on macOS with Node 24.11, Python 3.12 and PostgreSQL 17:
+
+- Install, `kscout migrate` and `npm run dev` work. The database ran from a temporary folder, not `brew services`.
+- `uv run pytest`: 38 pass.
+- In `web/`: `npm test` 87 pass, `npm run typecheck` and `npm run build` pass.
+- The sample event and demo scouting load.
+
+After that, the sign-in and missing-key changes were checked the same day: `npm test` 89 pass, type check and build pass. With no sign-in, another address on the network could not connect. With a made-up Google client ID, signed-out requests were refused as before.
+
+Not tried: real event data, Google sign-in, deploying, phones, the video tool on real video, Windows, Linux.
+
+## Help out
 
 ```bash
-cd web && npx vercel link && npx vercel env pull .env.local   # copies DATABASE_URL down
-grep DATABASE_URL .env.local >> ../.env                        # kscout CLI reads repo-root .env
+uv run pytest
+cd web && npm test && npm run typecheck
 ```
 
-## Scouting app (`scout/`)
+`web/` is the site, `kscout/` is the video tool, `db/schema.sql` is the database. The look is described in [DESIGN.md](DESIGN.md).
 
-`scout/` holds KalipScout's phone scouting app (Vite + React): EPA rankings from FTCScout, match and pit scouting forms,
-match assignments, picklist, and Firebase team sync. See [scout/README.md](scout/README.md) and
-[scout/SYNC-SETUP.md](scout/SYNC-SETUP.md). On Vercel it deploys as its own project with **Root Directory = `scout`**.
+Licensed under [AGPL-3.0](LICENSE). Credits for the rating model are in [DESIGN.md](DESIGN.md).
+
+---
+
+<p align="center">
+  Made by FTC team 23346, Kalipso.<br>
+  <sub>Not affiliated with <i>FIRST</i>, FTCScout or Google.</sub>
+</p>

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { Recorder } from "@/components/app/Recorder";
 import { getEvent } from "@/lib/live";
+import { missingKeys } from "@/lib/first";
 import { PRACTICE } from "@/lib/jobs";
 import Link from "next/link";
 
@@ -23,10 +24,12 @@ async function TaggedRecorder({ searchParams }: { searchParams: PageProps<"/reco
   const sp = await searchParams;
   if (sp.practice) return <Recorder tag={{ eventCode: PRACTICE, eventName: "Practice", match: 1, schedule: [], practice: true }} />;
   const code = typeof sp.event === "string" ? sp.event.toUpperCase() : "USCANOBEQ";
-  const e = await getEvent(code);
+  const missing = missingKeys();
+  let failed = false;
+  const e = missing ? null : await getEvent(code).catch((err) => { console.warn(String(err)); failed = true; return null; });
   if (!e) return (
     <div className="card p-5 text-[14px] text-text-secondary">
-      No match schedule from FIRST for {code} yet. <Link className="text-link" href="/record?practice=1">Analyze a practice video instead</Link>
+      {missing ?? (failed ? "FIRST did not answer, or refused this server's FTC API settings. Reload to try again." : `No match schedule from FIRST for ${code} yet.`)} <Link className="text-link" href="/record?practice=1">Analyze a practice video instead</Link>
     </div>
   );
   const m = e.matches.find((x) => String(x.n) === sp.match) ?? e.matches.find((x) => !x.played) ?? e.matches.at(-1);

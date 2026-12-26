@@ -29,6 +29,8 @@
 - First tip run: P2, P3, P3tb failed with "field not found" because the view differs too much from the Q17 frame. `find_anchor` now falls back to `locate`.
 
 ## Results, 2026-12-25
+Nothing here is merged or deployed.
+
 Run one match: `python -m kscout.run LINK OUT`. Work off the Vision page: `python -m kscout.run --queue web/.vision --cloud`.
 
 | What | Result | Target |
@@ -45,13 +47,17 @@ Run one match: `python -m kscout.run LINK OUT`. Work off the Vision page: `pytho
 
 - **Finding the field (all 42 matches rerun on Colab with 21b7941, frames decoded once and kept as JPEG):** no hive that was right became wrong. An earlier note here said key frames had fixed OWhx; that could not be reproduced. The search kept the camera that fitted one picture best (wrong 0.63, right 0.56). Now every candidate is judged and snapped on over 13 pictures along the match (`field_track.Fit`).
 - **Colors:** ffmpeg turned the same video into other pixels on each processor. `accurate_rnd+bitexact` in `detect.frames` makes them equal (checked on made-up pictures, Mac arm64 and Colab x86). With colors changed on purpose, 38 searches gave 35 right cameras, 3 times "ask a person" (pmye warm, OWhx and ZF7t cold) and no wrong one. Only the search was run that way, not the whole tracking.
-- **Still wrong: hives cut off at the top of the picture.** Model parts outside the picture count for nothing, so the model can slide out of it and still score 0.64 (CAONTOQ1). The limit does not catch this; the tip count next to the scoreboard's does. A fix changes the score and needs all 42 again.
+- **Still wrong: hives cut off at the top of the picture.** Model parts outside the picture count for nothing, so the model can slide out of it and still score 0.64 (CAONTOQ1). The limit does not catch this; the check below does when the video has a scoreboard. A fix changes the score and needs all 42 again.
+- **"Check the field":** `cuts.doubt` compares Vision's tips with the scoreboard's. The result page and both lists show one line, and the counts get a "≈". The results are kept. Measured on saved tracks, numbers in `bench/CUTS.md`: it fires on both CAONTOQ1 matches and on 2 of the 42 (Bz11dcEFGw8, l5GS25HqDsw; the scorer missed a tip in both). It says nothing for 17 of the 42 (all Berkeley), which have no scoreboard in the picture. A result made before 4645056 has no scoreboard reading either. The lines have not been looked at in a browser.
+- **Two detectors:** `--model models/round3.pt models/balls/streak1.pt` keeps round3's robots and streak1's balls. In the test on 7 matches: 439 balls seen against 383, robots followed 86% against 87%. **round3 alone is still the default.** Checked by replaying saved boxes of 7 matches through `detect.run`: same rows, fingerprints and plates as the measured rule, and one model gives the same file as before. **Not proven:** both real models in one process, GPU memory, and the time. To find out, only once the user frees the GPU: `/Users/darren/KalipScout/.venv/bin/python /Users/darren/.kalipscout-work/combo/gpu_run.py` (one Kaggle batch, Q10 with round3, the pair and streak1). If it holds, make the pair `run.MODEL`.
+- **Weights:** `models/` is not in git. In this worktree `round3.pt` is a link to the main folder and `balls/streak1.pt` a copy of `~/.kalipscout-work/streak/streak1.pt`; copy that one to the main folder when merging. It is in `balls/` because the old `worker.py` takes the newest `models/*.pt`.
+- **Robot matching is random:** `tracks._views` uses `cv2.kmeans` without a fixed seed. The same boxes gave one P4 robot 64% or 78% followed. Differences of a few percent between two models are inside that noise. Not changed.
 - **Close to the limit (0.55):** 3w7IwduLGb8 and BRREQ Q17 at 0.56. Feature matching is random, so two runs differ slightly.
 - **Time for the field, one match, one Colab core:** about 490 s, of which 60 to 75 s are the judging over the match and about 100 s the look for camera changes. A stream with several cameras pays the judging once per camera.
 - **Balls in fast matches:** the seen share is about 84% at Berkeley but 13 to 32% in the fastest matches elsewhere. Causes: blurred balls (round3 finds 27 of 77) and hives cut off by the picture. The missing balls are counted from the tips and carry no shooter; the page splits them by each robot's share of the seen ones (16% misplaced on 8 matches, an even split 30%). Counting launches was tried and is no better than an even split.
 - **Livestreams:** paste a link on the Vision page, choose Livestream. Run through the real queue on the Mac: Utah 39 of 39, Romania ROB1M3 20 of 20 (3 stopped starts), Brazil BRREQ day 2 11 of 11, all named with no question asked. One 3.7 hour stream took 17 s, most of it waiting for downloads.
 - **Section downloads** go through `run.download`: up to 4 tries, length checked, exact cut on the Mac's video chip (0.25 of a core; the software encoder took 5 to 7 cores). `video.fetch_section` is still used by the old `worker.py` and has none of this.
-- **Next:** finish the streak training (`bench/streak/`). Keep Shanghai (NnJI7Oynnr8), Bz11, EFLY, P4, P6 out of it, and save the weights at every checkpoint.
+- **Streak training is done** (`bench/streak/`): streak1 is used for balls only, a blended single model was tried and rejected. For any later training keep Shanghai (NnJI7Oynnr8), Bz11, EFLY, P4, P6 out, and save the weights at every checkpoint.
 - YouTube refuses Colab, so videos are fetched on the Mac. It also refuses yt-dlp without its `[default]` extras.
 - Free Colab gives one GPU at a time and took one back after about two hours.
 - Wide lenses bend the floor: robot positions near the closest wall are rough there.

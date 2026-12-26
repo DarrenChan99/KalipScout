@@ -18,7 +18,7 @@
 
 ## Phase 4: Detection
 - [ ] T011 Fixed held-back detection set; score round3 and round4 on it (101 hand-marked balls in `bench/streak/truth.json`)
-- [ ] T012 Auto-label, check, train, compare, keep only if better (Colab) (streak training cut off by the restart; round3 stays)
+- [ ] T012 Auto-label, check, train, compare, keep only if better (Colab) (streak1 trained; better at balls, not at robots, so it is used beside round3: T023)
 
 ## Phase 5: Balls
 - [x] T013 `kscout/detect.py` and `tracks.py`: GPU pass to tracks file
@@ -37,3 +37,11 @@
 - [x] T020 Livestream job, event question, clickable match list, queue one, several or all
 - [x] T021 Official check on the result page
 - [ ] T022 One livestream match analyzed from start to finish (Utah Q20 is queued with its section downloaded)
+
+## Phase 9: Two detectors and doubtful fields
+- [x] T023 Robots from round3 and balls from streak1 in one pass (`kscout/detect.py`), on Colab and Kaggle too; checked on saved boxes only
+- [ ] T024 One GPU run to prove and time the pair, then make it the default (waits until the user frees the GPU; command in PROGRESS.md)
+- [x] T025 "Check the field" when Vision's tips and the scoreboard's differ, on the result page and in the lists
+- [ ] T026 Field search for hives cut off at the top of the picture (CAONTOQ1); changes the score, so all 42 matches run again
+- [ ] T027 A way to notice a wrong field when the video has no scoreboard
+- [ ] T028 Look at the "check the field" lines in a browser

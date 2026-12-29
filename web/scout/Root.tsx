@@ -66,7 +66,7 @@ export function ScoutTeam() {
   return <Ks><TeamHistory key={n} number={n} /></Ks>;
 }
 
-/** Teams tab: the world leaderboard, any season. */
+/** Leaderboard tab: NorCal and world, any season. */
 export function ScoutLeaderboard() {
   return <Ks><LeaderboardView /></Ks>;
 }

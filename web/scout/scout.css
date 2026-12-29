@@ -745,21 +745,40 @@ button.aw-row:hover { background: var(--row-hover); }
   .ks .evtabs a .kb { display: none; }
 }
 
-/* World leaderboard (Teams tab) */
+/* Leaderboard tab */
 .lb-head { display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
 .lb-ctrl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .lb-ctrl > .lb-search { height: 40px; width: 220px; flex: none; }
 .lb-ctrl > .selbtn { width: auto; flex: none; }
 .lb-table td { white-space: nowrap; }
 .lb-table td a { color: var(--text); }
-.lb-table td a:hover .lb-name, .lb-ev a:hover { color: var(--link); }
+.lb-table td a:hover .lb-name, .lb-table td .lb-opr:hover { color: var(--link); }
 .lb-name { color: var(--text-secondary); }
 .lb-rank { color: var(--text-secondary); width: 48px; }
-.lb-where, .lb-ev { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
-.lb-ev a { color: var(--text-secondary); }
+.lb-where { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.lb-table td .lb-opr { color: inherit; }
+.lb-table th[aria-sort], .lb-table td.on { color: var(--text); }
+.ks .lb-title { margin: 0 0 24px; font-size: clamp(40px, 6vw, 60px); line-height: 1; letter-spacing: -0.04em; font-weight: 800; }
 .lb-us td { background: var(--selected); }
 .lb-foot { text-align: center; min-height: 20px; }
-@media (max-width: 640px) { .lb-ctrl { width: 100%; } .lb-ctrl > .lb-search, .lb-ctrl > .selbtn { width: 100%; } }
+.ks .lb-table th button { text-transform: inherit; letter-spacing: inherit; font: inherit; cursor: pointer; border-radius: 12px; padding: 6px 8px; margin: -6px -8px; }
+.ks .lb-table th button:hover { background: var(--raised); color: var(--text); }
+.ks .lb-table .epahl { min-width: 62px; padding: 6px 10px; border-radius: 16px; font-size: 15px; text-align: center; background: var(--primary); color: var(--on-primary); }
+.ks .card.lb { border-radius: 36px; }
+.lb .seg { border-radius: 20px; } .lb .seg button { border-radius: 16px; }
+.lb .selbtn, .ks .lb-search { border-radius: 18px; }
+@media (max-width: 640px) {
+  .lb-ctrl { width: 100%; }
+  .lb-ctrl > .selbtn { flex: 1 1 0; min-width: 0; }
+  .lb-ctrl > .lb-search { width: 100%; }
+  .ks .lb-table th, .ks .lb-table td { padding-left: 8px; padding-right: 8px; }
+  .lb-rank { width: 32px; }
+  .lb-table td a:has(.lb-name) { display: block; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
+  .lb-where { max-width: 46vw; }
+  /* The ranked column stays in view; the others scroll under it. */
+  .ks .lb-table th.on, .ks .lb-table td.on { position: sticky; right: 0; z-index: 1; padding-right: 14px; background: var(--card); }
+  .ks .lb-table .lb-us td.on { background: var(--selected); }
+}
 
 /* Demo scouting (/scout/demo) */
 .demo-intro p { margin: 0 0 8px; }

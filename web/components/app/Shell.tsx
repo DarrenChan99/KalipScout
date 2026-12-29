@@ -4,9 +4,9 @@ import { usePathname } from "next/navigation";
 import { useTeam } from "@/lib/team-client";
 import { Icon } from "@/components/Icon";
 
-type Key = "home" | "events" | "teams" | "scout" | "practice" | "vision" | "record" | "team";
+type Key = "home" | "events" | "leaderboard" | "teams" | "scout" | "practice" | "vision" | "record" | "team";
 // Record is a video camera everywhere (spec 012 FR-10).
-const ICON = { home: "home", events: "events", scout: "scout", practice: "practice", teams: "teams", vision: "field", record: "video", team: "team" } as const;
+const ICON = { home: "home", events: "events", leaderboard: "rank", scout: "scout", practice: "practice", teams: "teams", vision: "field", record: "video", team: "team" } as const;
 
 // Match and pit scouting live in each event's Scout tab; the Scout button jumps straight there.
 const SCOUTING = (p: string) => /^\/events\/[^/]+\/[^/]+\/scout/.test(p);
@@ -14,6 +14,7 @@ const SCOUTING = (p: string) => /^\/events\/[^/]+\/[^/]+\/scout/.test(p);
 const TABS: { key: Key; label: string; href: string; on: (p: string) => boolean }[] = [
   { key: "home", label: "Home", href: "/", on: (p) => p === "/" },
   { key: "events", label: "Events", href: "/events", on: (p) => p.startsWith("/events") && !SCOUTING(p) },
+  { key: "leaderboard", label: "Leaderboard", href: "/leaderboard", on: (p) => p.startsWith("/leaderboard") },
   { key: "scout", label: "Scout", href: "/scout", on: (p) => p === "/scout" || SCOUTING(p) },
   { key: "practice", label: "Practice", href: "/practice", on: (p) => p.startsWith("/practice") },
   { key: "teams", label: "Teams", href: "/teams", on: (p) => p === "/teams" },
@@ -24,7 +25,8 @@ const TABS: { key: Key; label: string; href: string; on: (p: string) => boolean 
 
 // Phone order keeps the round Vision button in the middle. Practice has no slot of its own there: it lives under
 // Scout (the Scouting · Practice switch at the top of both screens), so Scout stays lit on /practice.
-const phoneOn = (k: Key, p: string) => TABS.find((x) => x.key === k)!.on(p) || (k === "scout" && p.startsWith("/practice") || k === "vision" && p.startsWith("/record"));
+// Leaderboard is under Events the same way (EventsSwitch).
+const phoneOn = (k: Key, p: string) => TABS.find((x) => x.key === k)!.on(p) || (k === "scout" && p.startsWith("/practice") || k === "vision" && p.startsWith("/record") || k === "events" && p.startsWith("/leaderboard"));
 // The Vision API and its worker only run on this computer (app/api/vision), so the online site keeps Record there and has no Vision tab.
 const LOCAL = process.env.NODE_ENV === "development";
 const MIDDLE: Key = LOCAL ? "vision" : "record";

@@ -29,6 +29,7 @@ const ROUTES = [
   ["11-match", `${EV}/match/Q1`],
   ["12-scout-start", "/scout"],
   ["13-teams", "/teams"],
+  ["13b-leaderboard", "/leaderboard"],
   ["14-team-history", "/teams/23346"],
   ["15-record", "/record"],
   ["16-members", "/space"],

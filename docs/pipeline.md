@@ -80,8 +80,8 @@ pinned ones (Pin in Match Review). Without the token, YouTube jobs still produce
 ## 2c. Practice runs (Team → Practice, `/practice`)
 
 Time your own robot's practice: Full / Auto / Teleop runs play the match sounds (`web/public/sounds/match.mp3`) after
-a 3-2-1, Free runs are a stopwatch. Tap MADE or MISSED per ball (laptop: ↑/M, ↓/X, T tip, Z undo, Space pause); the
-hive tips itself at 8 made. Each run is saved on Stop as a `practice` scouting entry, synced to your team only and
+a 3-2-1, Free runs are a stopwatch. Tap MADE or MISSED per ball (laptop: ↑/M, ↓/X, T tip, Z undo, Space pause); tap
+TIP each time the hive tips. Each run is saved on Stop as a `practice` scouting entry, synced to your team only and
 never mixed into event stats. The run page shows volleys, tip-to-tip cycles and spread against your previous runs.
 Logic and its tests: `web/scout/lib/practice.ts`, `web/tests/practice.test.ts`.
 

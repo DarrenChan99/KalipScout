@@ -2,12 +2,12 @@
 // (tests/practice.test.ts) and vision shots can be fed through derive() later.
 import { AUTO_END, MATCH_END, TELEOP_START } from '../../lib/game.ts';
 
-/** [match seconds, kind]: m made, x missed, e end the volley (Enter), t tip by hand, u undo the last auto tip. */
+/** [match seconds, kind]: m made, x missed, e end the volley (Enter), t tip by hand, u undo the last auto tip (older runs only). */
 export type Tap = [number, 'm' | 'x' | 'e' | 't' | 'u'];
 export type RunType = 'full' | 'auto' | 'tele' | 'free';
 
 export const GAP = 3; // s: manual tip this soon after an auto tip is the same tip; also ends a volley when Enter is forgotten
-export const TIP_BALLS = 8; // made balls that flip the hive
+export const TIP_BALLS = 8; // made balls that usually flip the hive; logged a tip by itself in older runs
 export const SHORT = 3; // a volley with fewer shots than this is kept but left out of medians
 export const LEAD = 3.1; // s of countdown before a timed run starts
 export { AUTO_END, MATCH_END, TELEOP_START };
@@ -31,8 +31,9 @@ export interface Stats {
 
 /** Volleys and tips from taps. A volley ends on an 'e' tap (Enter) or, as a fallback for a forgotten Enter, after
  *  more than GAP s without a shot. `now` (match s) applies the same GAP to the last volley; without it, a run with
- *  'e' taps keeps its last volley open until Enter (old runs without 'e' close it). */
-export function derive(taps: readonly Tap[], now?: number, ended = taps.some((x) => x[1] === 'e')): Derived {
+ *  'e' taps keeps its last volley open until Enter (old runs without 'e' close it). `auto`: also log a tip at every
+ *  TIP_BALLS made, as runs saved before tips were counted by hand did; without it only 't' taps are tips. */
+export function derive(taps: readonly Tap[], now?: number, ended = taps.some((x) => x[1] === 'e'), auto = true): Derived {
   const V: Volley[] = [], T: Tip[] = [];
   let open: Volley | null = null, cnt = 0, closed = false;
   for (const [t, k] of taps) {
@@ -47,7 +48,7 @@ export function derive(taps: readonly Tap[], now?: number, ended = taps.some((x)
       if (k === 'x') open.miss++;
       else {
         open.made++;
-        if (++cnt >= TIP_BALLS) { T.push({ t, auto: true }); cnt = 0; }
+        if (++cnt >= TIP_BALLS && auto) { T.push({ t, auto: true }); cnt = 0; }
       }
     } else if (k === 't') {
       const l = T[T.length - 1];

@@ -23,8 +23,8 @@ during practice, then see the run's flow over the match and compare it with earl
 - **US1 (P1) Tap a live run.** On Team → Practice → New run, pick match type (Full 2:30 · Auto 0:30 · Teleop 2:00 ·
   Free), Practice or Scrim, driver, battery voltage (optional), name the run, press Start. Timed runs show a full-screen
   3 · 2 · 1 on the match track's beeps, then play the track in sync with the clock. MADE (top) and MISSED (bottom) are
-  big stacked buttons, one tap per ball. Eight made balls log a tip automatically (Undo tip offered); TIP logs one by
-  hand. Pause pauses clock and audio. Stop (or the clock reaching the end) saves the run. Works on phone and laptop
+  big stacked buttons, one tap per ball. TIP logs each hive tip by hand; the
+  tip count and balls since the last tip show beside it. Pause pauses clock and audio. Stop (or the clock reaching the end) saves the run. Works on phone and laptop
   (keys: ↑/M made, ↓/X missed, T tip, Z or ⌘Z undo, Space pause).
 - **US2 (P1) See the run.** The run page shows the finding as a sentence, KPIs (tips, median volley time, spread,
   accuracy, made per volley) with ▲▼ against the median of the team's previous five runs, and the shot timeline:
@@ -46,7 +46,8 @@ during practice, then see the run's flow over the match and compare it with earl
   tips, cycles, streaks and stats are derived by one pure function; changing the 3 s gap or the 8-ball rule re-scores
   every stored run.
 - **FR-2** Volley grouping: a made/missed tap more than 3 s after the previous tap starts a new volley.
-- **FR-3** Tips: auto at 8 made since the last tip (made balls carry over past 8 by resetting at exactly 8). A manual
+- **FR-3** Tips: by hand only, one per TIP tap (entries with `handTips`). Runs saved before that keep the old rule:
+  auto at 8 made since the last tip (made balls carry over past 8 by resetting at exactly 8). A manual
   TIP resets the count to 0. A manual TIP within 3 s after an auto tip is the same tip. "Undo tip" removes the last
   auto tip and restores the count.
 - **FR-4** Medians/spread use gaps that start at a non-short volley and do not cross the auto→teleop transition.

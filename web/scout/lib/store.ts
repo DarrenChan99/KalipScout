@@ -61,6 +61,7 @@ export interface PracticeEntry {
   started: number; // epoch ms at Start
   dur: number; // s of run time, pauses excluded
   taps: Tap[];
+  handTips?: boolean; // tips are only the TIP taps; older runs also logged one at every 8 made
   at: number;
   deleted?: boolean;
   uid?: string;

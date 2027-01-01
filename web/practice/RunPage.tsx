@@ -11,7 +11,7 @@ import { PaceChart, ShotTimeline } from './Charts';
 import { useTeamSync } from './useTeamSync';
 
 export interface Run { e: PracticeEntry; d: Derived; s: Stats }
-export const toRun = (e: PracticeEntry): Run => { const d = derive(e.taps); return { e, d, s: stats(d, TIMING[e.type].start) }; };
+export const toRun = (e: PracticeEntry): Run => { const d = derive(e.taps, undefined, undefined, !e.handTips); return { e, d, s: stats(d, TIMING[e.type].start) }; };
 export const usePractice = () => {
   const { entries } = useScout();
   return useMemo(() => entries.filter((e): e is PracticeEntry => e.kind === 'practice').sort((a, b) => a.started - b.started).map(toRun), [entries]);

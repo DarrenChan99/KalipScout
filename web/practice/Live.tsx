@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type Mou
 import { flushSync } from 'react-dom';
 import { Scramble } from '@/components/ascii/Loader';
 import { FLOWER_UNLOCK } from '@/lib/game';
-import { AUTO_END, LEAD, MATCH_END, TELEOP_START, TIMING, derive, drivers, dropShot, f1, fmt, stats, streak, type RunType, type Tap } from '@/scout/lib/practice';
+import { AUTO_END, LEAD, MATCH_END, TELEOP_START, TIMING, TIP_BALLS, derive, drivers, dropShot, f1, fmt, stats, streak, type RunType, type Tap } from '@/scout/lib/practice';
 import { PRACTICE_EVENT, newId, upsert, useScout, type PracticeEntry } from '@/scout/lib/store';
 import * as audio from './audio';
 import { Drivers, I, Seg, SpaceHero, Volt, reduced } from './bits';
@@ -40,7 +40,6 @@ export function Live() {
   const [taps, setTaps] = useState<Tap[]>([]);
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const [toast, setToast] = useState<number | null>(null);
   const [saved, setSaved] = useState<PracticeEntry | null>(null);
   const [muted, setMuted] = useState(audio.isMuted);
   const [, bump] = useReducer((x: number) => x + 1, 0);
@@ -57,13 +56,13 @@ export function Live() {
   }, [state, startAt]);
   const countdown = (t: number) => (state === 'run' && timed && t < startAt ? Math.ceil(startAt - t) : 0);
 
-  const t = T(), d = derive(taps, t, true), cd = countdown(t), paused = clk.current.paused != null;
+  const t = T(), d = derive(taps, t, true, false), cd = countdown(t), paused = clk.current.paused != null;
 
   // ---- actions ----
   const start = () => vt(() => {
     const c = clk.current;
     c.base = startAt - (timed ? LEAD : 0); c.t0 = performance.now(); c.paused = null; c.pausedMs = 0; c.started = Date.now();
-    setTaps([]); setSaved(null); setToast(null); setMenu(false); setState('run');
+    setTaps([]); setSaved(null); setMenu(false); setState('run');
     if (timed) audio.playAt(c.base);
     audio.keepAwake(true);
   });
@@ -80,11 +79,11 @@ export function Live() {
     c.paused ??= performance.now();
     if (now >= endAt) audio.pauseAfter(1800); else audio.pause();
     audio.keepAwake(false);
-    setMenu(false); setConfirm(false); setToast(null);
+    setMenu(false); setConfirm(false);
     if (!save || (timed && now < startAt && !taps.length)) { setState('pre'); setTaps([]); return; }
     const e: PracticeEntry = {
       id: newId(), kind: 'practice', season: 2026, event: PRACTICE_EVENT, team: 0, name: name.trim() || nextName(), type, session,
-      driver, volt, scout, started: c.started, dur: Math.round(Math.max(0, Math.min(now, endAt) - startAt) * 10) / 10, taps, at: Date.now(),
+      driver, volt, scout, started: c.started, dur: Math.round(Math.max(0, Math.min(now, endAt) - startAt) * 10) / 10, taps, handTips: true, at: Date.now(),
     };
     upsert(e);
     setSaved(e); setState('done');
@@ -98,15 +97,12 @@ export function Live() {
     if (state !== 'run' || clk.current.paused != null || countdown(now)) return;
     if (k === 'e' && !derive(taps, now, true).open) return;
     const next: Tap[] = [...taps, [Math.round(now * 100) / 100, k]];
-    const before = derive(taps).T.length, after = derive(next).T;
     setTaps(next);
     navigator.vibrate?.(10);
     fx.current = { k, x: e?.clientX, y: e?.clientY };
-    if (after.length > before) { fx.current.k = 't'; if (after[after.length - 1].auto) setToast(after.length); }
   };
-  const undo = () => { setTaps((x) => x.slice(0, -1)); setToast(null); };
-  const delShot = () => { setTaps(dropShot); setToast(null); };
-  const undoTip = () => { tap('u'); setToast(null); };
+  const undo = () => setTaps((x) => x.slice(0, -1));
+  const delShot = () => setTaps(dropShot);
   const toggleSound = () => { const m = !muted; audio.setMuted(m); setMuted(m); if (!m && state === 'run' && !paused && timed) audio.playAt(T()); };
 
   // ---- clock: re-render only when what's on screen changes; auto-stop at the buzzer ----
@@ -126,7 +122,6 @@ export function Live() {
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   });
-  useEffect(() => { if (toast == null) return; const id = setTimeout(() => setToast(null), 2600); return () => clearTimeout(id); }, [toast]);
   useEffect(() => () => { audio.pause(); audio.keepAwake(false); }, []);
 
   // ---- keyboard (laptop) ----
@@ -221,7 +216,7 @@ export function Live() {
   }
 
   if (state === 'done' && saved) {
-    const s = stats(derive(saved.taps), startAt);
+    const s = stats(derive(saved.taps, undefined, undefined, false), startAt);
     return (
       <div className="pr-live" ref={root}>
         <div className="done">
@@ -279,9 +274,12 @@ export function Live() {
         <button type="button" className="pad ms" {...padBtn('x')}><span className="x">✕</span> MISSED<kbd className="desk-only">X</kbd></button>
       </div>
       <div className="hive">
-        <span className="l pn">{d.cnt}/8 to tip {d.T.length + 1}</span>
-        <div className="segs" aria-hidden>{Array.from({ length: 8 }, (_, i) => <i key={i} className={i < d.cnt ? 'on' : ''} />)}</div>
-        <button type="button" className="btn sm" onPointerDown={(e) => { if (e.button === 0) tap('t'); }} onClick={(e) => { if (e.detail === 0) tap('t'); }}>TIP<kbd className="desk-only">T</kbd></button>
+        <div className="n" role="status"><b className="pn">{d.T.length}</b><span>{d.T.length === 1 ? 'tip' : 'tips'}</span></div>
+        <div className="since">
+          <span className="l pn">{d.cnt} made since last tip</span>
+          <div className="segs" aria-hidden>{Array.from({ length: TIP_BALLS }, (_, i) => <i key={i} className={i < d.cnt ? 'on' : ''} />)}</div>
+        </div>
+        <button type="button" className="btn tip" onPointerDown={(e) => { if (e.button === 0) tap('t'); }} onClick={(e) => { if (e.detail === 0) tap('t'); }}>TIP<kbd className="desk-only">T</kbd></button>
       </div>
     </>
   );
@@ -327,9 +325,6 @@ export function Live() {
           </div>
           <span>{type === 'tele' ? 'Teleop' : 'Auto'} starts</span>
         </div>
-      )}
-      {toast != null && (
-        <div className="toast" role="status"><span>Tip {toast} logged · 8 made</span><button type="button" onClick={undoTip}>Undo tip</button></div>
       )}
       {menu && (
         <>

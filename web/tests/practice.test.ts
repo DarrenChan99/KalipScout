@@ -103,3 +103,14 @@ test("dropShot removes the last shot call and reopens its volley", () => {
   assert.deepEqual(d.V.map((v) => `${v.made}/${v.shot}`), ["3/3"]);
   assert.deepEqual(dropShot([[1, "t"]]), [[1, "t"]]);
 });
+
+test("tips by hand: 8 made log nothing, each TIP tap logs one and restarts the ball count", () => {
+  const nine = made(1, 1.3, 1.6, 1.9, 2.2, 2.5, 2.8, 3.1, 3.4);
+  const d = derive(nine, undefined, undefined, false);
+  assert.equal(d.T.length, 0);
+  assert.equal(d.cnt, 9);
+  const e = derive([...nine, [4, "t"], [5, "m"], [6, "t"]], undefined, undefined, false);
+  assert.deepEqual(e.T, [{ t: 4, auto: false }, { t: 6, auto: false }]);
+  assert.equal(e.cnt, 0);
+  assert.equal(derive(nine).T.length, 1); // runs saved before this keep their tips
+});

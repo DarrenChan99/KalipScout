@@ -104,7 +104,6 @@ export function TeamPage({ model, num, scout, all }: { model: Model; num: number
 
 /** Per-match contribution: own points, credited alliance points by shot share, and how it compared to expectations. */
 function Contribution({ scout }: { scout: ScoutSummary }) {
-  const tips = scout.games.some((g) => g.tips != null);
   return (
     <div className="wide">
       <h3>Contribution by match</h3>
@@ -112,7 +111,7 @@ function Contribution({ scout }: { scout: ScoutSummary }) {
       <div className="scroll">
         <table className="rk">
           <thead><tr>
-            <th className="l">Match</th><th>Own pts</th><th>Shots</th>{tips && <th data-tip="Hive tips the scout saw this robot cause">Tips</th>}<th>Shot share</th><th>Credited</th><th>Contribution</th><th>Of alliance</th><th>Expected</th><th className="l">vs expected</th>
+            <th className="l">Match</th><th>Own pts</th><th>Shots</th><th>Shot share</th><th>Credited</th><th>Contribution</th><th>Of alliance</th><th>Expected</th><th className="l">vs expected</th>
           </tr></thead>
           <tbody>
             {scout.games.map((g) => (
@@ -120,7 +119,6 @@ function Contribution({ scout }: { scout: ScoutSummary }) {
                 <td className="l"><b>{g.match}</b> <span className={g.alliance === 'Red' ? 'red' : 'blue'}>{g.alliance}</span></td>
                 <td>{g.noShow ? '–' : g.direct}</td>
                 <td>{g.noShow ? '–' : g.shots}</td>
-                {tips && <td>{g.tips ?? '–'}</td>}
                 <td>{g.shotShare == null ? '–' : `${Math.round(g.shotShare * 100)}%`}</td>
                 <td>{g.credited == null ? <span className="muted" data-tip="Waiting for the official score">…</span> : fmt(g.credited)}</td>
                 <td><b>{fmt(g.contrib)}</b></td>

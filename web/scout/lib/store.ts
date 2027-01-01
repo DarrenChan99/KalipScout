@@ -220,7 +220,6 @@ export interface ScoutGame {
   alliance: 'Red' | 'Blue';
   direct: number; // points the form gives this robot
   shots: number;
-  tips: number | null; // hive tips the scout counted; null when none were entered (older entries had no counter)
   /** Alliance-wide points credited to this robot by its share of the alliance's shots. Null before the official score is in. */
   credited: number | null;
   shotShare: number | null; // this robot's share of its alliance's shots
@@ -263,10 +262,6 @@ export interface ScoutSummary {
 /** Sort key for a match label: quals first, then playoffs, by number. */
 const matchOrder = (m: string) => (m.startsWith('Q') ? 0 : 10000) + (parseInt(m.replace(/\D/g, ''), 10) || 0);
 const shotsOf = (e: MatchEntry) => gameFor(e.season).shots.reduce((a, id) => a + (e.v[id] ?? 0), 0);
-const tipsOf = (e: MatchEntry) => {
-  const seen = (gameFor(e.season).tips ?? []).map((id) => e.v[id]).filter((n) => n != null);
-  return seen.length ? seen.reduce((a, b) => a + b, 0) : null;
-};
 const mean = (x: number[]) => (x.length ? x.reduce((a, b) => a + b, 0) / x.length : null);
 
 export function summarize(entries: Entry[], season: number, event: string, matches: MatchRow[] = []): Map<number, ScoutSummary> {
@@ -346,7 +341,7 @@ export function summarize(entries: Entry[], season: number, event: string, match
     }
     const contrib = d + (credited ?? 0);
     const g: ScoutGame = {
-      match: e.match, alliance: side, direct: d, shots: sh, tips: e.noShow ? null : tipsOf(e), credited, shotShare, contrib, allianceNp: np,
+      match: e.match, alliance: side, direct: d, shots: sh, credited, shotShare, contrib, allianceNp: np,
       share: np ? contrib / np : null, expected: null, diff: null, flag: null, noShow: e.noShow, broke: e.broke,
     };
     games.set(e.team, [...(games.get(e.team) ?? []), g]);

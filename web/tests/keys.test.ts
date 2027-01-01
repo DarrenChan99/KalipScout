@@ -11,7 +11,7 @@ test("every season's form fields get their own key, none used by the rest of the
     assert.equal(all.length, fields.length);
     assert.equal(new Set([...all, ..."nbjk1234567890/"]).size, all.length + 15);
   }
-  assert.deepEqual(fieldKeys(gameFor(2026).fields), { aLeave: "q", aPark: "w", aLaunch: "e", tLaunch: "a", tFlower: "s", tGarden: "d", align: "f", ePark: "z" });
+  assert.deepEqual(fieldKeys(gameFor(2026).fields), { aLeave: "q", aPark: "w", aLaunch: "e", aTip: "r", tLaunch: "a", tFlower: "s", tGarden: "d", tTip: "f", align: "g", ePark: "z" });
 });
 
 test("shortcuts never fire while typing or on browser shortcuts", () => {
@@ -22,4 +22,10 @@ test("shortcuts never fire while typing or on browser shortcuts", () => {
   assert.equal(shortcut(press("a", { repeat: true }), false), null);
   assert.equal(shortcut(press("Enter", { metaKey: true }), true), "save");
   assert.equal(shortcut(press("Enter"), false), null);
+});
+
+test("counting a hive tip adds no points and no launches: the official score already holds the tip", () => {
+  const g = gameFor(2026), tips = g.fields.filter((f) => g.tips!.includes(f.id));
+  assert.deepEqual(tips.map((f) => [f.phase, f.kind, f.points]), [["auto", "count", 0], ["tele", "count", 0]]);
+  assert.ok(!g.shots.some((id) => g.tips!.includes(id)));
 });

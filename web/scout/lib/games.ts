@@ -23,6 +23,8 @@ export interface Game {
   capabilities: string[];
   /** Fields that count shots/launches. Alliance-wide points are credited to robots by their share of these. */
   shots: string[];
+  /** Fields that count hive tips. Shown on the team page, worth no points: the official score already has them. */
+  tips?: string[];
   note?: string;
 }
 
@@ -40,14 +42,17 @@ const BIOBUZZ: Game = {
     { id: 'aLeave', label: 'Leave', phase: 'auto', kind: 'bool', points: 3, hint: 'Off the perimeter wall at end of auto' },
     { id: 'aPark', label: 'Auto park', phase: 'auto', kind: 'bool', points: 5, hint: 'Partly in the loading zone at end of auto' },
     { id: 'aLaunch', label: 'Launched into cell', phase: 'auto', kind: 'count', points: 0, hint: 'Pollen/nectar this robot launched. Counts toward its share of the hive points' },
+    { id: 'aTip', label: 'Hive tips', phase: 'auto', kind: 'count', points: 0, hint: 'Times the hive tipped on this robot\'s launch. Skip it if you can\'t tell whose launch did it. Adds no points: tips are already shared out by launches' },
     { id: 'tLaunch', label: 'Launched into cell', phase: 'tele', kind: 'count', points: 0, hint: 'Counts toward its share of the hive points' },
     { id: 'tFlower', label: 'Flower pieces', phase: 'tele', kind: 'count', points: 2, hint: 'Pollen/nectar placed in a flower your alliance owns' },
     { id: 'tGarden', label: 'Garden pieces', phase: 'tele', kind: 'count', points: 1 },
+    { id: 'tTip', label: 'Hive tips', phase: 'tele', kind: 'count', points: 0, hint: 'Times the hive tipped on this robot\'s launch. Skip it if you can\'t tell whose launch did it. Adds no points: tips are already shared out by launches' },
     { id: 'ePark', label: 'Teleop park', phase: 'eg', kind: 'bool', points: 5, hint: 'Partly in the loading zone at the end' },
   ],
   capabilities: ['Launches into hive', 'Places in flowers', 'Scores garden', 'Parks in auto', 'Parks at end', 'Plays defense'],
   shots: ['aLaunch', 'tLaunch'],
-  note: "Hive tips aren't on the form: it's hard to see whose launch tipped the hive. Tips, the bottom-nectar bonus and pieces left in the cell score for the whole alliance; KalipScout credits them to each robot by its share of the alliance's launches.",
+  tips: ['aTip', 'tTip'],
+  note: "Count a hive tip only when you saw this robot's launch cause it. Counting one adds no points here: tips, the bottom-nectar bonus and pieces left in the cell score for the whole alliance; KalipScout credits them to each robot by its share of the alliance's launches.",
 };
 
 const DECODE: Game = {
